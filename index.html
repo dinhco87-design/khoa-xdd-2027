@@ -5905,7 +5905,28 @@ async function pushToCloud(silent) {
                 techRepairIntegrity, techCleanHeavyAttachments, techExportUpgradeBundle, resetSystem2027, executeSystemReset,
                 manualCloudPull, techSaveCloudUrl, techForcePullCloud, techForcePushCloud, techClearCloudUrl
             });
-
+// === CỔNG MỞ RỘNG (PLUGIN BRIDGE) — CHỈ GẮN 1 LẦN DUY NHẤT ===
+            window.KHOA_APP = {
+                getState: () => state,
+                saveState, openModal, closeModal, showToast, esc, normalizePhone,
+                campusLabel, formatDateLocalISO, parseLocalDate, fmtDateVN, fmtShortDateVN, fmtDayVN,
+                findLecturerByName, getCurrentUser, isAdminOrTechSupport, canEditSchedule, getActiveSchedule,
+                checkLecturerConflicts, getScheduleConflictsSummary, computeLecturerStats,
+                renderAll, renderSchedule, renderScheduleList, renderNotificationsBell, fitA4Preview,
+                HP_META, PCGD_LESSONS, ALL_HPS,
+                hook: function (handlers) {
+                    if (!handlers) return;
+                    if (handlers.findLecturerByName) findLecturerByName = handlers.findLecturerByName;
+                    if (handlers.renderActiveScheduleEditor) renderActiveScheduleEditor = handlers.renderActiveScheduleEditor;
+                    if (handlers.renderScheduleA4) renderScheduleA4 = handlers.renderScheduleA4;
+                    if (handlers.openAddSessionModal) { openAddSessionModal = handlers.openAddSessionModal; window.openAddSessionModal = openAddSessionModal; }
+                    if (handlers.saveAddSession) { saveAddSession = handlers.saveAddSession; window.saveAddSession = saveAddSession; }
+                    if (handlers.openMetaModal) { openMetaModal = handlers.openMetaModal; window.openMetaModal = openMetaModal; }
+                    if (handlers.saveMetaModal) { saveMetaModal = handlers.saveMetaModal; window.saveMetaModal = saveMetaModal; }
+                    if (handlers.openNewScheduleModal) { openNewScheduleModal = handlers.openNewScheduleModal; window.openNewScheduleModal = openNewScheduleModal; }
+                    if (handlers.createNewSchedule) { createNewSchedule = handlers.createNewSchedule; window.createNewSchedule = createNewSchedule; }
+                }
+            };
             document.addEventListener('click', () => closeHeadNotif());
             window.addEventListener('resize', fitA4Preview);
             window.onload = function () {
@@ -5919,6 +5940,7 @@ async function pushToCloud(silent) {
             };
         })();
 </script>
+    <script src="addon-lichgiang.js?v=1"></script>
 </body>
 </html>
  
