@@ -11,10 +11,31 @@
  *  5. Kéo thả chuột trực tiếp (⠿) cho 1 buổi hoặc nguyên cụm bài + tự nối ngày.
  *  6. Chuẩn hóa bản xem trước & xuất A4 theo mẫu Lịch giảng thực tế 2027
  *     (Thứ bằng chữ, Buổi Sáng/Chiều, SĐT dấu chấm, cùng GV ghi "Như trên").
+ *  7. Lọc riêng 13 GV cơ hữu Khoa XDĐ để tổng hợp/theo dõi; chuyển 3 đ/c kiêm giảng
+ *     cùng 8 đ/c giảng viên mời giảng của Trường sang Danh bạ Mời giảng chọn theo lịch.
  * =========================================================================
  */
 (function () {
     'use strict';
+
+    // Mã 3 giảng viên kiêm giảng tách khỏi nhóm 13 GV cơ hữu Khoa XDĐ
+    const ADJUNCT_IDS = new Set(['GV14', 'GV15', 'GV16']);
+
+    // Danh mục chuẩn 11 giảng viên kiêm giảng & thường xuyên được Khoa mời giảng
+    // (SĐT không lưu cứng trên GitHub Public để bảo mật — tự kế thừa hoặc dán 1 chạm lưu lên Google Sheets)
+    const SCHOOL_INVITED_LECTURERS = [
+        { name: 'ThS. GVC Dương Trung Kiên', unit: 'Khoa Lý luận cơ sở', phone: '' },
+        { name: 'ThS. GV Dương Thị Thùy Dung', unit: 'Khoa Lý luận cơ sở', phone: '' },
+        { name: 'TS. GVC Phan Thanh Nhất', unit: 'Phó Hiệu trưởng', phone: '', sourceId: 'GV14' },
+        { name: 'ThS. GVC Nguyễn Tùng Lâm', unit: 'Trưởng khoa NNPL', phone: '' },
+        { name: 'ThS. GVC Nguyễn Văn Toàn', unit: 'P. Trưởng khoa Lý luận cơ sở', phone: '' },
+        { name: 'ThS. GVC Vũ Thị Thảo', unit: 'P. Trưởng phòng TC,HC,TTTL', phone: '', sourceId: 'GV16' },
+        { name: 'ThS. GVC Ngô Khắc Ngọc', unit: 'Hiệu trưởng', phone: '' },
+        { name: 'ThS. GVC Hoàng Nguyễn Trí Dương', unit: 'Phó Hiệu trưởng', phone: '' },
+        { name: 'ThS. GVC Nguyễn Thành Vinh', unit: 'P. Trưởng khoa NNPL', phone: '' },
+        { name: 'ThS. GVC Đỗ Văn Hòa', unit: 'Trưởng khoa Lý luận cơ sở', phone: '' },
+        { name: 'ThS. GVC Phan Thị Nga', unit: 'Phó Hiệu trưởng', phone: '', sourceId: 'GV15' }
+    ];
 
     // Trạng thái nội bộ của gói mở rộng
     let selectedSessionIdxs = new Set();
@@ -23,6 +44,8 @@
     let autoKeepDatesOnMove = true;
     let autoDragLessonGroup = true;
     let isInitialized = false;
+    let isPatchingCoreUI = false;
+    let patchDebounceTimer = null;
 
     /**
      * Nạp tự động bộ CSS cho thanh thao tác cụm, tay nắm kéo-thả & thẻ khách mời
@@ -118,15 +141,65 @@
                 align-items: center;
                 gap: 4px;
             }
+
+            .invited-dir-wrap {
+                max-height: 290px;
+                overflow-y: auto;
+                border: 1px solid var(--border, #E2E8F0);
+                border-radius: 8px;
+                margin-bottom: 12px;
+            }
+            .invited-dir-table {
+                width: 100%;
+                border-collapse: collapse;
+                font-size: 12px;
+            }
+            .invited-dir-table th {
+                position: sticky;
+                top: 0;
+                background: #F1F5F9;
+                padding: 7px 6px;
+                text-align: left;
+                border-bottom: 1px solid #CBD5E1;
+                z-index: 2;
+            }
+            .invited-dir-table td {
+                padding: 5px 6px;
+                border-bottom: 1px solid #E2E8F0;
+                vertical-align: middle;
+            }
         `;
         document.head.appendChild(style);
     }
 
     /**
-     * Nâng cấp khung DOM bảng danh sách buổi giảng (chèn thanh chọn cụm & cột chọn)
+     * Nâng cấp khung DOM bảng danh sách buổi giảng (chèn thanh chọn cụm, cột chọn & nút Danh bạ Mời giảng)
      * Thực hiện an toàn, chỉ chạy 1 lần dù gọi lại nhiều lần
      */
     function ensureScheduleEditorDOM() {
+        // Chèn nút mở nhanh Danh bạ Mời giảng (11 đ/c) vào thanh công cụ Lịch giảng và Nhân sự
+        const schedToolbar = document.querySelector('#tab-schedule .section-head .toolbar');
+        if (schedToolbar && !document.getElementById('btn-open-invited-sched')) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.id = 'btn-open-invited-sched';
+            btn.className = 'btn btn-blue';
+            btn.textContent = '🏛️ Danh bạ Mời giảng';
+            btn.onclick = function () { if (typeof window.openInvitedDirectoryModal === 'function') window.openInvitedDirectoryModal(); };
+            schedToolbar.insertBefore(btn, schedToolbar.firstChild);
+        }
+
+        const staffToolbar = document.querySelector('#tab-staff .section-head .toolbar');
+        if (staffToolbar && !document.getElementById('btn-open-invited-staff')) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.id = 'btn-open-invited-staff';
+            btn.className = 'btn btn-blue';
+            btn.textContent = '🏛️ Danh bạ Mời giảng (11 đ/c)';
+            btn.onclick = function () { if (typeof window.openInvitedDirectoryModal === 'function') window.openInvitedDirectoryModal(); };
+            staffToolbar.insertBefore(btn, staffToolbar.firstChild);
+        }
+
         const tbody = document.getElementById('sched-items-body');
         if (!tbody) return;
         const table = tbody.closest('table');
@@ -209,14 +282,15 @@
         } = APP;
 
         // =========================================================
-        // 1. NHÓM HÀM CHUẨN HÓA CHỨC DANH, ĐƠN VỊ, SĐT & THỨ/NGÀY
+        // 1. NHÓM HÀM LỌC 13 GV CƠ HỮU, DANH BẠ MỜI GIẢNG & CHỨC DANH
         // =========================================================
-        function ensureGuestStore() {
+        function isCoreLecturer(l) {
+            return !!(l && !ADJUNCT_IDS.has(l.id) && !/kiêm giảng/i.test(String(l.role || '')));
+        }
+
+        function getCoreLecturers() {
             const st = getState();
-            if (st && !Array.isArray(st.guestLecturers)) {
-                st.guestLecturers = [];
-            }
-            return st ? st.guestLecturers : [];
+            return (st && Array.isArray(st.lecturers)) ? st.lecturers.filter(isCoreLecturer) : [];
         }
 
         function stripRankTag(name) {
@@ -227,18 +301,148 @@
                 .toLowerCase();
         }
 
+        function extractPersonCoreName(name) {
+            return String(name || '')
+                .replace(/^\d+\.\s*/, '')
+                .replace(/\b(PGS|GS|TS|ThS|CN|GVC|GV)\b\.?\s*/gi, '')
+                .replace(/đ\/c\.?\s*/gi, '')
+                .replace(/\s+/g, ' ')
+                .trim()
+                .toLowerCase();
+        }
+
         function isSameLecturerName(a, b) {
             if (!a || !b) return false;
-            return stripRankTag(a) === stripRankTag(b);
+            const ca = extractPersonCoreName(a);
+            const cb = extractPersonCoreName(b);
+            return !!(ca && cb && ca === cb);
+        }
+
+        /**
+         * Khởi tạo & đồng bộ danh bạ 11 giảng viên kiêm giảng / mời giảng của Trường
+         * Tự động kế thừa SĐT sẵn có của 3 đ/c kiêm giảng (GV14–GV16) từ state.lecturers
+         */
+        function ensureGuestStore() {
+            const st = getState();
+            if (!st) return [];
+            if (!Array.isArray(st.guestLecturers)) {
+                st.guestLecturers = [];
+            }
+            const rawLecturers = Array.isArray(st.lecturers) ? st.lecturers : [];
+
+            SCHOOL_INVITED_LECTURERS.forEach(item => {
+                const srcGv = item.sourceId ? rawLecturers.find(l => l.id === item.sourceId) : null;
+                const fallbackPhone = srcGv && srcGv.phone ? formatPhoneDots(srcGv.phone) : '';
+                const existing = st.guestLecturers.find(g => isSameLecturerName(g.name, item.name));
+
+                if (!existing) {
+                    st.guestLecturers.push({
+                        name: item.name,
+                        unit: item.unit,
+                        phone: fallbackPhone,
+                        isSchoolInvited: true
+                    });
+                } else {
+                    if (!existing.unit && item.unit) existing.unit = item.unit;
+                    if (!existing.phone && fallbackPhone) existing.phone = fallbackPhone;
+                    if (existing.isSchoolInvited === undefined) existing.isSchoolInvited = true;
+                }
+            });
+
+            // Cập nhật nhãn số lượng trên nút Danh bạ Mời giảng
+            const cnt = st.guestLecturers.length;
+            const b1 = document.getElementById('btn-open-invited-sched');
+            const b2 = document.getElementById('btn-open-invited-staff');
+            if (b1) b1.textContent = `🏛️ Danh bạ Mời giảng (${cnt})`;
+            if (b2) b2.textContent = `🏛️ Danh bạ Mời giảng (${cnt} đ/c)`;
+
+            return st.guestLecturers;
+        }
+
+        function findCoreLecturerByName(name) {
+            if (!name) return null;
+            return getCoreLecturers().find(l => isSameLecturerName(l.name, name)) || null;
+        }
+
+        function findGuestByName(name) {
+            if (!name) return null;
+            return ensureGuestStore().find(g => isSameLecturerName(g.name, name)) || null;
         }
 
         function findLecturerByNameExt(name) {
-            if (!name) return null;
+            return findCoreLecturerByName(name);
+        }
+
+        /**
+         * Kiểm tra trùng lịch thông minh cho cả 13 GV cơ hữu và 11+ giảng viên mời giảng
+         * So khớp theo họ tên chuẩn (bỏ qua khác biệt có/không chữ GVC, GV)
+         */
+        function checkConflictsExt(lecturerName, dateISO, sessionType, campusCode, excludeSchedId, excludeSessIdx) {
+            const conflicts = [];
+            if (!lecturerName || !dateISO) return conflicts;
+            const cleanLower = String(lecturerName).trim().toLowerCase();
+            if (
+                !cleanLower ||
+                cleanLower.includes('tự nghiên cứu') ||
+                cleanLower.includes('ban coi thi') ||
+                cleanLower.includes('phòng qlđt') ||
+                cleanLower.includes('mời khoa')
+            ) {
+                return conflicts;
+            }
+
             const st = getState();
-            const clean = stripRankTag(name);
-            return (st && Array.isArray(st.lecturers))
-                ? (st.lecturers.find(l => stripRankTag(l.name) === clean) || null)
-                : null;
+            const gvObj = findCoreLecturerByName(lecturerName);
+
+            (st && Array.isArray(st.schedules) ? st.schedules : []).forEach(sc => {
+                (sc.sessions || []).forEach((s, idx) => {
+                    if (sc.id === excludeSchedId && idx === excludeSessIdx) return;
+                    if (!s.lecturer || s.date !== dateISO) return;
+                    if (!isSameLecturerName(s.lecturer, lecturerName)) return;
+
+                    if (s.session === sessionType) {
+                        conflicts.push({
+                            level: 'red',
+                            text: `🔴 Trùng buổi: ${lecturerName} đang có lịch ${sc.className} (${sc.hp}) — ${s.session} ${fmtShortDateVN(s.date)}`
+                        });
+                    } else if (sc.campus && campusCode && sc.campus !== campusCode) {
+                        conflicts.push({
+                            level: 'orange',
+                            text: `🟠 Khác cơ sở cùng ngày: ${campusLabel(campusCode)} ↔ ${campusLabel(sc.campus)} (${sc.className})`
+                        });
+                    }
+                });
+            });
+
+            if (gvObj && st && Array.isArray(st.logs)) {
+                st.logs.forEach(lg => {
+                    if (lg.gvId !== gvObj.id || lg.group !== 'NCTT') return;
+                    const fromD = lg.fromDate || lg.date;
+                    const toD = lg.toDate || lg.date;
+                    if (fromD && toD && dateISO >= fromD && dateISO <= toD) {
+                        conflicts.push({
+                            level: 'yellow',
+                            text: `🟡 Trùng đợt NCTT: ${lg.location || lg.detail || 'Đi thực tế'} (${fmtShortDateVN(fromD)}–${fmtShortDateVN(toD)})`
+                        });
+                    }
+                });
+            }
+
+            return conflicts;
+        }
+
+        function getScheduleConflictsSummaryExt(sc) {
+            const res = { red: [], orange: [], yellow: [] };
+            if (!sc || !Array.isArray(sc.sessions)) return res;
+            sc.sessions.forEach((s, idx) => {
+                const list = checkConflictsExt(s.lecturer, s.date, s.session, sc.campus, sc.id, idx);
+                list.forEach(c => {
+                    if (c.level === 'red') res.red.push({ idx, ...c });
+                    else if (c.level === 'orange') res.orange.push({ idx, ...c });
+                    else res.yellow.push({ idx, ...c });
+                });
+            });
+            return res;
         }
 
         /**
@@ -246,8 +450,11 @@
          * Riêng Trưởng khoa giữ dạng trang trọng "TS. Lê Văn Minh" khớp mẫu PDF
          */
         function formatFullLecturerName(gvOrName) {
-            const gv = (typeof gvOrName === 'string') ? findLecturerByNameExt(gvOrName) : gvOrName;
-            if (!gv) return String(gvOrName || '');
+            const gv = (typeof gvOrName === 'string') ? findCoreLecturerByName(gvOrName) : gvOrName;
+            if (!gv) {
+                const guest = (typeof gvOrName === 'string') ? findGuestByName(gvOrName) : null;
+                return guest ? guest.name : String(gvOrName || '');
+            }
             const rawName = String(gv.name || '').trim();
             if (/\b(GVC|GV)\b/i.test(rawName)) return rawName;
             if (gv.isHead) return rawName;
@@ -291,6 +498,337 @@
             const d = parseLocalDate(iso);
             const days = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
             return days[d.getDay()] || '';
+        }
+
+        // =========================================================
+        // 1B. CƠ CHẾ LỌC 13 GIẢNG VIÊN CƠ HỮU AN TOÀN VỚI GOOGLE SHEETS
+        // =========================================================
+        function patchCore13StaticLabels() {
+            const railStaff = document.querySelector('.rail-btn[data-tab="staff"]');
+            if (railStaff) railStaff.setAttribute('data-tip', 'NHÂN SỰ (13 GV cơ hữu & Định mức)');
+
+            const drawerStaff = document.querySelector('.drawer-item[onclick*="staff"]');
+            if (drawerStaff) drawerStaff.textContent = '👥 Nhân sự (13 GV cơ hữu)';
+
+            const staffSub = document.querySelector('#tab-staff .section-sub');
+            if (staffSub) {
+                staffSub.textContent = 'Danh sách 13 giảng viên cơ hữu của Khoa (đã tách 3 đ/c kiêm giảng sang Danh bạ Mời giảng), thống kê tiết phân công Lần 4 và phân quyền soạn lịch';
+            }
+
+            const staffTitle = document.querySelector('#tab-staff .panel-title');
+            if (staffTitle) {
+                staffTitle.textContent = 'Danh sách 13 Giảng viên cơ hữu & Phân quyền soạn lịch';
+            }
+
+            const formScopeOpt = document.querySelector('#form-scope-select option[value="KHOA"]');
+            if (formScopeOpt) {
+                formScopeOpt.textContent = 'Phạm vi: Toàn Khoa (13 GV cơ hữu)';
+            }
+        }
+
+        /**
+         * Thực thi đồng bộ 1 hàm hiển thị trong phạm vi 13 GV cơ hữu,
+         * sau đó khôi phục ngay mảng gốc 16 phần tử để không bao giờ kích hoạt reset của Google Sheets
+         */
+        function withCoreLecturersOnly(fn) {
+            const st = getState();
+            if (!st || !Array.isArray(st.lecturers)) return fn();
+            // Đảm bảo đã chuyển giao SĐT GV14-GV16 sang Danh bạ Mời giảng trước khi lọc
+            ensureGuestStore();
+            const origLecturers = st.lecturers;
+            const coreOnly = origLecturers.filter(isCoreLecturer);
+            try {
+                st.lecturers = coreOnly;
+                return fn();
+            } finally {
+                st.lecturers = origLecturers;
+            }
+        }
+
+        function trimSelectToCore13(selId, keepFirstAll) {
+            const sel = document.getElementById(selId);
+            if (!sel) return;
+            const prevVal = sel.value;
+            const core = getCoreLecturers();
+            sel.innerHTML = '';
+            if (keepFirstAll) {
+                const oAll = document.createElement('option');
+                oAll.value = 'ALL';
+                oAll.textContent = 'Tất cả giảng viên cơ hữu (13 GV)';
+                sel.appendChild(oAll);
+            }
+            core.forEach(l => {
+                const o = document.createElement('option');
+                o.value = l.id;
+                if (selId === 'lec-filter-gv') {
+                    o.textContent = `Xem thư viện: ${formatFullLecturerName(l)}`;
+                } else if (selId === 'tech-target-gv') {
+                    o.textContent = `${l.id} — ${l.name} (${l.phone})`;
+                } else {
+                    o.textContent = `${l.id} — ${formatFullLecturerName(l)}`;
+                }
+                sel.appendChild(o);
+            });
+            if (prevVal && Array.from(sel.options).some(o => o.value === prevVal)) {
+                sel.value = prevVal;
+            }
+        }
+
+        function postPatchCore13TextAndTitles() {
+            patchCore13StaticLabels();
+
+            // Cập nhật dòng mô tả Tổng quan & Biểu mẫu A4 từ 16 GV -> 13 GV cơ hữu
+            const ovSub = document.getElementById('ov-subtitle');
+            if (ovSub && /16\s*giảng\s*viên/i.test(ovSub.textContent)) {
+                ovSub.textContent = ovSub.textContent.replace(/16\s*giảng\s*viên/gi, '13 giảng viên cơ hữu');
+            }
+
+            const formSheet = document.getElementById('form-a4-sheet');
+            if (formSheet && /16\s*giảng\s*viên/i.test(formSheet.innerHTML)) {
+                formSheet.innerHTML = formSheet.innerHTML.replace(/16\s*giảng\s*viên/gi, '13 giảng viên cơ hữu');
+            }
+
+            // Hiển thị đầy đủ chức danh (ThS. GVC, ThS. GV...) trong bảng Nhân sự
+            const core = getCoreLecturers();
+            document.querySelectorAll('#staff-table-body tr').forEach(tr => {
+                const tds = tr.querySelectorAll('td');
+                if (tds.length >= 2) {
+                    const idTxt = (tds[0].textContent || '').trim();
+                    const gv = core.find(l => l.id === idTxt);
+                    if (gv) {
+                        const strong = tds[1].querySelector('strong');
+                        if (strong) strong.textContent = formatFullLecturerName(gv);
+                    }
+                }
+            });
+
+            // Ẩn dòng nhật ký của GV kiêm giảng (nếu có dữ liệu cũ) khỏi bảng Tự nhập giờ
+            document.querySelectorAll('#logs-table-body tr').forEach(tr => {
+                const txt = tr.textContent || '';
+                if (/\b(GV14|GV15|GV16)\b/.test(txt)) {
+                    tr.style.display = 'none';
+                }
+            });
+        }
+
+        function syncCore13AllViews() {
+            if (isPatchingCoreUI) return;
+            isPatchingCoreUI = true;
+            try {
+                const st = getState();
+                if (st && ADJUNCT_IDS.has(st.currentUserId)) {
+                    st.currentUserId = 'GV01';
+                }
+                ensureGuestStore();
+                trimSelectToCore13('log-filter-gv', true);
+                trimSelectToCore13('lec-filter-gv', false);
+                trimSelectToCore13('tech-target-gv', false);
+
+                withCoreLecturersOnly(() => {
+                    renderAll();
+                });
+
+                postPatchCore13TextAndTitles();
+                setTimeout(fitA4Preview, 50);
+            } catch (err) {
+                console.warn('[addon-lichgiang.js] Lỗi đồng bộ khung 13 GV cơ hữu:', err);
+            } finally {
+                isPatchingCoreUI = false;
+            }
+        }
+
+        // =========================================================
+        // 1C. QUẢN LÝ DANH BẠ 11 GIẢNG VIÊN MỜI GIẢNG & DÁN NHANH SĐT 1 CHẠM
+        // =========================================================
+        function openInvitedDirectoryModal() {
+            const guests = ensureGuestStore();
+            const rowsHTML = guests.map((g, i) => `
+                <tr>
+                    <td style="text-align:center; font-weight:700; width:28px;">${i + 1}</td>
+                    <td>
+                        <input type="text" class="input" style="padding:4px 6px; font-size:12px;" value="${esc(g.name || '')}" onchange="updateInvitedField(${i}, 'name', this.value)">
+                    </td>
+                    <td>
+                        <input type="text" class="input" style="padding:4px 6px; font-size:12px;" value="${esc(g.unit || '')}" placeholder="Đơn vị công tác" onchange="updateInvitedField(${i}, 'unit', this.value)">
+                    </td>
+                    <td style="width:118px;">
+                        <input type="tel" class="input" style="padding:4px 6px; font-size:12px;" value="${esc(g.phone || '')}" placeholder="Nhập SĐT..." onchange="updateInvitedField(${i}, 'phone', this.value)">
+                    </td>
+                    <td style="text-align:center; width:34px;">
+                        <button type="button" class="btn-icon" title="Xóa" onclick="deleteInvitedDirectoryItem(${i})">🗑️</button>
+                    </td>
+                </tr>
+            `).join('');
+
+            openModal(`🏛️ Danh bạ Kiêm giảng & Mời giảng của Trường (${guests.length} đ/c)`, `
+                <div style="background:#EFF6FF; border:1px solid #BFDBFE; color:#1E3A8A; border-radius:8px; padding:8px 10px; font-size:12px; margin-bottom:10px;">
+                    Nhóm này <strong>không cộng vào tổng 13 GV cơ hữu Khoa XDĐ</strong>, chỉ dùng để chọn giảng viên khi soạn Lịch giảng và in đủ Chức danh + Đơn vị + SĐT trên bản A4.
+                </div>
+
+                <details style="border:1px solid #A7F3D0; background:#ECFDF5; border-radius:8px; padding:8px 10px; margin-bottom:12px;">
+                    <summary style="cursor:pointer; font-size:12.5px; font-weight:800; color:#065F46;">
+                        📋 Dán nhanh danh sách có SĐT (tự khớp tên &amp; lưu lên Google Sheets)
+                    </summary>
+                    <div style="margin-top:8px;">
+                        <textarea class="textarea" id="invited-bulk-paste" rows="4" style="font-size:12px; margin-bottom:6px;" placeholder="Dán nguyên đoạn danh sách (VD: 1. ThS. GVC Dương Trung Kiên, Khoa Lý luận cơ sở SĐT: 09xx.xxx.xxx; ...) rồi bấm nút bên dưới"></textarea>
+                        <button type="button" class="btn btn-sm btn-primary" onclick="parseAndImportInvitedPhones()">⚡ Tự nhận diện &amp; Cập nhật SĐT</button>
+                    </div>
+                </details>
+
+                <div class="invited-dir-wrap">
+                    <table class="invited-dir-table">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Học vị, chức danh &amp; Họ tên</th>
+                                <th>Đơn vị công tác / Chức vụ</th>
+                                <th>SĐT</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>${rowsHTML}</tbody>
+                    </table>
+                </div>
+
+                <div style="background:#F8FAFC; border:1px solid var(--border); border-radius:8px; padding:10px; margin-bottom:10px;">
+                    <div style="font-size:12px; font-weight:800; color:var(--navy); margin-bottom:6px;">+ Thêm giảng viên mời giảng mới</div>
+                    <div class="form-grid" style="margin-bottom:8px;">
+                        <div class="field field-full">
+                            <input type="text" class="input" id="inv-new-name" placeholder="VD: ThS. GVC Nguyễn Văn A">
+                        </div>
+                        <div class="field">
+                            <input type="text" class="input" id="inv-new-unit" placeholder="Đơn vị công tác / Chức vụ">
+                        </div>
+                        <div class="field">
+                            <input type="tel" class="input" id="inv-new-phone" placeholder="Số điện thoại">
+                        </div>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-green" onclick="addInvitedDirectoryItem()">+ Thêm vào danh bạ</button>
+                </div>
+            `);
+        }
+
+        function updateInvitedField(idx, field, val) {
+            const guests = ensureGuestStore();
+            if (!guests[idx]) return;
+            guests[idx][field] = field === 'phone' ? formatPhoneDots(val) : String(val || '').trim();
+            saveState();
+            renderActiveScheduleEditorExt();
+            renderScheduleA4Ext();
+            showToast('Đã lưu thay đổi vào Danh bạ Mời giảng!');
+        }
+
+        function addInvitedDirectoryItem() {
+            const name = (document.getElementById('inv-new-name').value || '').trim();
+            const unit = (document.getElementById('inv-new-unit').value || '').trim();
+            const phone = formatPhoneDots((document.getElementById('inv-new-phone').value || '').trim());
+            if (!name) {
+                showToast('Vui lòng nhập họ tên giảng viên mời giảng!');
+                return;
+            }
+            const guests = ensureGuestStore();
+            const exist = guests.find(g => isSameLecturerName(g.name, name));
+            if (exist) {
+                exist.name = name;
+                if (unit) exist.unit = unit;
+                if (phone) exist.phone = phone;
+            } else {
+                guests.push({ name, unit, phone, isSchoolInvited: true });
+            }
+            saveState();
+            openInvitedDirectoryModal();
+            renderActiveScheduleEditorExt();
+            showToast(`Đã lưu ${name} vào Danh bạ Mời giảng!`);
+        }
+
+        function deleteInvitedDirectoryItem(idx) {
+            const guests = ensureGuestStore();
+            if (idx < 0 || idx >= guests.length) return;
+            const removed = guests.splice(idx, 1)[0];
+            saveState();
+            openInvitedDirectoryModal();
+            renderActiveScheduleEditorExt();
+            showToast(`Đã xóa ${removed ? removed.name : 'mục'} khỏi Danh bạ Mời giảng.`);
+        }
+
+        function parseAndImportInvitedPhones() {
+            const rawEl = document.getElementById('invited-bulk-paste');
+            const raw = (rawEl ? rawEl.value : '').trim();
+            if (!raw) {
+                showToast('Vui lòng dán danh sách giảng viên có SĐT vào ô trước!');
+                return;
+            }
+
+            // Chuẩn hóa trường hợp có dấu chấm phẩy trước SĐT (VD: "...; SĐT: 09xx")
+            const normalized = raw
+                .replace(/;\s*(?=(?:SĐT|SDT|ĐT)\b)/gi, ', ')
+                .replace(/\r\n/g, '\n');
+
+            // Tách từng mục theo xuống dòng, chấm phẩy hoặc số thứ tự (1. 2. ...)
+            const chunks = normalized
+                .split(/[\n;]+|(?=\b\d+\.\s*(?:PGS|GS|TS|ThS|CN|GVC|GV))/i)
+                .map(s => s.trim())
+                .filter(Boolean);
+
+            const guests = ensureGuestStore();
+            let updatedCount = 0;
+            let addedCount = 0;
+
+            chunks.forEach(chunk => {
+                const phoneMatch = chunk.match(/(?:SĐT|SDT|ĐT)?\s*[:\-]?\s*(0[\d.\s-]{8,13}\d)/i);
+                const phoneFormatted = phoneMatch ? formatPhoneDots(phoneMatch[1]) : '';
+
+                // Gỡ bỏ phần SĐT và số thứ tự đầu dòng
+                let clean = chunk
+                    .replace(/(?:[-,;\s]*(?:SĐT|SDT|ĐT)\s*[:\-]?\s*)?0[\d.\s-]{8,13}\d.*$/i, '')
+                    .replace(/^\d+\.\s*/, '')
+                    .replace(/\s+/g, ' ')
+                    .trim();
+                if (!clean || clean.length < 4) return;
+
+                // Tách Họ tên & Đơn vị công tác
+                let namePart = clean;
+                let unitPart = '';
+                const commaIdx = clean.indexOf(',');
+                if (commaIdx > 0) {
+                    namePart = clean.slice(0, commaIdx).trim();
+                    unitPart = clean.slice(commaIdx + 1).replace(/^[,\s-]+|[,\s-]+$/g, '').trim();
+                }
+
+                // Chuẩn hóa khoảng trắng sau dấu chấm học vị (ThS.GVC -> ThS. GVC)
+                namePart = namePart
+                    .replace(/\b(TS|ThS|PGS|GS|CN)\.\s*(GVC|GV)\b/gi, '$1. $2')
+                    .replace(/\s+/g, ' ')
+                    .trim();
+
+                const existing = guests.find(g => isSameLecturerName(g.name, namePart));
+                if (existing) {
+                    if (phoneFormatted) {
+                        existing.phone = phoneFormatted;
+                        updatedCount++;
+                    }
+                    if (!existing.unit && unitPart) existing.unit = unitPart;
+                } else if (namePart.length >= 5) {
+                    guests.push({
+                        name: namePart,
+                        unit: unitPart,
+                        phone: phoneFormatted,
+                        isSchoolInvited: true
+                    });
+                    addedCount++;
+                }
+            });
+
+            if (updatedCount === 0 && addedCount === 0) {
+                showToast('Không nhận diện được SĐT hợp lệ. Hãy kiểm tra lại định dạng văn bản dán vào.');
+                return;
+            }
+
+            saveState();
+            openInvitedDirectoryModal();
+            renderActiveScheduleEditorExt();
+            renderScheduleA4Ext();
+            showToast(`✅ Đã cập nhật SĐT cho ${updatedCount} đ/c${addedCount ? ` và thêm mới ${addedCount} đ/c` : ''} (đã đồng bộ Google Sheets)!`);
         }
 
         // =========================================================
@@ -718,23 +1256,23 @@
         }
 
         function openBulkLecturerModal() {
-            const st = getState();
+            const coreLecturers = getCoreLecturers();
             const idxs = Array.from(selectedSessionIdxs).sort((a, b) => a - b);
-            if (!idxs.length || !st) return;
+            if (!idxs.length) return;
             const guests = ensureGuestStore();
 
             openModal(`Đổi Giảng viên cho cả cụm (${idxs.length} buổi)`, `
                 <div class="field" style="margin-bottom:12px;">
                     <label>Chọn Giảng viên áp dụng cho tất cả ${idxs.length} buổi đang chọn</label>
                     <select class="select" id="bulk-gv-select">
-                        <optgroup label="Giảng viên Khoa (${st.lecturers.length} GV)">
-                            ${st.lecturers.map(l => `<option value="${esc(l.name)}">${esc(formatFullLecturerName(l))}</option>`).join('')}
+                        <optgroup label="Giảng viên cơ hữu Khoa XDĐ (${coreLecturers.length} GV)">
+                            ${coreLecturers.map(l => `<option value="${esc(l.name)}">${esc(formatFullLecturerName(l))}</option>`).join('')}
                         </optgroup>
-                        ${guests.length ? `<optgroup label="Giảng viên mời ngoài đã lưu">
+                        ${guests.length ? `<optgroup label="Kiêm giảng &amp; Mời giảng của Trường (${guests.length} đ/c)">
                             ${guests.map((g, i) => `<option value="__GUEST__${i}">${esc(g.name)}${g.unit ? ' — ' + esc(g.unit) : ''}</option>`).join('')}
                         </optgroup>` : ''}
-                        <optgroup label="Mời ngoài &amp; Khác">
-                            <option value="__CUSTOM_GUEST__">✏️ + Tự nhập Giảng viên mời ngoài...</option>
+                        <optgroup label="Mời ngoài mới &amp; Khác">
+                            <option value="__CUSTOM_GUEST__">✏️ + Tự nhập Giảng viên mời ngoài khác...</option>
                             <option value="Phòng QLĐT&NCKH">Phòng QLĐT&amp;NCKH</option>
                             <option value="Ban coi thi">Ban coi thi</option>
                             <option value="Tự nghiên cứu">Tự nghiên cứu</option>
@@ -868,8 +1406,8 @@
             const autoStart = document.getElementById('auto-start-date');
             if (autoStart && sc.fromDate) autoStart.value = sc.fromDate;
 
-            // Banner cảnh báo trùng lịch 3 cấp độ
-            const summary = getScheduleConflictsSummary(sc);
+            // Banner cảnh báo trùng lịch 3 cấp độ (hỗ trợ cả 13 GV cơ hữu và 11 đ/c mời giảng)
+            const summary = getScheduleConflictsSummaryExt(sc);
             const banner = document.getElementById('sched-conflict-banner');
             if (summary.red.length) {
                 banner.className = 'conflict-banner no-print';
@@ -890,21 +1428,24 @@
             }
 
             const guests = ensureGuestStore();
-            const lecturers = (st && Array.isArray(st.lecturers)) ? st.lecturers : [];
+            const coreLecturers = getCoreLecturers();
 
             tbody.innerHTML = sc.sessions.map((s, idx) => {
-                const conflicts = checkLecturerConflicts(s.lecturer, s.date, s.session, sc.campus, sc.id, idx);
+                const conflicts = checkConflictsExt(s.lecturer, s.date, s.session, sc.campus, sc.id, idx);
                 const conflictHTML = conflicts.map(c =>
                     `<span class="conflict-pill lvl-${c.level}">${esc(c.text)}</span>`
                 ).join('');
 
-                const internalGv = findLecturerByNameExt(s.lecturer);
-                const displayGvName = internalGv ? formatFullLecturerName(internalGv) : (s.lecturer || '—');
+                const internalGv = findCoreLecturerByName(s.lecturer);
+                const matchedGuest = !internalGv ? findGuestByName(s.lecturer) : null;
+                const displayGvName = internalGv
+                    ? formatFullLecturerName(internalGv)
+                    : (matchedGuest ? matchedGuest.name : (s.lecturer || '—'));
                 let gvSelectHTML = `<strong>${esc(displayGvName)}</strong>`;
 
                 if (editable) {
-                    const opts = lecturers.map(l => {
-                        const cs = checkLecturerConflicts(l.name, s.date, s.session, sc.campus, sc.id, idx);
+                    const opts = coreLecturers.map(l => {
+                        const cs = checkConflictsExt(l.name, s.date, s.session, sc.campus, sc.id, idx);
                         const tag = cs.some(x => x.level === 'red')
                             ? '🔴 TRÙNG'
                             : (cs.some(x => x.level === 'orange')
@@ -915,12 +1456,14 @@
                     }).join('');
 
                     const guestOpts = guests.map((g, gi) => {
-                        const isG = s.isGuest && s.lecturer === g.name && (s.lecturerUnit || '') === (g.unit || '');
-                        return `<option value="__GUEST__${gi}" ${isG ? 'selected' : ''}>🏛️ ${esc(g.name)}${g.unit ? ' (' + esc(g.unit) + ')' : ''}</option>`;
+                        const cs = checkConflictsExt(g.name, s.date, s.session, sc.campus, sc.id, idx);
+                        const tag = cs.some(x => x.level === 'red') ? '🔴 TRÙNG — ' : (cs.some(x => x.level === 'orange') ? '🟠 Khác CS — ' : '🏛️ ');
+                        const isG = !internalGv && isSameLecturerName(g.name, s.lecturer);
+                        return `<option value="__GUEST__${gi}" ${isG ? 'selected' : ''}>${tag}${esc(g.name)}${g.unit ? ' (' + esc(g.unit) + ')' : ''}</option>`;
                     }).join('');
 
                     const knownSpecial = ['Phòng QLĐT&NCKH', 'Ban coi thi', 'Tự nghiên cứu'];
-                    const inGuests = guests.some(g => s.isGuest && s.lecturer === g.name && (s.lecturerUnit || '') === (g.unit || ''));
+                    const inGuests = !!matchedGuest;
                     const extraOpt = (s.lecturer && !internalGv && !knownSpecial.includes(s.lecturer) && !inGuests)
                         ? `<option value="${esc(s.lecturer)}" selected>🏛️ ${esc(s.lecturer)}${s.lecturerUnit ? ' (' + esc(s.lecturerUnit) + ')' : ''}</option>`
                         : '';
@@ -928,9 +1471,9 @@
                     gvSelectHTML = `
                         <select class="select" style="margin-top:4px; padding:4px 6px; font-size:12px;" onchange="onSessionLecturerChange(${idx}, this.value)">
                             ${extraOpt}
-                            <optgroup label="Giảng viên Khoa (${lecturers.length} GV)">${opts}</optgroup>
-                            ${guests.length ? `<optgroup label="Giảng viên mời ngoài đã lưu">${guestOpts}</optgroup>` : ''}
-                            <optgroup label="Mời ngoài &amp; Khác">
+                            <optgroup label="Giảng viên cơ hữu Khoa XDĐ (${coreLecturers.length} GV)">${opts}</optgroup>
+                            ${guests.length ? `<optgroup label="Kiêm giảng &amp; Mời giảng của Trường (${guests.length} đ/c)">${guestOpts}</optgroup>` : ''}
+                            <optgroup label="Mời ngoài mới &amp; Khác">
                                 <option value="__CUSTOM_GUEST__">✏️ + Mời ngoài (Tự nhập tên &amp; đơn vị)...</option>
                                 <option value="Phòng QLĐT&NCKH" ${s.lecturer === 'Phòng QLĐT&NCKH' ? 'selected' : ''}>Phòng QLĐT&amp;NCKH</option>
                                 <option value="Ban coi thi" ${s.lecturer === 'Ban coi thi' ? 'selected' : ''}>Ban coi thi</option>
@@ -940,9 +1483,12 @@
                     `;
                 }
 
-                const guestInfoHTML = (s.isGuest || s.lecturerUnit || s.lecturerPhone) ? `
+                const effUnit = s.lecturerUnit || (matchedGuest ? matchedGuest.unit : '');
+                const effPhone = s.lecturerPhone || (matchedGuest ? matchedGuest.phone : '');
+                const showGuestTag = !internalGv && (s.isGuest || matchedGuest || effUnit || effPhone);
+                const guestInfoHTML = showGuestTag ? `
                     <div class="guest-tag">
-                        <span>🏛️ ${esc(s.lecturerUnit || 'Giảng viên mời ngoài')}${s.lecturerPhone ? ' • SĐT: ' + esc(formatPhoneDots(s.lecturerPhone)) : ''}</span>
+                        <span>🏛️ ${esc(effUnit || 'Mời giảng')}${effPhone ? ' • SĐT: ' + esc(formatPhoneDots(effPhone)) : ''}</span>
                         ${editable ? `<button type="button" class="btn-icon" style="padding:1px 5px; font-size:10.5px;" onclick="openGuestLecturerModal([${idx}])">✏️ Sửa</button>` : ''}
                     </div>
                 ` : '';
@@ -1143,12 +1689,12 @@
         }
 
         function openAddSessionModalExt() {
-            const st = getState();
             const sc = getActiveSchedule();
-            if (!sc || !st) return;
+            if (!sc) return;
             const lastDate = sc.sessions.length
                 ? sc.sessions[sc.sessions.length - 1].date
                 : (sc.fromDate || formatDateLocalISO(new Date()));
+            const coreLecturers = getCoreLecturers();
             const guests = ensureGuestStore();
 
             openModal('Thêm buổi giảng mới', `
@@ -1175,13 +1721,13 @@
                     <div class="field">
                         <label>Giảng viên</label>
                         <select class="select" id="as-gv" onchange="document.getElementById('as-guest-box').style.display=(this.value==='__CUSTOM_GUEST__'?'grid':'none')">
-                            <optgroup label="Giảng viên Khoa (${st.lecturers.length} GV)">
-                                ${st.lecturers.map(l => `<option value="${esc(l.name)}">${esc(formatFullLecturerName(l))}</option>`).join('')}
+                            <optgroup label="Giảng viên cơ hữu Khoa XDĐ (${coreLecturers.length} GV)">
+                                ${coreLecturers.map(l => `<option value="${esc(l.name)}">${esc(formatFullLecturerName(l))}</option>`).join('')}
                             </optgroup>
-                            ${guests.length ? `<optgroup label="Giảng viên mời ngoài đã lưu">
+                            ${guests.length ? `<optgroup label="Kiêm giảng &amp; Mời giảng của Trường (${guests.length} đ/c)">
                                 ${guests.map((g, i) => `<option value="__GUEST__${i}">${esc(g.name)}${g.unit ? ' (' + esc(g.unit) + ')' : ''}</option>`).join('')}
                             </optgroup>` : ''}
-                            <optgroup label="Mời ngoài &amp; Khác">
+                            <optgroup label="Mời ngoài mới &amp; Khác">
                                 <option value="__CUSTOM_GUEST__">✏️ + Mời ngoài (Tự nhập tên &amp; đơn vị)...</option>
                                 <option value="Phòng QLĐT&NCKH">Phòng QLĐT&amp;NCKH</option>
                                 <option value="Ban coi thi">Ban coi thi</option>
@@ -1322,14 +1868,18 @@
                 } else if (isSamePrev) {
                     gvCellContent = `<div style="text-align:center;">Như trên</div>`;
                 } else {
-                    const gvObj = !s.isGuest ? findLecturerByNameExt(s.lecturer) : null;
+                    const gvObj = !s.isGuest ? findCoreLecturerByName(s.lecturer) : null;
                     if (gvObj) {
                         const phonePart = gvObj.phone ? `<br>SĐT: ${esc(formatPhoneDots(gvObj.phone))}` : '';
                         gvCellContent = `<strong>${esc(formatFullLecturerName(gvObj))}</strong><br>${esc(getLecturerUnitForA4(gvObj))}${phonePart}`;
                     } else {
-                        const unitLine = s.lecturerUnit ? `<br>${esc(s.lecturerUnit)}` : '';
-                        const phoneLine = s.lecturerPhone ? `<br>SĐT: ${esc(formatPhoneDots(s.lecturerPhone))}` : '';
-                        gvCellContent = `<strong>${esc(s.lecturer || '')}</strong>${unitLine}${phoneLine}`;
+                        const guestRef = findGuestByName(s.lecturer);
+                        const fullName = guestRef ? guestRef.name : (s.lecturer || '');
+                        const effUnit = s.lecturerUnit || (guestRef ? guestRef.unit : '');
+                        const effPhone = s.lecturerPhone || (guestRef ? guestRef.phone : '');
+                        const unitLine = effUnit ? `<br>${esc(effUnit)}` : '';
+                        const phoneLine = effPhone ? `<br>SĐT: ${esc(formatPhoneDots(effPhone))}` : '';
+                        gvCellContent = `<strong>${esc(fullName)}</strong>${unitLine}${phoneLine}`;
                     }
                 }
 
@@ -1405,8 +1955,63 @@
         }
 
         // =========================================================
-        // 7. GẮN VÀO CỔNG KẾT NỐI & ĐĂNG KÝ HÀM LÊN WINDOW
+        // 7. BỌC CÁC HÀM GIAO DIỆN THEO 13 GV CƠ HỮU & GẮN CỔNG KẾT NỐI
         // =========================================================
+        function installCore13Wrappers() {
+            // Bọc các hàm tương tác người dùng trên window để luôn hiển thị đúng 13 GV cơ hữu
+            const wrapWithCore13 = (fnName, afterFn) => {
+                const orig = window[fnName];
+                if (typeof orig !== 'function' || orig.__wrappedCore13) return;
+                const wrapped = function () {
+                    const args = arguments;
+                    const result = withCoreLecturersOnly(() => orig.apply(this, args));
+                    if (typeof afterFn === 'function') afterFn();
+                    return result;
+                };
+                wrapped.__wrappedCore13 = true;
+                window[fnName] = wrapped;
+            };
+
+            wrapWithCore13('switchTab', () => {
+                trimSelectToCore13('log-filter-gv', true);
+                trimSelectToCore13('lec-filter-gv', false);
+                trimSelectToCore13('tech-target-gv', false);
+                postPatchCore13TextAndTitles();
+            });
+            wrapWithCore13('renderFormPreview', postPatchCore13TextAndTitles);
+            wrapWithCore13('selectForm', postPatchCore13TextAndTitles);
+            wrapWithCore13('renderStaff', postPatchCore13TextAndTitles);
+            wrapWithCore13('exportStaffCSV');
+            wrapWithCore13('renderLogs', postPatchCore13TextAndTitles);
+            wrapWithCore13('openLogModal');
+            wrapWithCore13('renderLectures');
+            wrapWithCore13('openRoleModal');
+            wrapWithCore13('togglePerm', postPatchCore13TextAndTitles);
+            wrapWithCore13('saveQuotaModal', postPatchCore13TextAndTitles);
+            wrapWithCore13('saveLog', postPatchCore13TextAndTitles);
+            wrapWithCore13('toggleLogStatus', postPatchCore13TextAndTitles);
+            wrapWithCore13('deleteLog', postPatchCore13TextAndTitles);
+            wrapWithCore13('quickApproveLog', postPatchCore13TextAndTitles);
+            wrapWithCore13('setScheduleStatus', postPatchCore13TextAndTitles);
+            wrapWithCore13('submitPhoneLogin', postPatchCore13TextAndTitles);
+
+            // Theo dõi tự động trường hợp pullFromCloud (bất đồng bộ) gọi renderAll nội bộ
+            const staffBody = document.getElementById('staff-table-body');
+            if (staffBody && typeof MutationObserver !== 'undefined') {
+                const observer = new MutationObserver(() => {
+                    if (isPatchingCoreUI) return;
+                    const rows = staffBody.querySelectorAll('tr').length;
+                    const ovSub = document.getElementById('ov-subtitle');
+                    const has16 = ovSub && /16\s*giảng\s*viên/i.test(ovSub.textContent || '');
+                    if (rows > 13 || has16) {
+                        clearTimeout(patchDebounceTimer);
+                        patchDebounceTimer = setTimeout(syncCore13AllViews, 25);
+                    }
+                });
+                observer.observe(staffBody, { childList: true });
+            }
+        }
+
         APP.hook({
             findLecturerByName: findLecturerByNameExt,
             renderActiveScheduleEditor: renderActiveScheduleEditorExt,
@@ -1442,15 +2047,20 @@
             openBulkLecturerModal,
             applyBulkLecturer,
             updateSessionHoursInline,
-            renderActiveScheduleEditorExt
+            renderActiveScheduleEditorExt,
+            openInvitedDirectoryModal,
+            updateInvitedField,
+            addInvitedDirectoryItem,
+            deleteInvitedDirectoryItem,
+            parseAndImportInvitedPhones
         });
 
-        // Nếu App đã tải xong trước khi script này chạy thì tự render lại lịch ngay
+        installCore13Wrappers();
+
+        // Nếu App đã tải xong trước khi script này chạy thì đồng bộ lại ngay sang chế độ 13 GV cơ hữu
         try {
             if (getState()) {
-                renderActiveScheduleEditorExt();
-                renderScheduleA4Ext();
-                setTimeout(fitA4Preview, 60);
+                syncCore13AllViews();
             }
         } catch (err) {
             console.warn('[addon-lichgiang.js] Lỗi khởi tạo giao diện:', err);
