@@ -1,6 +1,6 @@
 /**
  * =========================================================================
- * GÓI MỞ RỘNG NÂNG CẤP TÍNH NĂNG LỊCH GIẢNG (addon-lichgiang.js — v4)
+ * GÓI MỞ RỘNG NÂNG CẤP TÍNH NĂNG LỊCH GIẢNG (addon-lichgiang.js — v5)
  * Khoa Xây dựng Đảng — Trường Chính trị tỉnh Gia Lai (Năm công tác 2027)
  * =========================================================================
  * Tính năng tích hợp (không cần sửa nhiều chỗ trong index.html):
@@ -18,6 +18,8 @@
  *     - Dán nhanh bảng lịch (cho PDF scan ảnh dấu đỏ).
  *     - Tự rã cụm bài linh hoạt 4 / 8 / 12 / 16 tiết (1–4 buổi Sáng/Chiều, né T7-CN).
  *     - Đính kèm Link PDF gốc (Google Drive), tự cộng giờ giảng, báo trùng & Chuông TB.
+ *  9. Tối ưu Banner hiển thị trên điện thoại: rút gọn "Năm 2027", đưa Nút Tài khoản /
+ *     Đăng nhập xuống hàng dưới nằm gọn bên phải (hết lỗi tràn mép màn hình).
  * =========================================================================
  */
 (function () {
@@ -59,13 +61,74 @@
     let pdfJsLoadPromise = null;
 
     /**
-     * Nạp tự động bộ CSS cho thanh thao tác cụm, kéo-thả, thẻ khách mời & nhập PDF CT cũ
+     * Nạp tự động bộ CSS cho thanh thao tác cụm, kéo-thả, thẻ khách mời,
+     * nhập PDF CT cũ & tối ưu Banner hiển thị trên điện thoại
      */
     function injectAddonStyles() {
         if (document.getElementById('addon-lichgiang-css')) return;
         const style = document.createElement('style');
         style.id = 'addon-lichgiang-css';
         style.textContent = `
+            /* Bổ sung mũi tên nhỏ để nhận diện rõ nút Đăng nhập / Đổi tài khoản */
+            .header-right .user-btn::after {
+                content: "▾";
+                font-size: 11px;
+                opacity: 0.85;
+                margin-left: 2px;
+            }
+
+            /* Tối ưu Banner hiển thị trên điện thoại: không bị khuất nút Đăng nhập */
+            @media (max-width: 768px) {
+                .header-inner {
+                    padding: 8px 12px !important;
+                    gap: 6px !important;
+                }
+                .header-right {
+                    display: grid !important;
+                    grid-template-columns: auto auto 1fr !important;
+                    align-items: center !important;
+                    gap: 7px 8px !important;
+                    padding-top: 7px !important;
+                    width: 100% !important;
+                }
+                .header-right .cloud-pill {
+                    grid-row: 1;
+                    grid-column: 1;
+                    justify-self: start;
+                    padding: 5px 10px !important;
+                    font-size: 11.5px !important;
+                }
+                .header-right .year-pill {
+                    grid-row: 1;
+                    grid-column: 2;
+                    justify-self: start;
+                    padding: 5px 10px !important;
+                    font-size: 11.5px !important;
+                }
+                .header-right .notif-wrap {
+                    grid-row: 1;
+                    grid-column: 3;
+                    justify-self: end;
+                }
+                .header-right .notif-bell-btn {
+                    width: 34px !important;
+                    height: 34px !important;
+                }
+                .header-right .user-btn {
+                    grid-row: 2;
+                    grid-column: 1 / -1;
+                    justify-self: end;
+                    padding: 5px 13px !important;
+                    font-size: 12px !important;
+                    max-width: 100%;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                }
+                .notif-dropdown {
+                    top: 158px !important;
+                }
+            }
+
             .sched-bulk-bar {
                 display: none;
                 flex-wrap: wrap;
@@ -695,6 +758,12 @@
         // 1B. CƠ CHẾ LỌC 13 GIẢNG VIÊN CƠ HỮU AN TOÀN VỚI GOOGLE SHEETS
         // =========================================================
         function patchCore13StaticLabels() {
+            // Rút ngắn "Năm công tác: 2027" -> "Năm 2027" cho gọn gàng trên điện thoại & desktop
+            const yearPill = document.querySelector('.app-header .year-pill');
+            if (yearPill && /Năm công tác/i.test(yearPill.textContent || '')) {
+                yearPill.textContent = 'Năm 2027';
+            }
+
             const railStaff = document.querySelector('.rail-btn[data-tab="staff"]');
             if (railStaff) railStaff.setAttribute('data-tip', 'NHÂN SỰ (13 GV cơ hữu & Định mức)');
 
