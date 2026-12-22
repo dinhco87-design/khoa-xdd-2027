@@ -1,32 +1,193 @@
 /**
  * =========================================================================
- * GÓI MỞ RỘNG: TỰ NHẬP GIỜ QUY ĐỔI CHẤM THI (addon-quydoi.js — v2.0)
+ * GÓI MỞ RỘNG: TỰ NHẬP GIỜ QUY ĐỔI CHẤM THI (addon-quydoi.js — v2.1 FULL)
  * Căn cứ Quy định 988-QĐ/HVCTQG — Khoa Xây dựng Đảng (Gia Lai, 2027)
  * =========================================================================
- * Cách tích hợp (chạy độc lập, song song với addon-lichgiang.js & addon-auth.js):
- *   1. Tải đè tệp "addon-quydoi.js" lên kho GitHub (cùng thư mục với index.html).
- *   2. Đổi số phiên bản ở dòng trước </body> trong index.html:
- *        <script src="addon-quydoi.js?v=2"></script>
+ * Bản đầy đủ 100% (tự chạy độc lập, song song với addon-lichgiang.js & addon-auth.js)
  *
- * Nâng cấp bản v2.0 (Tích hợp 100% vào hộp thoại "+ Tự nhập" có sẵn):
- *  1. GỠ BỎ toàn bộ các nút thêm trùng lặp (chỉ giữ duy nhất nút
- *     "+ Tự nhập giờ" / "+ Tự nhập đầu việc" sẵn có để tránh nhầm sót).
- *  2. Tự kiểm tra & bổ sung đủ 4 hạng mục chấm thi (Chấm thi Hết phần,
- *     Chấm Thu hoạch NCTT, Chấm thi Tốt nghiệp, Chấm Khóa luận TN) vào
- *     ô chọn Hạng mục có sẵn (giữ nguyên mã value để khớp 100% báo cáo A4).
- *  3. Khi chọn 1 trong 4 hạng mục chấm thi, bảng tính QĐ 988 (a–e) cùng ô
- *     Lớp, Số bài, Số người, Số lượt, Hệ số, Số QĐ, Link & Tải tệp tự động
- *     mở ngay bên trong cùng 1 form (không mở thêm cửa sổ thứ hai).
- *  4. Khi chuyển sang hạng mục khác (NCKH, NCTT, Ra đề, Coi thi, Dự giờ...),
- *     bảng tính tự thu gọn và trả lại nguyên vẹn form gốc.
- *  5. Khung KPI phía trên bảng nhật ký chỉ để thống kê, lọc nhanh (chạm vào
- *     từng ô KPI) và Xuất Excel (.xls).
+ * Cách tích hợp lên GitHub Pages:
+ *   1. Tải đè tệp "addon-quydoi.js" này lên kho GitHub (cùng cấp với index.html).
+ *   2. Ở cuối tệp index.html (ngay trước thẻ </body>), đặt phiên bản mới:
+ *        <script src="addon-lichgiang.js?v=5"></script>
+ *        <script src="addon-auth.js?v=1"></script>
+ *        <script src="addon-quydoi.js?v=3"></script>
+ *
+ * Tính năng đã tích hợp đầy đủ:
+ *   1. Gỡ bỏ hoàn toàn nút rời trùng lặp — chỉ dùng duy nhất nút "+ Tự nhập giờ" /
+ *      "+ Tự nhập đầu việc" sẵn có của App.
+ *   2. Tự kiểm tra & chuẩn hóa đủ 4 hạng mục chấm thi trong ô chọn Hạng mục gốc:
+ *      - Chấm thi Hết phần (QĐ 988: a–d)      [value: "Chấm thi"]
+ *      - Chấm Thu hoạch NCTT (QĐ 988: đ)       [value: "Chấm Thu hoạch"]
+ *      - Chấm thi Tốt nghiệp (QĐ 988: a–d)     [value: "Chấm thi TN"]
+ *      - Chấm Khóa luận TN (QĐ 988: e)         [value: "Chấm KLTN"]
+ *   3. Khi chọn 1 trong 4 hạng mục trên, bảng tính QĐ 988 (a–e) cùng ô Lớp,
+ *      Số bài, Số người chấm, Số lượt chấm, Hệ số, Số QĐ, Link & Tải tệp
+ *      tự động mở NGAY BÊN TRONG cùng 1 hộp thoại (không mở cửa sổ khác).
+ *   4. Khi đổi sang hạng mục khác (NCKH, NCTT, Ra đề, Coi thi, Dự giờ...),
+ *      bảng tính tự thu gọn và trả lại nguyên vẹn form gốc.
+ *   5. Hỗ trợ nén ảnh chụp tự động, xem trước tệp đính kèm trên lớp phủ riêng
+ *      (không mất dữ liệu đang gõ), Lưu & Nhập tiếp cùng QĐ, Sửa bản ghi cũ
+ *      ngay trong form "+ Tự nhập", Khung KPI lọc nhanh & Xuất Excel (.xls).
  * =========================================================================
  */
-// ... existing code ...
+(function () {
+    'use strict';
+
+    // Mã 3 giảng viên kiêm giảng tách khỏi nhóm 13 GV cơ hữu Khoa XDĐ
+    const ADJUNCT_IDS = new Set(['GV14', 'GV15', 'GV16']);
+
+    // Giới hạn dung lượng tệp đính kèm trực tiếp vào Google Sheets
+    const MAX_FILE_BYTES = 900 * 1024; // ~900 KB
+    const IMG_MAX_WIDTH = 1400;
+    const IMG_JPEG_QUALITY = 0.72;
+
+    // 4 mã hạng mục chấm thi khớp 100% với index.html (value gốc giữ nguyên)
+    const REQUIRED_QD_OPTIONS = [
+        { value: 'Chấm thi', label: 'Chấm thi Hết phần (QĐ 988: a–d)', afterValue: 'Coi/Giám sát thi' },
+        { value: 'Chấm Thu hoạch', label: 'Chấm Thu hoạch NCTT (QĐ 988: đ)', afterValue: 'Hướng dẫn NCTT' },
+        { value: 'Chấm thi TN', label: 'Chấm thi Tốt nghiệp (QĐ 988: a–d)', afterValue: 'UVHĐ chấm TN' },
+        { value: 'Chấm KLTN', label: 'Chấm Khóa luận TN (QĐ 988: e)', afterValue: 'UVHĐ chấm KL' }
+    ];
+
+    const QD_GROUPS = new Set(REQUIRED_QD_OPTIONS.map(o => o.value));
+
+    const CATEGORY_LABELS = {
+        'Chấm thi': 'Chấm thi Hết phần',
+        'Chấm Thu hoạch': 'Chấm Thu hoạch NCTT',
+        'Chấm thi TN': 'Chấm thi Tốt nghiệp',
+        'Chấm KLTN': 'Chấm Khóa luận TN'
+    };
+
+    // Danh mục 6 quy định tính giờ chấm thi theo QĐ 988-QĐ/HVCTQG
+    const QD_RULES = [
+        {
+            key: 'a',
+            code: 'a)',
+            shortTitle: 'Thi viết (4–6 bài/1h)',
+            title: 'Chấm thi viết (Hết phần / Tốt nghiệp)',
+            regulation: 'Chấm từ 4 đến 6 bài thi viết tính 1,0 giờ chuẩn/lượt (mặc định chấm 2 lượt, mỗi lượt 1 người).',
+            itemLabel: 'Tổng số bài thi viết',
+            itemUnit: 'bài',
+            factorLabel: 'Hệ số (4 – 6 bài = 1h/lượt)',
+            factorMode: 'divisor', // (Tổng bài / Số người * Số lượt) / Hệ số
+            factorMin: 4,
+            factorMax: 6,
+            factorStep: 0.5,
+            defaultFactor: 4,
+            lockedFactor: false,
+            presets: [4, 5, 6],
+            defaultGraders: 2,
+            defaultRounds: 2
+        },
+        {
+            key: 'b',
+            code: 'b)',
+            shortTitle: 'Vấn đáp (0,5h/HV)',
+            title: 'Chấm thi vấn đáp',
+            regulation: 'Chấm thi vấn đáp: 1 học viên tính 0,5 giờ chuẩn/người (có thể chỉnh Số người / Số lượt theo hội đồng thực tế).',
+            itemLabel: 'Tổng số học viên',
+            itemUnit: 'HV',
+            factorLabel: 'Định mức (giờ chuẩn / HV / người)',
+            factorMode: 'multiplier', // (Số HV / Số người * Số lượt) * Định mức
+            factorMin: 0.5,
+            factorMax: 0.5,
+            factorStep: 0.1,
+            defaultFactor: 0.5,
+            lockedFactor: true,
+            presets: [0.5],
+            defaultGraders: 2,
+            defaultRounds: 2
+        },
+        {
+            key: 'c',
+            code: 'c)',
+            shortTitle: 'Trắc nghiệm (8–10 bài/1h)',
+            title: 'Chấm thi trắc nghiệm',
+            regulation: 'Chấm thi trắc nghiệm từ 8 đến 10 bài tính 1,0 giờ chuẩn/người.',
+            itemLabel: 'Tổng số bài trắc nghiệm',
+            itemUnit: 'bài',
+            factorLabel: 'Hệ số (8 – 10 bài = 1h/người)',
+            factorMode: 'divisor',
+            factorMin: 8,
+            factorMax: 10,
+            factorStep: 0.5,
+            defaultFactor: 8,
+            lockedFactor: false,
+            presets: [8, 9, 10],
+            defaultGraders: 2,
+            defaultRounds: 2
+        },
+        {
+            key: 'd',
+            code: 'd)',
+            shortTitle: 'Theo nhóm (1,0–1,5h/nhóm)',
+            title: 'Chấm bài thi theo nhóm',
+            regulation: 'Chấm bài thi theo nhóm được tính từ 1,0 đến 1,5 giờ chuẩn/nhóm.',
+            itemLabel: 'Tổng số nhóm thi',
+            itemUnit: 'nhóm',
+            factorLabel: 'Định mức (1,0 – 1,5 giờ / nhóm)',
+            factorMode: 'multiplier',
+            factorMin: 1.0,
+            factorMax: 1.5,
+            factorStep: 0.1,
+            defaultFactor: 1.0,
+            lockedFactor: false,
+            presets: [1.0, 1.25, 1.5],
+            defaultGraders: 2,
+            defaultRounds: 2
+        },
+        {
+            key: 'dd',
+            code: 'đ)',
+            shortTitle: 'Thu hoạch NCTT (4 bài/1h)',
+            title: 'Chấm bài thu hoạch nghiên cứu thực tế',
+            regulation: 'Chấm 4 bài thu hoạch nghiên cứu thực tế tính 1,0 giờ chuẩn/lượt (mặc định chấm 2 lượt, mỗi lượt 1 người).',
+            itemLabel: 'Tổng số bài thu hoạch',
+            itemUnit: 'bài',
+            factorLabel: 'Hệ số cố định (4 bài = 1h/lượt)',
+            factorMode: 'divisor',
+            factorMin: 4,
+            factorMax: 4,
+            factorStep: 1,
+            defaultFactor: 4,
+            lockedFactor: true,
+            presets: [4],
+            defaultGraders: 2,
+            defaultRounds: 2
+        },
+        {
+            key: 'e',
+            code: 'e)',
+            shortTitle: 'Khóa luận TN (2,0h/KL)',
+            title: 'Chấm khóa luận tốt nghiệp',
+            regulation: 'Chấm khóa luận tốt nghiệp: 1 khóa luận tính 2,0 giờ chuẩn/lượt (mặc định 2 lượt, mỗi lượt 1 người).',
+            itemLabel: 'Tổng số khóa luận',
+            itemUnit: 'KL',
+            factorLabel: 'Định mức cố định (2,0 giờ / KL / lượt)',
+            factorMode: 'multiplier',
+            factorMin: 2.0,
+            factorMax: 2.0,
+            factorStep: 0.5,
+            defaultFactor: 2.0,
+            lockedFactor: true,
+            presets: [2.0],
+            defaultGraders: 2,
+            defaultRounds: 2
+        }
+    ];
+
+    // Biến trạng thái nội bộ
+    let isInitialized = false;
+    let initAttempts = 0;
+    let activeRuleKey = 'a';
+    let activeEditLogId = null;
+    let lastSelectedGroup = '';
+    let isEnhancingLogs = false;
+    let isModalMutating = false;
     let stagedFile = null; // { name, type, size, dataUrl }
     let detectedSchema = null;
     let logsObserverTimer = null;
+    let modalCheckTimer = null;
     let isInlineQdActive = false;
     let isHydratingEdit = false;
     let pendingEditLogObj = null;
@@ -36,14 +197,54 @@
     let origModalTitleText = '';
     let origSaveBtnText = '';
 
-    // 4 hạng mục chấm thi chuẩn khớp hoàn toàn với schema & báo cáo A4 của index.html
-    const REQUIRED_QD_OPTIONS = [
-        { value: 'Chấm thi', label: 'Chấm thi Hết phần (QĐ 988: a–d)', afterValue: 'Coi/Giám sát thi' },
-        { value: 'Chấm Thu hoạch', label: 'Chấm Thu hoạch NCTT (QĐ 988: đ)', afterValue: 'Hướng dẫn NCTT' },
-        { value: 'Chấm thi TN', label: 'Chấm thi Tốt nghiệp (QĐ 988: a–d)', afterValue: 'UVHĐ chấm TN' },
-        { value: 'Chấm KLTN', label: 'Chấm Khóa luận TN (QĐ 988: e)', afterValue: 'UVHĐ chấm KL' }
-    ];
-// ... existing code ...
+    // =========================================================================
+    // 1. NẠP CSS CHO BẢNG TÍNH QĐ 988, KPI THỐNG KÊ & LỚP PHỦ XEM TRƯỚC TỆP
+    // =========================================================================
+    function injectQdStyles() {
+        if (document.getElementById('addon-quydoi-css')) return;
+        const style = document.createElement('style');
+        style.id = 'addon-quydoi-css';
+        style.textContent = `
+            .modal-box.qd-modal-wide {
+                max-width: 780px !important;
+                width: min(780px, 100%);
+            }
+
+            /* Khung tổng hợp KPI Giờ quy đổi Chấm thi (Tab Tự nhập) */
+            .qd-summary-panel {
+                background: #FFFFFF;
+                border: 1px solid var(--border, #E2E8F0);
+                border-top: 3px solid var(--red, #8B1A1A);
+                border-radius: 10px;
+                margin-bottom: 14px;
+                overflow: hidden;
+                box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+            }
+            .qd-summary-head {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                padding: 10px 14px;
+                background: #F8FAFC;
+                border-bottom: 1px solid var(--border, #E2E8F0);
+            }
+            .qd-summary-title {
+                font-size: 13px;
+                font-weight: 800;
+                color: var(--navy, #0F172A);
+            }
+            .qd-kpi-row {
+                display: grid;
+                grid-template-columns: repeat(5, minmax(0, 1fr));
+                border-bottom: 1px solid var(--border, #E2E8F0);
+            }
+            .qd-kpi-item {
+                padding: 11px 12px;
+                border-right: 1px solid var(--border, #E2E8F0);
+                min-width: 0;
+            }
             .qd-kpi-item:last-child { border-right: none; }
             .qd-kpi-item.is-clickable {
                 cursor: pointer;
@@ -57,7 +258,39 @@
                 box-shadow: inset 0 -3px 0 var(--red, #8B1A1A);
             }
             .qd-kpi-lbl {
-// ... existing code ...
+                font-size: 10.5px;
+                font-weight: 700;
+                text-transform: uppercase;
+                color: #64748B;
+                letter-spacing: 0.25px;
+            }
+            .qd-kpi-val {
+                font-size: 19px;
+                font-weight: 800;
+                color: var(--navy, #0F172A);
+                margin: 2px 0;
+                line-height: 1.2;
+            }
+            .qd-kpi-val.is-main {
+                color: var(--red, #8B1A1A);
+                font-size: 21px;
+            }
+            .qd-kpi-sub {
+                font-size: 11px;
+                color: #64748B;
+            }
+            .qd-summary-foot {
+                padding: 7px 14px;
+                background: #FFFBEB;
+                font-size: 11.5px;
+                color: #78350F;
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: space-between;
+                gap: 6px;
+            }
+
             /* Khung tính giờ QĐ 988 nhúng trực tiếp bên trong form "+ Tự nhập" gốc */
             .qd-inline-box {
                 margin: 10px 0 12px;
@@ -83,13 +316,445 @@
                 font-weight: 800;
                 color: var(--red, #8B1A1A);
             }
+            .qd-rule-grid {
+                display: grid;
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+                gap: 6px;
+                margin-bottom: 8px;
+            }
+            .qd-rule-card {
+                text-align: left;
+                padding: 7px 9px;
+                border: 1.5px solid #CBD5E1;
+                border-radius: 8px;
+                background: #F8FAFC;
+                cursor: pointer;
+                transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+            }
+            .qd-rule-card:hover {
+                border-color: var(--red, #8B1A1A);
+                background: #FEF2F2;
+            }
+            .qd-rule-card.active {
+                background: var(--red, #8B1A1A);
+                border-color: var(--gold, #D4AF37);
+                color: #FFFFFF;
+                box-shadow: 0 2px 6px rgba(139, 26, 26, 0.25);
+            }
+            .qd-rule-code {
+                font-size: 10.5px;
+                font-weight: 800;
+                opacity: 0.85;
+            }
+            .qd-rule-name {
+                font-size: 11.5px;
+                font-weight: 700;
+                line-height: 1.25;
+                margin-top: 2px;
+            }
+            .qd-reg-box {
+                padding: 7px 10px;
+                margin-bottom: 10px;
+                border-radius: 7px;
+                background: #EFF6FF;
+                border: 1px solid #BFDBFE;
+                color: #1E3A8A;
+                font-size: 11.5px;
+                line-height: 1.4;
+            }
+            .qd-form-grid {
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 9px;
+                margin-bottom: 10px;
+            }
+            .qd-calc-grid {
+                display: grid;
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+                gap: 8px;
+                margin-bottom: 8px;
+            }
+            .qd-preset-row {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 4px;
+                margin-top: 4px;
+            }
+            .qd-preset-btn {
+                padding: 2px 7px;
+                font-size: 11px;
+                font-weight: 700;
+                border-radius: 999px;
+                border: 1px solid #CBD5E1;
+                background: #FFFFFF;
+                color: #334155;
+            }
+            .qd-preset-btn:hover {
+                border-color: var(--red, #8B1A1A);
+                color: var(--red, #8B1A1A);
+            }
+            .qd-preset-btn.active {
+                background: var(--red, #8B1A1A);
+                border-color: var(--red, #8B1A1A);
+                color: #FFFFFF;
+            }
+            .qd-warn-inline {
+                display: none;
+                padding: 7px 10px;
+                margin-bottom: 8px;
+                border-radius: 7px;
+                background: #FEF2F2;
+                border: 1px solid #FECACA;
+                color: #991B1B;
+                font-size: 11.5px;
+                font-weight: 700;
+            }
+            .qd-warn-inline.show { display: block; }
+
+            .qd-result-card {
+                background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%);
+                color: #FFFFFF;
+                border-radius: 10px;
+                border-left: 4px solid #D4AF37;
+                padding: 11px 14px;
+                margin-bottom: 10px;
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: space-between;
+                gap: 10px;
+            }
+            .qd-result-main {
+                font-size: 22px;
+                font-weight: 800;
+                color: #FDE68A;
+                line-height: 1.2;
+            }
+            .qd-result-formula {
+                font-size: 11.5px;
+                color: #CBD5E1;
+                margin-top: 2px;
+            }
+            .qd-result-side {
+                text-align: right;
+                font-size: 11.5px;
+                color: #E2E8F0;
+                line-height: 1.5;
+            }
+
+            .qd-evidence-box {
+                background: #F8FAFC;
+                border: 1px dashed #94A3B8;
+                border-radius: 9px;
+                padding: 10px 11px;
+                margin-bottom: 10px;
+                display: flex;
+                flex-direction: column;
+                gap: 8px;
+            }
+            .qd-evidence-title {
+                font-size: 12px;
+                font-weight: 800;
+                color: var(--navy, #0F172A);
+            }
+            .qd-upload-grid {
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 9px;
+                align-items: start;
+            }
+            .qd-file-drop {
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+            }
+            .qd-file-chip {
+                display: inline-flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 6px;
+                padding: 5px 8px;
+                background: #ECFDF5;
+                border: 1px solid #6EE7B7;
+                color: #065F46;
+                border-radius: 7px;
+                font-size: 11.5px;
+                font-weight: 600;
+            }
+
             .qd-save-next-btn {
-                margin-top: 6px;
+                margin-top: 7px;
                 width: 100%;
             }
 
+            /* Chi tiết QĐ 988 bổ sung trên bảng nhật ký */
+            .qd-row-meta {
+                margin-top: 4px;
+                padding: 4px 7px;
+                background: #F8FAFC;
+                border-left: 2.5px solid var(--red, #8B1A1A);
+                border-radius: 4px;
+                font-size: 11px;
+                color: #475569;
+                line-height: 1.4;
+            }
+            .qd-row-meta code {
+                background: #E2E8F0;
+                padding: 1px 4px;
+                border-radius: 4px;
+                font-size: 10.5px;
+                color: #0F172A;
+            }
+            .qd-proof-chip {
+                display: inline-flex;
+                align-items: center;
+                gap: 3px;
+                margin: 2px 3px 0 0;
+                padding: 2px 7px;
+                border-radius: 999px;
+                font-size: 11px;
+                font-weight: 700;
+                text-decoration: none;
+                border: 1px solid #93C5FD;
+                background: #EFF6FF;
+                color: #1D4ED8;
+            }
+            .qd-proof-chip.is-file {
+                border-color: #6EE7B7;
+                background: #ECFDF5;
+                color: #047857;
+                cursor: pointer;
+            }
+
+            /* Lớp phủ xem trước tệp đính kèm (độc lập, không làm mất form đang gõ) */
+            .qd-preview-overlay {
+                display: none;
+                position: fixed;
+                inset: 0;
+                z-index: 10050;
+                background: rgba(15, 23, 42, 0.78);
+                align-items: center;
+                justify-content: center;
+                padding: 16px;
+            }
+            .qd-preview-overlay.open { display: flex; }
+            .qd-preview-box {
+                width: min(920px, 100%);
+                max-height: 92vh;
+                background: #FFFFFF;
+                border-radius: 12px;
+                border-top: 3px solid #D4AF37;
+                display: flex;
+                flex-direction: column;
+                overflow: hidden;
+                box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+            }
+            .qd-preview-head {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 10px;
+                padding: 10px 14px;
+                background: #0F172A;
+                color: #FFFFFF;
+            }
+            .qd-preview-body {
+                padding: 12px;
+                overflow: auto;
+                max-height: calc(92vh - 56px);
+                background: #F1F5F9;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                min-height: 220px;
+            }
+            .qd-preview-body img {
+                max-width: 100%;
+                max-height: 78vh;
+                object-fit: contain;
+                border-radius: 6px;
+                background: #FFFFFF;
+            }
+            .qd-preview-body iframe {
+                width: 100%;
+                height: 76vh;
+                border: none;
+                border-radius: 6px;
+                background: #FFFFFF;
+            }
+
             @media (max-width: 768px) {
-// ... existing code ...
+                .qd-kpi-row {
+                    grid-template-columns: repeat(2, minmax(0, 1fr));
+                }
+                .qd-kpi-item {
+                    border-bottom: 1px solid var(--border, #E2E8F0);
+                }
+                .qd-kpi-item:nth-child(2n) { border-right: none; }
+                .qd-kpi-item:last-child {
+                    grid-column: 1 / -1;
+                    border-right: none;
+                    border-bottom: none;
+                }
+                .qd-rule-grid {
+                    grid-template-columns: repeat(2, minmax(0, 1fr));
+                }
+                .qd-form-grid,
+                .qd-upload-grid {
+                    grid-template-columns: 1fr;
+                }
+                .qd-calc-grid {
+                    grid-template-columns: repeat(2, minmax(0, 1fr));
+                }
+                .qd-result-side {
+                    text-align: left;
+                }
+            }
+        `;
+        document.head.appendChild(style);
+    }
+
+    // =========================================================================
+    // 2. HÀM TIỆN ÍCH CHUNG (ĐỊNH DẠNG, XÁC THỰC LINK, CÔNG THỨC QĐ 988)
+    // =========================================================================
+    function getRuleByKey(key) {
+        return QD_RULES.find(r => r.key === key) || QD_RULES[0];
+    }
+
+    function fmtNumVN(val, maxDec) {
+        const n = Number(val);
+        if (!isFinite(n)) return '0';
+        const d = maxDec !== undefined ? maxDec : 2;
+        const rounded = Math.round(n * Math.pow(10, d)) / Math.pow(10, d);
+        return rounded.toLocaleString('vi-VN', { minimumFractionDigits: 0, maximumFractionDigits: d });
+    }
+
+    function sanitizeHttpUrl(raw) {
+        const s = String(raw || '').trim();
+        if (!s) return '';
+        if (/^https?:\/\/\S+/i.test(s)) return s;
+        if (/^www\.\S+/i.test(s)) return 'https://' + s;
+        return '';
+    }
+
+    function formatBytes(bytes) {
+        const n = Number(bytes) || 0;
+        if (n < 1024) return n + ' B';
+        if (n < 1024 * 1024) return (n / 1024).toFixed(0) + ' KB';
+        return (n / (1024 * 1024)).toFixed(2) + ' MB';
+    }
+
+    function computeConversion(params) {
+        const rule = getRuleByKey(params && params.ruleKey);
+        const totalPapers = Math.max(0, Number(params && params.totalPapers) || 0);
+        const gradersCount = Math.max(1, Math.round(Number(params && params.gradersCount) || rule.defaultGraders));
+        const rounds = Math.max(1, Math.round(Number(params && params.rounds) || rule.defaultRounds));
+        let factor = Number(params && params.factor);
+        if (!isFinite(factor) || factor <= 0) factor = rule.defaultFactor;
+
+        const roundsPerPerson = (totalPapers / gradersCount) * rounds;
+        let personalHours = 0;
+        let formulaText = '';
+
+        if (rule.factorMode === 'divisor') {
+            personalHours = roundsPerPerson / factor;
+            formulaText = `(${fmtNumVN(totalPapers, 1)} ÷ ${fmtNumVN(gradersCount, 0)} × ${fmtNumVN(rounds, 0)}) ÷ ${fmtNumVN(factor, 2)}`;
+        } else {
+            personalHours = roundsPerPerson * factor;
+            formulaText = `(${fmtNumVN(totalPapers, 1)} ÷ ${fmtNumVN(gradersCount, 0)} × ${fmtNumVN(rounds, 0)}) × ${fmtNumVN(factor, 2)}`;
+        }
+
+        personalHours = Math.round(personalHours * 100) / 100;
+        const totalTeamHours = Math.round(personalHours * gradersCount * 100) / 100;
+        const outOfRange = !rule.lockedFactor && (factor < rule.factorMin - 0.001 || factor > rule.factorMax + 0.001);
+
+        return {
+            rule,
+            totalPapers,
+            gradersCount,
+            rounds,
+            factor,
+            roundsPerPerson,
+            personalHours,
+            totalTeamHours,
+            formulaText,
+            outOfRange
+        };
+    }
+
+    function detectSchema(st) {
+        if (detectedSchema) return detectedSchema;
+        const s = {
+            detailKey: 'detail',
+            hoursKey: 'qty',
+            docNoKey: 'docNo',
+            proofUrlKey: 'proofUrl',
+            proofNameKey: 'proofFileName',
+            proofDataKey: 'proofFileData'
+        };
+        const logs = (st && Array.isArray(st.logs)) ? st.logs : [];
+        const sample = logs.find(l => l && !l.qdCalc) || logs[0];
+        if (sample && typeof sample === 'object') {
+            if ('content' in sample && !('detail' in sample)) s.detailKey = 'content';
+            else if ('note' in sample && !('detail' in sample)) s.detailKey = 'note';
+
+            if ('hours' in sample && !('qty' in sample)) s.hoursKey = 'hours';
+            else if ('amount' in sample && !('qty' in sample)) s.hoursKey = 'amount';
+            else if ('value' in sample && !('qty' in sample)) s.hoursKey = 'value';
+
+            if ('decisionNo' in sample && !('docNo' in sample)) s.docNoKey = 'decisionNo';
+            else if ('proofRef' in sample && !('docNo' in sample)) s.docNoKey = 'proofRef';
+
+            if ('proofLink' in sample && !('proofUrl' in sample)) s.proofUrlKey = 'proofLink';
+            else if ('link' in sample && !('proofUrl' in sample)) s.proofUrlKey = 'link';
+
+            if ('fileName' in sample && !('proofFileName' in sample)) s.proofNameKey = 'fileName';
+            if ('fileData' in sample && !('proofFileData' in sample)) s.proofDataKey = 'fileData';
+        }
+        detectedSchema = s;
+        return s;
+    }
+
+    // =========================================================================
+    // 3. KHỞI CHẠY & KẾT NỐI VỚI window.KHOA_APP
+    // =========================================================================
+    function initQuyDoiAddon() {
+        if (isInitialized) return;
+        const APP = window.KHOA_APP;
+        if (!APP || typeof APP.getState !== 'function' || !APP.getState()) {
+            initAttempts++;
+            if (initAttempts <= 40) {
+                setTimeout(initQuyDoiAddon, 200);
+            } else {
+                console.warn('[addon-quydoi.js] Chưa thấy dữ liệu KHOA_APP sau 8 giây chờ.');
+            }
+            return;
+        }
+        isInitialized = true;
+
+        const {
+            getState, saveState, closeModal, showToast, esc,
+            formatDateLocalISO, getCurrentUser, isAdminOrTechSupport, renderAll
+        } = APP;
+
+        const schema = detectSchema(getState());
+        injectQdStyles();
+
+        function isCoreLecturer(l) {
+            return !!(l && !ADJUNCT_IDS.has(l.id) && !/kiêm giảng/i.test(String(l.role || '')));
+        }
+
+        function getCoreLecturers() {
+            const st = getState();
+            return (st && Array.isArray(st.lecturers)) ? st.lecturers.filter(isCoreLecturer) : [];
+        }
+
+        function canSelectAnyLecturer() {
+            const u = getCurrentUser();
+            return !!(u && (isAdminOrTechSupport(u) || u.isHead || u.isTech || u.id === 'GV01' || u.id === 'GV13'));
+        }
+
         function getLogHours(lg) {
             if (!lg) return 0;
             if (lg.qdCalc && isFinite(Number(lg.qdCalc.personalHours))) {
@@ -99,8 +764,7 @@
         }
 
         /**
-         * Đảm bảo ô chọn Hạng mục (trong cả form Tự nhập lẫn bộ lọc) có đủ 4 mục
-         * chấm thi QĐ 988; nếu thiếu tự bổ sung và ghi nhãn rõ ràng (giữ nguyên value gốc)
+         * Đảm bảo ô chọn Hạng mục có đủ 4 mục chấm thi QĐ 988 (giữ nguyên value gốc)
          */
         function ensureGroupOptionsAndLabels(sel) {
             if (!sel) return;
@@ -127,19 +791,16 @@
         }
 
         // =====================================================================
-        // 4. GỠ NÚT THÊM RỜI & CHÈN KHUNG THỐNG KÊ KPI (LỌC NHANH + XUẤT EXCEL)
+        // 4. GỠ NÚT RỜI TRÙNG LẶP & DỰNG KHUNG THỐNG KÊ KPI (LỌC + XUẤT EXCEL)
         // =====================================================================
         function ensureButtonsAndPanelDOM() {
-            // Gỡ các nút rời của bản v1.0 nếu còn sót trong DOM để chỉ giữ 1 nút "+ Tự nhập" duy nhất
             const oldOvBtn = document.getElementById('btn-qd-open-overview');
             if (oldOvBtn) oldOvBtn.remove();
             const oldLogBtn = document.getElementById('btn-qd-open-logs');
             if (oldLogBtn) oldLogBtn.remove();
 
-            // Cập nhật nhãn bộ lọc hạng mục cho khớp 1-1 với form "+ Tự nhập"
             ensureGroupOptionsAndLabels(document.getElementById('log-filter-group'));
 
-            // Khung thống kê nhanh Giờ quy đổi Chấm thi (chỉ thống kê, chạm để lọc & Xuất Excel)
             const logsTab = document.getElementById('tab-logs');
             const logsPanel = logsTab ? logsTab.querySelector('.panel') : null;
             if (logsTab && logsPanel && !document.getElementById('qd-summary-panel')) {
@@ -195,7 +856,7 @@
                 <div class="qd-summary-head">
                     <div>
                         <div class="qd-summary-title">🧮 TỔNG HỢP GIỜ QUY ĐỔI CHẤM THI (Căn cứ QĐ 988-QĐ/HVCTQG)</div>
-                        <div style="font-size:11.5px; color:#64748B;">Phạm vi: <strong>${esc(scopeText)}</strong> • Bấm <strong>+ Tự nhập đầu việc</strong> và chọn mục Chấm thi để tự động tính giờ</div>
+                        <div style="font-size:11.5px; color:#64748B;">Phạm vi: <strong>${esc(scopeText)}</strong> • Bấm <strong>+ Tự nhập đầu việc</strong> rồi chọn mục Chấm thi để tự động tính giờ</div>
                     </div>
                     <div class="toolbar">
                         ${QD_GROUPS.has(curGrp) ? `<button type="button" class="btn btn-sm" onclick="qdFilterByGroup('ALL')">✕ Bỏ lọc</button>` : ''}
@@ -248,7 +909,7 @@
         }
 
         // =====================================================================
-        // 5. HIỂN THỊ CHI TIẾT CÔNG THỨC, LINK, TỆP QĐ & NÚT SỬA TRONG BẢNG NHẬT KÝ
+        // 5. HIỂN THỊ CHI TIẾT CÔNG THỨC, LINK, TỆP QĐ & NÚT SỬA TRÊN BẢNG
         // =====================================================================
         function enhanceLogsTableRows() {
             if (isEnhancingLogs) return;
@@ -275,7 +936,6 @@
                     const tds = tr.querySelectorAll('td');
                     if (tds.length < 8) return;
 
-                    // Bổ sung hộp chi tiết công thức dưới cột "Nội dung chi tiết"
                     const detailCell = tds[3];
                     const ruleObj = getRuleByKey(qd.ruleKey);
                     const metaDiv = document.createElement('div');
@@ -287,7 +947,6 @@
                     `;
                     detailCell.appendChild(metaDiv);
 
-                    // Bổ sung chip Số QĐ / Link / Tệp đính kèm (tránh hiển thị trùng với ô gốc)
                     const proofCell = tds[4];
                     const chips = [];
                     const existingTxt = proofCell.textContent || '';
@@ -308,13 +967,11 @@
                         proofCell.appendChild(proofWrap);
                     }
 
-                    // Đảm bảo cột "Số lượng" hiển thị chuẩn "X giờ"
                     const qtyCell = tds[5];
-                    if (qtyCell && /0\b/.test((qtyCell.textContent || '').trim()) && qd.personalHours > 0) {
+                    if (qtyCell && qd.personalHours > 0) {
                         qtyCell.innerHTML = `<strong>${fmtNumVN(qd.personalHours, 2)} giờ</strong>`;
                     }
 
-                    // Chèn nút "✏️ Sửa" (mở lại thẳng trong hộp thoại "+ Tự nhập" gốc)
                     const actCell = tds[tds.length - 1];
                     const u = getCurrentUser();
                     const canEditThis = !!(u && (canSelectAnyLecturer() || (matched.gvId === u.id && matched.status !== 'Đã duyệt')));
@@ -345,21 +1002,22 @@
         }
 
         /**
-         * Tự động dò tìm các ô điều khiển bên trong form "+ Tự nhập" gốc
+         * Tự động dò tìm chính xác các ô điều khiển bên trong form "+ Tự nhập" gốc
+         * (chỉ nhận diện là form Tự nhập khi thấy ô select có chứa option "Chấm thi")
          */
         function findLogModalControls(body) {
             if (!body) return null;
             const notInsideQd = el => el && !el.closest('#qd-inline-box');
 
-            let grpSel = body.querySelector('select[id*="group"]');
-            if (!grpSel) {
-                grpSel = Array.from(body.querySelectorAll('select')).find(s =>
-                    notInsideQd(s) && Array.from(s.options).some(o => o.value === 'Chấm thi')
-                ) || null;
-            }
-            if (!grpSel || !notInsideQd(grpSel)) return null;
+            const allSelects = Array.from(body.querySelectorAll('select')).filter(notInsideQd);
+            const grpSel = allSelects.find(s =>
+                Array.from(s.options).some(o => o.value === 'Chấm thi' || o.value === 'Chấm Thu hoạch' || o.value === 'Chấm KLTN')
+            ) || null;
+            if (!grpSel) return null;
 
-            const gvEl = Array.from(body.querySelectorAll('select[id*="gv"], input[id*="gv"]')).find(notInsideQd) || null;
+            const gvEl = Array.from(body.querySelectorAll('select[id*="gv"], input[id*="gv"]')).find(notInsideQd)
+                || allSelects.find(s => s !== grpSel && /gv|lect/i.test(s.id || ''))
+                || null;
 
             const dateCandidates = Array.from(body.querySelectorAll('input[type="date"]')).filter(notInsideQd);
             const dateEl = dateCandidates.find(d => !/from|to/i.test(d.id || '')) || dateCandidates[0] || null;
@@ -379,13 +1037,18 @@
                 'input[id*="proof"], input[id*="doc"], input[id*="ref"], input[id*="link"], input[id*="url"], input[type="file"]'
             )).filter(el => notInsideQd(el) && el !== grpSel && el !== gvEl && el !== dateEl && el !== detailEl && el !== qtyEl);
 
+            const dynamicBoxes = Array.from(body.querySelectorAll(
+                '[id*="nckh"], [id*="nctt"], [id*="log-extra"], [id*="log-dynamic"], [id*="log-special"]'
+            )).filter(el => notInsideQd(el) && !el.contains(grpSel) && !(gvEl && el.contains(gvEl)) && !(dateEl && el.contains(dateEl)));
+
             let saveBtn = Array.from(body.querySelectorAll('button[onclick*="saveLog"]')).find(notInsideQd) || null;
             if (!saveBtn) {
-                const primaries = Array.from(body.querySelectorAll('button.btn-primary')).filter(el => notInsideQd(el) && el.id !== 'btn-qd-save-next');
+                const primaries = Array.from(body.querySelectorAll('button.btn-primary'))
+                    .filter(el => notInsideQd(el) && el.id !== 'btn-qd-save-next');
                 saveBtn = primaries[primaries.length - 1] || null;
             }
 
-            return { grpSel, gvEl, dateEl, detailEl, qtyEl, unitEl, proofBoxes, extraEvidenceInputs, saveBtn };
+            return { grpSel, gvEl, dateEl, detailEl, qtyEl, unitEl, proofBoxes, extraEvidenceInputs, dynamicBoxes, saveBtn };
         }
 
         function hideFieldSafely(target, ctrls) {
@@ -570,95 +1233,115 @@
             const shouldShow = QD_GROUPS.has(grpVal);
             const titleEl = document.getElementById('modal-title');
 
-            if (shouldShow) {
-                const wasActive = isInlineQdActive;
-                isInlineQdActive = true;
-                setModalWideQd(true);
+            isModalMutating = true;
+            try {
+                if (shouldShow) {
+                    const wasActive = isInlineQdActive;
+                    isInlineQdActive = true;
+                    setModalWideQd(true);
 
-                // Ẩn gọn các ô thủ công bị thay thế (giữ nguyên Giảng viên, Hạng mục, Ngày ở phía trên)
-                if (ctrls.detailEl) hideFieldSafely(ctrls.detailEl.closest('.field') || ctrls.detailEl, ctrls);
-                if (ctrls.qtyEl) hideFieldSafely(ctrls.qtyEl.closest('.field') || ctrls.qtyEl, ctrls);
-                if (ctrls.unitEl) hideFieldSafely(ctrls.unitEl.closest('.field') || ctrls.unitEl, ctrls);
-                ctrls.proofBoxes.forEach(pb => hideFieldSafely(pb, ctrls));
-                ctrls.extraEvidenceInputs.forEach(inp => hideFieldSafely(inp.closest('.field') || inp, ctrls));
+                    // Ẩn gọn các ô thủ công & khung phụ của mục khác (giữ nguyên Giảng viên, Hạng mục, Ngày ở trên)
+                    if (ctrls.detailEl) hideFieldSafely(ctrls.detailEl.closest('.field') || ctrls.detailEl, ctrls);
+                    if (ctrls.qtyEl) hideFieldSafely(ctrls.qtyEl.closest('.field') || ctrls.qtyEl, ctrls);
+                    if (ctrls.unitEl) hideFieldSafely(ctrls.unitEl.closest('.field') || ctrls.unitEl, ctrls);
+                    ctrls.proofBoxes.forEach(pb => hideFieldSafely(pb, ctrls));
+                    ctrls.extraEvidenceInputs.forEach(inp => hideFieldSafely(inp.closest('.field') || inp, ctrls));
+                    ctrls.dynamicBoxes.forEach(db => hideFieldSafely(db, ctrls));
 
-                // Chọn quy định mặc định phù hợp với hạng mục đang chọn
-                let desiredRule = activeRuleKey;
-                if (pendingForceRuleKey) {
-                    desiredRule = pendingForceRuleKey;
-                    pendingForceRuleKey = null;
-                } else if (!preserveValues) {
-                    if (grpVal === 'Chấm Thu hoạch') desiredRule = 'dd';
-                    else if (grpVal === 'Chấm KLTN') desiredRule = 'e';
-                    else if (!wasActive || desiredRule === 'dd' || desiredRule === 'e') desiredRule = 'a';
-                }
+                    // Chọn quy định mặc định phù hợp với hạng mục đang chọn
+                    let desiredRule = activeRuleKey;
+                    if (pendingForceRuleKey) {
+                        desiredRule = pendingForceRuleKey;
+                        pendingForceRuleKey = null;
+                    } else if (!preserveValues) {
+                        if (grpVal === 'Chấm Thu hoạch') desiredRule = 'dd';
+                        else if (grpVal === 'Chấm KLTN') desiredRule = 'e';
+                        else if (!wasActive || desiredRule === 'dd' || desiredRule === 'e') desiredRule = 'a';
+                    }
 
-                // Tạo hoặc giữ khối tính giờ QĐ 988 ngay trong #modal-body (ngay trên nút Lưu)
-                let box = document.getElementById('qd-inline-box');
-                if (!box) {
-                    box = document.createElement('div');
-                    box.id = 'qd-inline-box';
-                    box.className = 'qd-inline-box';
-                    box.innerHTML = buildInlineQdHTML(desiredRule, savedInlineDraft);
-                    if (ctrls.saveBtn && ctrls.saveBtn.parentNode === body) {
-                        body.insertBefore(box, ctrls.saveBtn);
-                    } else if (ctrls.saveBtn && ctrls.saveBtn.closest('.toolbar')) {
-                        const tb = ctrls.saveBtn.closest('.toolbar');
-                        tb.parentNode.insertBefore(box, tb);
-                    } else {
-                        body.appendChild(box);
+                    let box = document.getElementById('qd-inline-box');
+                    if (!box) {
+                        box = document.createElement('div');
+                        box.id = 'qd-inline-box';
+                        box.className = 'qd-inline-box';
+                        box.innerHTML = buildInlineQdHTML(desiredRule, savedInlineDraft);
+                        if (ctrls.saveBtn && ctrls.saveBtn.parentNode === body) {
+                            body.insertBefore(box, ctrls.saveBtn);
+                        } else if (ctrls.saveBtn && ctrls.saveBtn.closest('.toolbar')) {
+                            const tb = ctrls.saveBtn.closest('.toolbar');
+                            tb.parentNode.insertBefore(box, tb);
+                        } else {
+                            body.appendChild(box);
+                        }
+                    }
+
+                    const badge = document.getElementById('qd-inline-cat-badge');
+                    if (badge) badge.textContent = CATEGORY_LABELS[grpVal] || grpVal;
+
+                    if (titleEl && activeEditLogId) {
+                        titleEl.textContent = '✏️ Chỉnh sửa Giờ quy đổi Chấm thi (QĐ 988)';
+                    }
+                    if (ctrls.saveBtn) {
+                        ctrls.saveBtn.textContent = activeEditLogId
+                            ? '💾 Cập nhật bản ghi (QĐ 988)'
+                            : '💾 Lưu & Đóng (QĐ 988)';
+                    }
+                    updateSaveNextButton(ctrls, true);
+
+                    qdApplyRuleToUI(
+                        desiredRule,
+                        grpVal,
+                        preserveValues && savedInlineDraft ? savedInlineDraft.factor : null,
+                        !!preserveValues
+                    );
+                    qdRefreshFileChip();
+                    qdRefreshUrlPreview();
+                    qdRecalcLive();
+                } else {
+                    const wasActive = isInlineQdActive;
+                    if (wasActive) {
+                        snapshotInlineDraft();
+                    }
+                    isInlineQdActive = false;
+                    setModalWideQd(false);
+
+                    const box = document.getElementById('qd-inline-box');
+                    if (box) box.remove();
+
+                    restoreHiddenOriginalFields(body);
+                    updateSaveNextButton(ctrls, false);
+
+                    if (titleEl && origModalTitleText) titleEl.textContent = origModalTitleText;
+                    if (ctrls.saveBtn && origSaveBtnText) ctrls.saveBtn.textContent = origSaveBtnText;
+
+                    // Nếu vừa chuyển từ nhóm Chấm thi sang hạng mục khác (NCKH, NCTT...), gọi lại hàm hiển thị gốc nếu có
+                    if (wasActive && typeof window.onLogGroupChange === 'function' && !isHydratingEdit) {
+                        try { window.onLogGroupChange(); } catch (e) {}
                     }
                 }
-
-                const badge = document.getElementById('qd-inline-cat-badge');
-                if (badge) badge.textContent = CATEGORY_LABELS[grpVal] || grpVal;
-
-                if (titleEl && activeEditLogId) {
-                    titleEl.textContent = '✏️ Chỉnh sửa Giờ quy đổi Chấm thi (QĐ 988)';
-                }
-                if (ctrls.saveBtn) {
-                    ctrls.saveBtn.textContent = activeEditLogId
-                        ? '💾 Cập nhật bản ghi (QĐ 988)'
-                        : '💾 Lưu & Đóng (QĐ 988)';
-                }
-                updateSaveNextButton(ctrls, true);
-
-                qdApplyRuleToUI(desiredRule, grpVal, preserveValues && savedInlineDraft ? savedInlineDraft.factor : null, !!preserveValues);
-                qdRefreshFileChip();
-                qdRefreshUrlPreview();
-                qdRecalcLive();
-            } else {
-                if (isInlineQdActive) {
-                    snapshotInlineDraft();
-                }
-                isInlineQdActive = false;
-                setModalWideQd(false);
-
-                const box = document.getElementById('qd-inline-box');
-                if (box) box.remove();
-
-                restoreHiddenOriginalFields(body);
-                updateSaveNextButton(ctrls, false);
-
-                if (titleEl && origModalTitleText) titleEl.textContent = origModalTitleText;
-                if (ctrls.saveBtn && origSaveBtnText) ctrls.saveBtn.textContent = origSaveBtnText;
+                lastSelectedGroup = grpVal;
+            } finally {
+                isModalMutating = false;
             }
-            lastSelectedGroup = grpVal;
         }
 
         function attachInlineQdToLogModal(editLogObj) {
+            const modal = document.getElementById('app-modal');
             const body = document.getElementById('modal-body');
+            if (!modal || !body || !modal.classList.contains('open')) return;
+
             const ctrls = findLogModalControls(body);
             if (!ctrls) return;
 
             const titleEl = document.getElementById('modal-title');
-            origModalTitleText = titleEl ? titleEl.textContent : 'Tự nhập đầu việc';
-            origSaveBtnText = ctrls.saveBtn ? ctrls.saveBtn.textContent : 'Lưu';
+            if (!ctrls.grpSel.__qdInlineBound) {
+                origModalTitleText = titleEl ? titleEl.textContent : 'Tự nhập đầu việc';
+                origSaveBtnText = ctrls.saveBtn ? ctrls.saveBtn.textContent : 'Lưu';
+            }
 
-            // Đảm bảo có đủ 4 hạng mục chấm thi QĐ 988 trong ô Hạng mục gốc
             ensureGroupOptionsAndLabels(ctrls.grpSel);
 
-            // Chặn sự kiện click trên nút Lưu gốc khi đang dùng chế độ QĐ 988 (tránh chạy 2 lần)
+            // Chặn sự kiện click của nút Lưu gốc khi đang dùng chế độ QĐ 988 (chỉ lưu 1 lần)
             if (ctrls.saveBtn && !ctrls.saveBtn.__qdBoundSave) {
                 ctrls.saveBtn.__qdBoundSave = true;
                 ctrls.saveBtn.addEventListener('click', function (ev) {
@@ -671,19 +1354,32 @@
                 }, true);
             }
 
-            // Theo dõi khi người dùng đổi Hạng mục ngay trong hộp thoại
+            // Chặn sự kiện submit nếu form gốc dùng thẻ <form>
+            const parentForm = ctrls.grpSel.closest('form');
+            if (parentForm && !parentForm.__qdBoundSubmit) {
+                parentForm.__qdBoundSubmit = true;
+                parentForm.addEventListener('submit', function (ev) {
+                    if (isInlineQdActive) {
+                        ev.preventDefault();
+                        ev.stopImmediatePropagation();
+                        qdSaveEntry(false);
+                    }
+                }, true);
+            }
+
             if (!ctrls.grpSel.__qdInlineBound) {
                 ctrls.grpSel.__qdInlineBound = true;
                 ctrls.grpSel.addEventListener('change', () => {
                     if (isHydratingEdit) return;
                     setTimeout(() => {
-                        const freshCtrls = findLogModalControls(document.getElementById('modal-body'));
-                        if (freshCtrls) syncInlineQdVisibility(document.getElementById('modal-body'), freshCtrls, false);
-                    }, 0);
+                        const freshBody = document.getElementById('modal-body');
+                        const freshCtrls = findLogModalControls(freshBody);
+                        if (freshCtrls) syncInlineQdVisibility(freshBody, freshCtrls, false);
+                    }, 10);
                 });
             }
 
-            // Nếu đang mở ở chế độ Sửa bản ghi cũ hoặc truyền sẵn hạng mục
+            // Chế độ Sửa bản ghi cũ
             if (editLogObj && editLogObj.qdCalc) {
                 const q = editLogObj.qdCalc;
                 isHydratingEdit = true;
@@ -730,10 +1426,6 @@
             syncInlineQdVisibility(body, ctrls, false);
         }
 
-        /**
-         * Giữ tương thích ngược: nếu nơi nào gọi openQuyDoiModal thì vẫn mở đúng
-         * hộp thoại "+ Tự nhập" gốc và chọn sẵn hạng mục chấm thi tương ứng
-         */
         function openQuyDoiModal(defaultRuleKey, editLogObj) {
             if (editLogObj && editLogObj.qdCalc) {
                 pendingEditLogObj = editLogObj;
@@ -807,7 +1499,6 @@
             const body = document.getElementById('modal-body');
             const ctrls = findLogModalControls(body);
 
-            // Tự đồng bộ ô Hạng mục gốc ở trên cho khớp với quy định a–e vừa bấm
             if (ctrls && ctrls.grpSel) {
                 let targetCat = ctrls.grpSel.value;
                 if (rule.key === 'dd') targetCat = 'Chấm Thu hoạch';
@@ -815,7 +1506,12 @@
                 else if (targetCat !== 'Chấm thi TN') targetCat = 'Chấm thi';
 
                 if (ctrls.grpSel.value !== targetCat) {
-                    ctrls.grpSel.value = targetCat;
+                    isHydratingEdit = true;
+                    try {
+                        ctrls.grpSel.value = targetCat;
+                    } finally {
+                        isHydratingEdit = false;
+                    }
                     const badge = document.getElementById('qd-inline-cat-badge');
                     if (badge) badge.textContent = CATEGORY_LABELS[targetCat] || targetCat;
                 }
@@ -877,7 +1573,126 @@
                 }
             }
         }
-// ... existing code ...
+
+        // =====================================================================
+        // 7. XỬ LÝ LINK, TẢI TỆP (TỰ NÉN ẢNH) & LỚP PHỦ XEM TRƯỚC ĐỘC LẬP
+        // =====================================================================
+        function qdRefreshUrlPreview() {
+            const wrap = document.getElementById('qd-url-preview');
+            const inp = document.getElementById('qd-proof-url');
+            if (!wrap || !inp) return;
+            const raw = (inp.value || '').trim();
+            if (!raw) {
+                wrap.innerHTML = '';
+                return;
+            }
+            const safe = sanitizeHttpUrl(raw);
+            if (!safe) {
+                wrap.innerHTML = `<span style="color:#DC2626; font-weight:700;">⚠️ Link cần bắt đầu bằng https:// hoặc http://</span>`;
+            } else {
+                wrap.innerHTML = `<a href="${esc(safe)}" target="_blank" rel="noopener noreferrer" class="qd-proof-chip">↗ Mở kiểm tra Link QĐ/DS</a>`;
+            }
+        }
+
+        function readFileAsDataUrl(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(String(reader.result || ''));
+                reader.onerror = () => reject(new Error('Không đọc được tệp'));
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function compressImageFile(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onerror = () => reject(new Error('Không đọc được ảnh'));
+                reader.onload = () => {
+                    const img = new Image();
+                    img.onerror = () => resolve(String(reader.result || ''));
+                    img.onload = () => {
+                        let w = img.naturalWidth || img.width;
+                        let h = img.naturalHeight || img.height;
+                        if (w > IMG_MAX_WIDTH) {
+                            h = Math.round((h * IMG_MAX_WIDTH) / w);
+                            w = IMG_MAX_WIDTH;
+                        }
+                        const canvas = document.createElement('canvas');
+                        canvas.width = w;
+                        canvas.height = h;
+                        const ctx = canvas.getContext('2d');
+                        ctx.fillStyle = '#FFFFFF';
+                        ctx.fillRect(0, 0, w, h);
+                        ctx.drawImage(img, 0, 0, w, h);
+                        const dataUrl = canvas.toDataURL('image/jpeg', IMG_JPEG_QUALITY);
+                        resolve(dataUrl);
+                    };
+                    img.src = String(reader.result || '');
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        async function qdHandleFileChange(ev) {
+            const input = ev && ev.target;
+            const file = input && input.files && input.files[0];
+            if (!file) return;
+
+            try {
+                let dataUrl = '';
+                let finalType = file.type || 'application/octet-stream';
+                const isImage = /^image\//i.test(finalType);
+
+                if (isImage) {
+                    showToast('⏳ Đang nén gọn ảnh chụp để đồng bộ nhanh...');
+                    dataUrl = await compressImageFile(file);
+                    finalType = 'image/jpeg';
+                } else {
+                    if (file.size > MAX_FILE_BYTES) {
+                        showToast(`⚠️ Tệp nặng ${formatBytes(file.size)} (vượt giới hạn 900 KB). Hãy tải lên Google Drive rồi dán Link ở ô bên trái!`);
+                        input.value = '';
+                        return;
+                    }
+                    dataUrl = await readFileAsDataUrl(file);
+                }
+
+                const estBytes = Math.round((dataUrl.length * 3) / 4);
+                if (estBytes > MAX_FILE_BYTES) {
+                    showToast(`⚠️ Sau khi nén tệp vẫn nặng ${formatBytes(estBytes)} (> 900 KB). Vui lòng tải lên Google Drive rồi dán Link!`);
+                    input.value = '';
+                    return;
+                }
+
+                stagedFile = {
+                    name: file.name,
+                    type: finalType,
+                    size: estBytes,
+                    dataUrl
+                };
+                qdRefreshFileChip();
+                showToast(`✅ Đã đính kèm tệp: ${file.name} (${formatBytes(estBytes)})`);
+            } catch (err) {
+                console.error('[addon-quydoi.js] Lỗi tải tệp:', err);
+                showToast('Không thể đính kèm tệp này. Thầy thử lại hoặc dán Link Google Drive nhé!');
+            }
+        }
+
+        function qdRefreshFileChip() {
+            const wrap = document.getElementById('qd-file-chip-wrap');
+            if (!wrap) return;
+            if (!stagedFile) {
+                wrap.innerHTML = 'Ảnh chụp tự nén gọn; tệp PDF/Word &le; 900 KB (tệp nặng hơn nên tải lên Google Drive rồi dán Link).';
+                return;
+            }
+            wrap.innerHTML = `
+                <div class="qd-file-chip">
+                    <span>📎 ${esc(stagedFile.name)} (${formatBytes(stagedFile.size)})</span>
+                    <button type="button" class="btn btn-sm" style="padding:1px 6px; font-size:10.5px;" onclick="qdPreviewStagedFile()">👁 Xem</button>
+                    <button type="button" class="btn btn-sm" style="padding:1px 6px; font-size:10.5px;" onclick="qdClearFile()">✕ Gỡ</button>
+                </div>
+            `;
+        }
+
         function qdClearFile() {
             stagedFile = null;
             const inp = document.getElementById('qd-file-input');
@@ -885,12 +1700,92 @@
             qdRefreshFileChip();
         }
 
+        function ensurePreviewOverlayDOM() {
+            let ov = document.getElementById('qd-file-preview-overlay');
+            if (ov) return ov;
+            ov = document.createElement('div');
+            ov.id = 'qd-file-preview-overlay';
+            ov.className = 'qd-preview-overlay no-print';
+            ov.onclick = function (ev) {
+                if (ev.target === ov) qdClosePreview();
+            };
+            ov.innerHTML = `
+                <div class="qd-preview-box">
+                    <div class="qd-preview-head">
+                        <strong id="qd-preview-title" style="font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Xem tệp đính kèm</strong>
+                        <div style="display:flex; gap:6px;">
+                            <a id="qd-preview-dl" class="btn btn-sm btn-green" style="text-decoration:none;">⬇ Tải xuống</a>
+                            <button type="button" class="btn btn-sm" onclick="qdClosePreview()">Đóng</button>
+                        </div>
+                    </div>
+                    <div class="qd-preview-body" id="qd-preview-body"></div>
+                </div>
+            `;
+            document.body.appendChild(ov);
+            return ov;
+        }
+
+        function openPreviewWithData(name, type, dataUrl) {
+            if (!dataUrl) {
+                showToast('Chưa có dữ liệu tệp đính kèm để xem trước.');
+                return;
+            }
+            const ov = ensurePreviewOverlayDOM();
+            const titleEl = document.getElementById('qd-preview-title');
+            const dlEl = document.getElementById('qd-preview-dl');
+            const bodyEl = document.getElementById('qd-preview-body');
+
+            if (titleEl) titleEl.textContent = name || 'Tệp Quyết định / DS phân công';
+            if (dlEl) {
+                dlEl.href = dataUrl;
+                dlEl.download = name || 'quyet-dinh';
+            }
+
+            const isImg = /^image\//i.test(type || '') || /^data:image\//i.test(dataUrl);
+            const isPdf = /pdf/i.test(type || '') || /^data:application\/pdf/i.test(dataUrl);
+            if (bodyEl) {
+                if (isImg) {
+                    bodyEl.innerHTML = `<img src="${dataUrl}" alt="${esc(name || 'Minh chứng')}">`;
+                } else if (isPdf) {
+                    bodyEl.innerHTML = `<iframe src="${dataUrl}" title="${esc(name || 'PDF')}"></iframe>`;
+                } else {
+                    bodyEl.innerHTML = `
+                        <div style="text-align:center; padding:24px; color:#334155;">
+                            <div style="font-size:36px; margin-bottom:8px;">📄</div>
+                            <div style="font-weight:700; margin-bottom:6px;">${esc(name || 'Tệp đính kèm')}</div>
+                            <div style="font-size:12.5px; color:#64748B;">Trình duyệt không hỗ trợ xem trực tiếp định dạng Word/Excel này. Thầy bấm nút <strong>⬇ Tải xuống</strong> ở góc trên phải để mở xem nhé!</div>
+                        </div>
+                    `;
+                }
+            }
+            ov.classList.add('open');
+        }
+
+        function qdPreviewStagedFile() {
+            if (!stagedFile) return;
+            openPreviewWithData(stagedFile.name, stagedFile.type, stagedFile.dataUrl);
+        }
+
+        function qdPreviewExistingLogFile(logId) {
+            const st = getState();
+            const lg = (st && Array.isArray(st.logs)) ? st.logs.find(l => l && l.id === logId) : null;
+            if (!lg || !lg.qdCalc || !lg.qdCalc.proofFileData) {
+                showToast('Không tìm thấy tệp đính kèm trong bản ghi này.');
+                return;
+            }
+            openPreviewWithData(lg.qdCalc.proofFileName, lg.qdCalc.proofFileType, lg.qdCalc.proofFileData);
+        }
+
+        function qdClosePreview() {
+            const ov = document.getElementById('qd-file-preview-overlay');
+            if (ov) ov.classList.remove('open');
+            const bodyEl = document.getElementById('qd-preview-body');
+            if (bodyEl) bodyEl.innerHTML = '';
+        }
+
         // =====================================================================
-        // 7. XEM TRƯỚC TỆP ĐÍNH KÈM (OVERLAY ĐỘC LẬP, KHÔNG MẤT FORM ĐANG NHẬP)
-// ... existing code ...
-        // =========================================================================
-        // 8. LƯU BẢN KÊ KHAI VÀO state.logs (ĐỒNG BỘ GOOGLE SHEETS & TỔNG HỢP A4)
-        // =========================================================================
+        // 8. LƯU BẢN KÊ KHAI VÀO state.logs (ĐỒNG BỘ GOOGLE SHEETS & A4)
+        // =====================================================================
         function qdSaveEntry(keepOpenForNext) {
             const st = getState();
             const u = getCurrentUser();
@@ -1068,24 +1963,141 @@
             }
         }
 
-        // =========================================================================
+        // =====================================================================
         // 9. XUẤT EXCEL (.XLS) BẢNG KÊ GIỜ QUY ĐỔI CHẤM THI (CHUẨN QĐ 988)
-// ... existing code ...
-        // =========================================================================
-        // 10. GẮN WRAPPER AN TOÀN VÀO HỘP THOẠI "+ TỰ NHẬP" GỐC (KHÔNG SỬA index.html)
-        // =========================================================================
+        // =====================================================================
+        function qdExportExcel() {
+            const st = getState();
+            const u = getCurrentUser();
+            if (!st || !u) return;
+
+            const filterGvEl = document.getElementById('log-filter-gv');
+            const canAll = canSelectAnyLecturer();
+            const scopeGv = (canAll && filterGvEl) ? (filterGvEl.value || 'ALL') : u.id;
+            const coreLecturers = getCoreLecturers();
+            const coreMap = {};
+            coreLecturers.forEach(l => { coreMap[l.id] = l.name; });
+
+            const rows = (st.logs || []).filter(lg => {
+                if (!lg || !QD_GROUPS.has(lg.group)) return false;
+                if (!coreMap[lg.gvId]) return false;
+                if (scopeGv !== 'ALL' && lg.gvId !== scopeGv) return false;
+                return true;
+            });
+
+            if (!rows.length) {
+                showToast('Chưa có bản ghi Giờ quy đổi Chấm thi nào để xuất Excel.');
+                return;
+            }
+
+            let sumPersonal = 0;
+            const bodyRows = rows.map((lg, i) => {
+                const q = lg.qdCalc || {};
+                const hrs = getLogHours(lg);
+                sumPersonal += hrs;
+                const rule = q.ruleKey ? getRuleByKey(q.ruleKey) : null;
+                return `
+                    <tr>
+                        <td style="text-align:center;">${i + 1}</td>
+                        <td style="text-align:center;">${esc(q.examDate || lg.date || '')}</td>
+                        <td>${esc(coreMap[lg.gvId] || lg.gvId)}</td>
+                        <td>${esc(CATEGORY_LABELS[lg.group] || lg.group)}</td>
+                        <td>${esc(rule ? (rule.code + ' ' + rule.title) : 'Nhập thủ công')}</td>
+                        <td>${esc(q.className || '')}</td>
+                        <td>${esc(q.subject || lg.detail || '')}</td>
+                        <td style="text-align:right;">${q.totalPapers !== undefined ? esc(String(q.totalPapers)) : ''}</td>
+                        <td style="text-align:right;">${q.gradersCount !== undefined ? esc(String(q.gradersCount)) : ''}</td>
+                        <td style="text-align:right;">${q.rounds !== undefined ? esc(String(q.rounds)) : ''}</td>
+                        <td style="text-align:right;">${q.factor !== undefined ? esc(String(q.factor)) : ''}</td>
+                        <td>${esc(q.formulaText || '')}</td>
+                        <td style="text-align:right; font-weight:bold;">${esc(String(hrs).replace('.', ','))}</td>
+                        <td style="text-align:right;">${q.totalTeamHours !== undefined ? esc(String(q.totalTeamHours).replace('.', ',')) : ''}</td>
+                        <td>${esc(q.decisionNo || lg[schema.docNoKey] || '')}</td>
+                        <td>${esc(q.proofUrl || lg[schema.proofUrlKey] || '')}</td>
+                        <td>${esc(q.proofFileName || '')}</td>
+                        <td style="text-align:center;">${esc(lg.status || '')}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            const excelHtml = `
+                <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+                <head><meta charset="utf-8"><style>
+                    table { border-collapse: collapse; font-family: "Times New Roman", serif; font-size: 12pt; }
+                    th, td { border: 1px solid #000; padding: 5px 7px; vertical-align: middle; }
+                    th { background: #F1F5F9; font-weight: bold; text-align: center; }
+                </style></head>
+                <body>
+                    <h3 style="text-align:center; margin-bottom:4px;">BẢNG KÊ GIỜ QUY ĐỔI CHẤM THI (CĂN CỨ QĐ 988-QĐ/HVCTQG)</h3>
+                    <p style="text-align:center; margin-top:0;">Khoa Xây dựng Đảng — Trường Chính trị tỉnh Gia Lai (Năm 2027)</p>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>STT</th>
+                                <th>Ngày chấm</th>
+                                <th>Giảng viên</th>
+                                <th>Hạng mục</th>
+                                <th>Quy định QĐ 988</th>
+                                <th>Lớp học</th>
+                                <th>Học phần / Nội dung</th>
+                                <th>Số bài/HV/Nhóm/KL</th>
+                                <th>Số người chấm</th>
+                                <th>Số lượt chấm</th>
+                                <th>Hệ số / Định mức</th>
+                                <th>Công thức tính</th>
+                                <th>Giờ chuẩn cá nhân</th>
+                                <th>Tổng giờ hội đồng</th>
+                                <th>Số QĐ / DS phân công</th>
+                                <th>Link minh chứng</th>
+                                <th>Tệp đính kèm</th>
+                                <th>Trạng thái</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${bodyRows}
+                            <tr>
+                                <td colspan="12" style="text-align:right; font-weight:bold;">TỔNG CỘNG GIỜ CHUẨN CÁ NHÂN:</td>
+                                <td style="text-align:right; font-weight:bold;">${esc(String(Math.round(sumPersonal * 100) / 100).replace('.', ','))}</td>
+                                <td colspan="5"></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </body>
+                </html>
+            `;
+
+            const blob = new Blob(['\uFEFF' + excelHtml], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Gio_Quy_Doi_Cham_Thi_QD988_${formatDateLocalISO(new Date())}.xls`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 1500);
+            showToast(`✅ Đã xuất Excel (${rows.length} bản ghi • ${fmtNumVN(sumPersonal, 2)} giờ)!`);
+        }
+
+        // =====================================================================
+        // 10. GẮN WRAPPER & MUTATION OBSERVER BẮT 100% MỌI CÁCH MỞ "+ TỰ NHẬP"
+        // =====================================================================
+        function resetModalStateOnClose() {
+            setModalWideQd(false);
+            isInlineQdActive = false;
+            activeEditLogId = null;
+            pendingEditLogObj = null;
+            pendingForceRuleKey = null;
+            pendingForceGroup = null;
+            savedInlineDraft = null;
+            stagedFile = null;
+            lastSelectedGroup = '';
+        }
+
         function installHooks() {
             const origCloseModal = window.closeModal;
             if (typeof origCloseModal === 'function' && !origCloseModal.__wrappedQd) {
                 const wrapped = function () {
-                    setModalWideQd(false);
-                    isInlineQdActive = false;
-                    activeEditLogId = null;
-                    pendingEditLogObj = null;
-                    pendingForceRuleKey = null;
-                    pendingForceGroup = null;
-                    savedInlineDraft = null;
-                    stagedFile = null;
+                    resetModalStateOnClose();
                     return origCloseModal.apply(this, arguments);
                 };
                 wrapped.__wrappedQd = true;
@@ -1133,7 +2145,7 @@
                         setTimeout(() => {
                             renderQdSummaryPanel();
                             enhanceLogsTableRows();
-                        }, 20);
+                        }, 25);
                         return res;
                     };
                     wrapped.__wrappedQd = true;
@@ -1141,6 +2153,37 @@
                 }
             });
 
+            // Theo dõi trực tiếp #app-modal & #modal-body (bắt chắc chắn dù openLogModal được gọi nội bộ)
+            const modalEl = document.getElementById('app-modal');
+            const modalBody = document.getElementById('modal-body');
+            if (modalEl && typeof MutationObserver !== 'undefined') {
+                const obsModal = new MutationObserver(() => {
+                    if (isModalMutating) return;
+                    if (!modalEl.classList.contains('open')) {
+                        if (isInlineQdActive || activeEditLogId || document.querySelector('#app-modal .qd-modal-wide')) {
+                            resetModalStateOnClose();
+                        }
+                        return;
+                    }
+                    clearTimeout(modalCheckTimer);
+                    modalCheckTimer = setTimeout(() => {
+                        const b = document.getElementById('modal-body');
+                        const ctrls = findLogModalControls(b);
+                        if (!ctrls) return;
+                        if (!ctrls.grpSel.__qdInlineBound) {
+                            const editObj = pendingEditLogObj;
+                            pendingEditLogObj = null;
+                            attachInlineQdToLogModal(editObj);
+                        }
+                    }, 20);
+                });
+                obsModal.observe(modalEl, { attributes: true, attributeFilter: ['class'] });
+                if (modalBody) {
+                    obsModal.observe(modalBody, { childList: true });
+                }
+            }
+
+            // Theo dõi bảng nhật ký để luôn cập nhật KPI và chip minh chứng
             const tbody = document.getElementById('logs-table-body');
             if (tbody && typeof MutationObserver !== 'undefined') {
                 const obs = new MutationObserver(() => {
@@ -1149,11 +2192,12 @@
                     logsObserverTimer = setTimeout(() => {
                         renderQdSummaryPanel();
                         enhanceLogsTableRows();
-                    }, 30);
+                    }, 35);
                 });
                 obs.observe(tbody, { childList: true });
             }
 
+            // Đóng lớp phủ xem trước tệp bằng phím Esc mà không tắt form đang nhập
             document.addEventListener('keydown', (e) => {
                 if (e.key === 'Escape') {
                     const ov = document.getElementById('qd-file-preview-overlay');
@@ -1188,4 +2232,17 @@
         renderQdSummaryPanel();
         enhanceLogsTableRows();
     }
-// ... existing code ...
+
+    // Chờ trang & dữ liệu KHOA_APP sẵn sàng (tự thử lại nếu tải chậm từ Google Sheets)
+    try {
+        if (document.readyState === 'complete') {
+            setTimeout(initQuyDoiAddon, 30);
+        } else {
+            window.addEventListener('load', function () {
+                setTimeout(initQuyDoiAddon, 40);
+            });
+        }
+    } catch (err) {
+        console.error('[addon-quydoi.js] Lỗi nạp gói mở rộng:', err);
+    }
+})();
