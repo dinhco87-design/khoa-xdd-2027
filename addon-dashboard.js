@@ -1,54 +1,59 @@
 /**
  * =========================================================================
- * GÓI MỞ RỘNG: TRANG TỔNG QUAN TRỰC QUAN — DASHBOARD 2027 (addon-dashboard.js — v3.3)
+ * GÓI MỞ RỘNG: TRANG TỔNG QUAN TRỰC QUAN — DASHBOARD 2027 (addon-dashboard.js — v3.4)
  * Khoa Xây dựng Đảng — Trường Chính trị tỉnh Gia Lai (Năm công tác 2027)
  * =========================================================================
- * Bản vá v3.3:
- *   - Khôi phục đầy đủ Phần 5 & Phần 6 bị thiếu ở v3.2:
- *       renderMiniRingSVG, autoApproveAllPersonalLogs, patchLogsNoApprovalUI,
- *       patchHeadNotifNoPersonalLogs, computeRealMetrics, buildDemoMetrics.
- *   - Chốt an toàn chống trắng màn hình: chỉ ẩn giao diện cũ (.dash-ready)
- *     SAU KHI Dashboard mới đã vẽ xong không có lỗi.
- *           1. LỊCH GIẢNG SẮP TỚI (băng trượt ◀ ▶, 3 thẻ gọn/trang + thống kê kho lịch)
- *           2. TIẾN ĐỘ 4 ĐẦU VIỆC (QĐ988) (kèm thanh hoàn thành trung bình)
- *           3. XU HƯỚNG GIỜ CHUẨN THEO THÁNG (2027) (cột chồng + số trên cột + đường cong)
- *       + Cột phải (đứng riêng 1 mình, cao trọn cột trái):
- *           • THỐNG KÊ CHI TIẾT (TOÀN KHOA) — Hiển thị TRỌN ĐỦ 13 GV cơ hữu cùng lúc
- *             (có huy hiệu thứ hạng 01–13, thanh đo đa sắc 5 hạng mục & lọc/sắp xếp).
- *       + Hàng dưới cùng (Toàn chiều rộng):
- *           • SƠ ĐỒ QUY TRÌNH ĐIỀU HÀNH KHÉP KÍN (4 bước).
- *
- * Cách cập nhật lên GitHub Pages:
- *   1. Tải đè tệp "addon-dashboard.js" lên kho GitHub (cùng cấp index.html).
- *   2. Ở cuối tệp index.html (trước thẻ </body>), tăng số phiên bản lên 1 nấc
- *      (VD: ?v=5 hoặc ?v=6 nếu trước đó đã đặt ?v=5) rồi bấm Commit changes.
- *
- * Phân quyền & Quy trình phê duyệt chuẩn:
- *   - Trưởng Khoa (GV01) xem tổng hợp Toàn Khoa (đủ 13 GV cơ hữu).
- *   - Từng Giảng viên (kể cả Phó Trưởng khoa) chỉ thấy số liệu tổng hợp của chính mình.
- *   - Trưởng Khoa CHỈ phê duyệt Lịch giảng của Phó Trưởng khoa được phân quyền.
- *   - Toàn bộ đầu việc Tự nhập giờ cá nhân được tự động ghi nhận ngay (không cần phê duyệt).
+ * Nâng cấp v3.4:
+ *   1. Bố cục riêng cho 12 Giảng viên (cá nhân): đưa "XU HƯỚNG GIỜ CHUẨN THEO
+ *      THÁNG (2027)" nằm ngay BÊN PHẢI "TIẾN ĐỘ 4 ĐẦU VIỆC (QĐ988)" trên máy tính,
+ *      và trải ngang "THỐNG KÊ CHI TIẾT (CÁ NHÂN)" để không còn khoảng trống dài.
+ *      Riêng Trưởng Khoa (GV01) giữ cột phải "THỐNG KÊ CHI TIẾT (TOÀN KHOA)" đủ 13 GV.
+ *   2. 4 ô KPI đầu trang thiết kế đồ họa 3D nổi khối (viền đáy vát 3D, lớp bóng kính,
+ *      icon hộp nổi, vòng tròn % phát sáng) với bảng màu trang trọng mạnh mẽ mới:
+ *      Đỏ Ruby đậm (Giảng dạy) • Xanh Hoàng Gia (NCKH) • Lục Bảo (NCTT) • Tím Hoàng Gia (DG/TG).
+ *   3. Đổi "LỊCH GIẢNG SẮP TỚI" thành "THEO DÕI LỊCH GIẢNG CỦA KHOA" hiển thị giống
+ *      kiểu "Cả Khoa theo Tuần" trong mục LỊCH GIẢNG (Lớp TCLLCT-K6A, mã HP ngắn thay CT_CU,
+ *      Bài 1...), thu gọn cỡ chữ & khóa chặt chống tràn trên cả máy tính lẫn điện thoại.
  * =========================================================================
  */
-(function () {
-    'use strict';
-
-    // Mã 3 giảng viên kiêm giảng tách khỏi nhóm 13 GV cơ hữu Khoa XDĐ
-    const ADJUNCT_IDS = new Set(['GV14', 'GV15', 'GV16']);
-
-    // Bảng màu thống nhất theo nhận diện kem ngà — Đỏ cờ — Vàng đồng
+    // Bảng màu mạnh mẽ đồng bộ với 4 khối KPI 3D (Đỏ Ruby — Vàng Hổ Phách — Xanh Hoàng Gia — Lục Bảo — Tím Hoàng Gia)
     const PALETTE = {
         red: '#8B1A1A',
+        direct: '#B91C1C',
+        convert: '#F59E0B',
+        nckh: '#2563EB',
+        nctt: '#059669',
+        dgtg: '#7C3AED',
         teal: '#0F9D9A',
         tealDark: '#0B7A77',
         amber: '#F59E0B',
         coral: '#F26D5B',
-        purple: '#8B5CF6',
+        purple: '#7C3AED',
         gold: '#C9A227',
         green: '#059669',
         blue: '#2563EB',
         navy: '#0F172A',
         muted: '#64748B'
+    };
+
+    // Cấu hình tông màu 3D nổi khối cho 4 ô KPI đầu trang
+    const KPI_3D_THEMES = {
+        teaching: {
+            top: '#C82333', mid: '#991B1B', bot: '#651010', bevel: '#450A0A',
+            glow: 'rgba(153, 27, 27, 0.36)', ring: '#FDE68A'
+        },
+        nckh: {
+            top: '#2563EB', mid: '#1D4ED8', bot: '#1E3A8A', bevel: '#112257',
+            glow: 'rgba(29, 78, 216, 0.34)', ring: '#BFDBFE'
+        },
+        nctt: {
+            top: '#10B981', mid: '#047857', bot: '#064E3B', bevel: '#022C22',
+            glow: 'rgba(4, 120, 87, 0.34)', ring: '#A7F3D0'
+        },
+        dgtg: {
+            top: '#8B5CF6', mid: '#6D28D9', bot: '#4C1D95', bevel: '#2E1065',
+            glow: 'rgba(109, 40, 217, 0.34)', ring: '#DDD6FE'
+        }
     };
 
     // Phân nhóm đầu việc khớp 100% với ô chọn Hạng mục gốc trong index.html
@@ -71,8 +76,7 @@
     let monthViewMode = 'h1';     // 'h1' (T1-T6) | 'h2' (T7-T12) | 'year' (T1-T12)
     let staffSortMode = 'total';  // 'total' | 'id'
     let staffScopeMode = 'all';   // 'all' | 'approved' (chỉ áp dụng cho Lịch giảng; giờ tự nhập luôn tính)
-    let upcomingPage = 0;         // Trang hiện tại của băng trượt Lịch giảng sắp tới
-    let upcomingTotalPages = 1;   // Tổng số trang băng trượt
+    let dashWeekMondayISO = '';   // Ngày Thứ 2 của tuần đang xem trong ô THEO DÕI LỊCH GIẢNG CỦA KHOA
     let isAutoApprovingLogs = false;
     let isPatchingBell = false;
     let tooltipEl = null;
@@ -1558,6 +1562,533 @@
                 .d3-car-dots { display: none !important; }
                 #dash-visual-root { break-inside: avoid; }
             }
+
+            /* =========================================================
+               NÂNG CẤP v3.4: 4 Ô KPI 3D NỔI KHỐI & TÔNG MÀU MẠNH MẼ
+               ========================================================= */
+            .d2-row-1.d5-kpi-grid-3d {
+                gap: 15px;
+                margin-bottom: 16px;
+                align-items: stretch;
+            }
+            .d2-kpi-card.d5-kpi-3d {
+                background: linear-gradient(155deg, var(--k-top) 0%, var(--k-mid) 52%, var(--k-bot) 100%);
+                border: 1px solid rgba(255, 255, 255, 0.28);
+                border-top: 1px solid rgba(255, 255, 255, 0.52);
+                border-bottom: 5px solid var(--k-bevel);
+                border-radius: 16px;
+                padding: 14px 15px 13px;
+                color: #FFFFFF;
+                box-shadow:
+                    0 11px 22px -6px var(--k-glow),
+                    0 4px 10px rgba(15, 23, 42, 0.16),
+                    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+                    inset 0 -3px 8px rgba(0, 0, 0, 0.2);
+                transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, border-bottom-width 0.12s ease;
+            }
+            /* Vệt bóng kính chéo 3D tạo chiều sâu nổi khối */
+            .d2-kpi-card.d5-kpi-3d::before {
+                content: "";
+                position: absolute;
+                inset: 0;
+                background: linear-gradient(122deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.05) 36%, transparent 56%);
+                pointer-events: none;
+                z-index: 0;
+            }
+            .d2-kpi-card.d5-kpi-3d::after {
+                top: -32px;
+                right: -30px;
+                width: 112px;
+                height: 112px;
+                background: radial-gradient(circle at 35% 35%, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0.04) 68%, transparent 100%);
+                opacity: 1;
+            }
+            .d2-kpi-card.d5-kpi-3d:hover {
+                transform: translateY(-4px);
+                border-color: rgba(255, 255, 255, 0.5);
+                box-shadow:
+                    0 18px 30px -8px var(--k-glow),
+                    0 8px 16px rgba(15, 23, 42, 0.2),
+                    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+                    inset 0 -3px 8px rgba(0, 0, 0, 0.18);
+            }
+            .d2-kpi-card.d5-kpi-3d:active {
+                transform: translateY(2px);
+                border-bottom-width: 2px;
+                box-shadow:
+                    0 5px 12px -4px var(--k-glow),
+                    inset 0 2px 5px rgba(0, 0, 0, 0.24);
+            }
+            .d5-kpi-3d .d4-kpi-ico {
+                width: 34px;
+                height: 34px;
+                border-radius: 10px;
+                background: linear-gradient(145deg, rgba(255, 255, 255, 0.32), rgba(255, 255, 255, 0.12));
+                border: 1px solid rgba(255, 255, 255, 0.45);
+                color: #FFFFFF;
+                box-shadow:
+                    0 4px 10px rgba(0, 0, 0, 0.24),
+                    inset 0 1px 0 rgba(255, 255, 255, 0.58);
+            }
+            .d5-kpi-3d .d2-kpi-title {
+                color: rgba(255, 255, 255, 0.96);
+                font-size: 11px;
+                letter-spacing: 0.4px;
+                text-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
+            }
+            .d5-kpi-3d .d2-kpi-main {
+                color: #FFFFFF !important;
+                font-size: 25px;
+                text-shadow: 0 2px 4px rgba(0, 0, 0, 0.32);
+            }
+            .d5-kpi-3d .d2-kpi-quota {
+                color: rgba(255, 255, 255, 0.82);
+                font-weight: 700;
+            }
+            .d5-kpi-3d .d2-kpi-ring {
+                width: 56px;
+                height: 56px;
+                filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.28));
+            }
+            .d5-kpi-3d .d2-kpi-foot {
+                margin-top: 10px;
+                color: rgba(255, 255, 255, 0.9);
+            }
+            .d5-kpi-3d .d5-pill-glass {
+                display: inline-flex;
+                align-items: center;
+                gap: 5px;
+                padding: 3px 9px;
+                border-radius: 999px;
+                font-size: 10.5px;
+                font-weight: 700;
+                background: rgba(0, 0, 0, 0.2);
+                border: 1px solid rgba(255, 255, 255, 0.26);
+                color: #FFFFFF;
+                box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.18);
+            }
+            .d5-kpi-3d .d3-teaching-split {
+                gap: 7px;
+            }
+            .d5-kpi-3d .d3-teach-field {
+                background: rgba(0, 0, 0, 0.2);
+                border: 1px solid rgba(255, 255, 255, 0.24);
+                box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.22);
+                padding: 5px 8px;
+            }
+            .d5-kpi-3d .d3-teach-lbl {
+                color: rgba(255, 255, 255, 0.88);
+            }
+            .d5-kpi-3d .d3-teach-val {
+                color: #FEF08A !important;
+                font-size: 13px;
+                text-shadow: 0 1px 2px rgba(0, 0, 0, 0.26);
+            }
+
+            /* Điều chỉnh tỷ lệ cột Trưởng Khoa & bố cục ngang cho 12 Giảng viên */
+            .d4-main-grid {
+                grid-template-columns: minmax(0, 1.38fr) minmax(340px, 0.92fr);
+            }
+            .d5-personal-stack {
+                display: flex;
+                flex-direction: column;
+                gap: 14px;
+                margin-bottom: 14px;
+                min-width: 0;
+            }
+            .d5-pair-grid {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+                gap: 14px;
+                align-items: stretch;
+                min-width: 0;
+            }
+            .d5-pair-grid > .d2-card {
+                height: 100%;
+                min-width: 0;
+            }
+            .d2-rank-list.d5-personal-bars {
+                display: grid;
+                grid-template-columns: repeat(5, minmax(0, 1fr));
+                gap: 9px;
+            }
+            .d2-rank-list.d5-personal-bars .d3-pbar-row {
+                display: flex;
+                flex-direction: column;
+                justify-content: space-between;
+                padding: 8px 10px;
+                min-width: 0;
+            }
+            .d2-rank-list.d5-personal-bars .d3-pbar-top {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 3px;
+                margin-bottom: 6px;
+            }
+            .d2-rank-list.d5-personal-bars .d3-pbar-lbl {
+                font-size: 11px;
+                line-height: 1.3;
+            }
+            .d2-rank-list.d5-personal-bars .d3-pbar-val {
+                font-size: 12.5px;
+            }
+
+            /* Cập nhật màu pill phụ NCTT & DG/TG đồng bộ tông mới */
+            .d3-mini-pill.is-nctt {
+                background: #ECFDF5;
+                color: #065F46;
+                border-color: #A7F3D0;
+            }
+            .d3-mini-pill.is-dgtg {
+                background: #F5F3FF;
+                color: #5B21B6;
+                border-color: #DDD6FE;
+            }
+
+            /* =========================================================
+               NÂNG CẤP v3.4: "THEO DÕI LỊCH GIẢNG CỦA KHOA" (KIỂU TUẦN GỌN)
+               ========================================================= */
+            .d5-wk-card {
+                min-width: 0;
+                max-width: 100%;
+                overflow: hidden;
+            }
+            .d5-wk-head-actions {
+                display: inline-flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 6px;
+                min-width: 0;
+            }
+            .d5-wk-nav {
+                display: inline-flex;
+                align-items: center;
+                gap: 4px;
+                background: #FAF6EE;
+                border: 1px solid #E5DCCB;
+                border-radius: 999px;
+                padding: 2px 4px;
+            }
+            .d5-wk-nav-btn {
+                width: 22px;
+                height: 22px;
+                border-radius: 50%;
+                border: 1px solid #DFD4BE;
+                background: #FFFFFF;
+                color: #8B1A1A;
+                font-size: 10px;
+                font-weight: 900;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                cursor: pointer;
+                transition: background 0.14s ease, color 0.14s ease;
+            }
+            .d5-wk-nav-btn:hover {
+                background: #8B1A1A;
+                border-color: #8B1A1A;
+                color: #FFFFFF;
+            }
+            .d5-wk-range {
+                font-size: 11px;
+                font-weight: 800;
+                color: #1E293B;
+                padding: 0 4px;
+                white-space: nowrap;
+            }
+            .d5-wk-legend {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 4px 6px;
+                margin-bottom: 8px;
+                font-size: 10px;
+            }
+            .d5-wk-hp-chip {
+                display: inline-block;
+                padding: 1.5px 6px;
+                border-radius: 999px;
+                font-size: 9.5px;
+                font-weight: 800;
+                letter-spacing: 0.2px;
+                white-space: nowrap;
+            }
+            .d5-wk-mine-hint {
+                margin-left: auto;
+                font-size: 10px;
+                font-weight: 700;
+                color: #92400E;
+                background: #FFFBEB;
+                border: 1px solid #FDE68A;
+                padding: 1px 6px;
+                border-radius: 999px;
+                white-space: nowrap;
+            }
+
+            /* Bảng tuần máy tính: khóa 100% khung ngang, KHÔNG tràn */
+            .d5-wk-desktop {
+                width: 100%;
+                max-width: 100%;
+                max-height: 360px;
+                overflow-y: auto;
+                overflow-x: hidden;
+                border: 1px solid #E5DCCB;
+                border-radius: 10px;
+                background: #FFFFFF;
+            }
+            .d5-wk-table {
+                width: 100%;
+                table-layout: fixed;
+                border-collapse: collapse;
+                font-size: 10px;
+            }
+            .d5-wk-table th {
+                position: sticky;
+                top: 0;
+                z-index: 2;
+                background: #F4EFE6;
+                color: #1E293B;
+                border-bottom: 1.5px solid #DFD4BE;
+                border-right: 1px solid #E6DEC8;
+                padding: 5px 3px;
+                text-align: center;
+                font-size: 10px;
+                font-weight: 800;
+                line-height: 1.25;
+            }
+            .d5-wk-table th:last-child { border-right: none; }
+            .d5-wk-table th.is-today {
+                background: #FEF2F2;
+                color: #8B1A1A;
+                box-shadow: inset 0 -2px 0 #8B1A1A;
+            }
+            .d5-wk-table th.d5-wk-sess-col {
+                width: 44px;
+                vertical-align: middle;
+                font-size: 9.5px;
+                background: #FAF6EE;
+            }
+            .d5-wk-table td {
+                border-top: 1px solid #ECE5D8;
+                border-right: 1px solid #ECE5D8;
+                padding: 4px;
+                vertical-align: top;
+                background: #FFFFFF;
+                min-width: 0;
+                max-width: 0;
+                overflow: hidden;
+            }
+            .d5-wk-table td:last-child { border-right: none; }
+            .d5-wk-table td.is-today-col {
+                background: #FFFCFA;
+            }
+            .d5-wk-empty-cell {
+                color: #CBD5E1;
+                text-align: center;
+                font-size: 11px;
+                padding: 12px 0;
+            }
+
+            /* Ô buổi giảng rút gọn chuẩn "Cả Khoa theo Tuần" */
+            .d5-wk-slot {
+                border-radius: 6px;
+                padding: 4px 5px;
+                margin-bottom: 4px;
+                border: 1px solid #E2E8F0;
+                border-left: 3px solid #2563EB;
+                background: #F8FAFC;
+                cursor: pointer;
+                min-width: 0;
+                max-width: 100%;
+                overflow: hidden;
+                box-sizing: border-box;
+                transition: transform 0.12s ease, box-shadow 0.12s ease;
+            }
+            .d5-wk-slot:last-child { margin-bottom: 0; }
+            .d5-wk-slot:hover {
+                transform: translateY(-1px);
+                box-shadow: 0 3px 8px rgba(15, 23, 42, 0.1);
+            }
+            .d5-wk-slot.is-mine {
+                box-shadow: inset 0 0 0 1px #D4AF37;
+            }
+            .d5-wk-slot-top {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 3px;
+                margin-bottom: 2px;
+                min-width: 0;
+            }
+            .d5-wk-hp-pill {
+                display: inline-block;
+                padding: 0.5px 4.5px;
+                border-radius: 999px;
+                font-size: 8.5px;
+                font-weight: 800;
+                line-height: 1.3;
+                white-space: nowrap;
+                flex-shrink: 0;
+            }
+            .d5-wk-meta {
+                font-size: 8.5px;
+                font-weight: 700;
+                color: #475569;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                min-width: 0;
+            }
+            .d5-wk-cls {
+                font-size: 9.8px;
+                font-weight: 800;
+                color: #0F172A;
+                line-height: 1.25;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+            .d5-wk-les {
+                font-size: 9.8px;
+                font-weight: 700;
+                color: #8B1A1A;
+                line-height: 1.25;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+            .d5-wk-gv {
+                font-size: 9px;
+                font-weight: 600;
+                color: #334155;
+                line-height: 1.25;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+            .d5-wk-conflict {
+                display: block;
+                margin-top: 2px;
+                padding: 0.5px 4px;
+                border-radius: 4px;
+                font-size: 8px;
+                font-weight: 800;
+                background: #FEE2E2;
+                color: #991B1B;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+            /* Cỡ chữ tinh gọn thêm khi đặt trong cột trái Trưởng Khoa */
+            .d4-left-col .d5-wk-table th.d5-wk-sess-col { width: 38px; font-size: 9px; }
+            .d4-left-col .d5-wk-table th { font-size: 9.2px; padding: 4px 2px; }
+            .d4-left-col .d5-wk-table td { padding: 3px; }
+            .d4-left-col .d5-wk-slot { padding: 3.5px 4px; }
+            .d4-left-col .d5-wk-cls,
+            .d4-left-col .d5-wk-les { font-size: 9.2px; }
+            .d4-left-col .d5-wk-gv { font-size: 8.5px; }
+
+            /* Phiên bản Điện thoại: lưới Sáng | Chiều gọn từng ngày trong 1 ô quy định */
+            .d5-wk-mobile {
+                display: none;
+                flex-direction: column;
+                gap: 6px;
+                width: 100%;
+                max-width: 100%;
+                max-height: 365px;
+                overflow-y: auto;
+                overflow-x: hidden;
+                box-sizing: border-box;
+            }
+            .d5-wk-day-card {
+                border: 1px solid #E2D9C8;
+                border-radius: 9px;
+                overflow: hidden;
+                background: #FFFFFF;
+                min-width: 0;
+                max-width: 100%;
+            }
+            .d5-wk-day-card.is-today {
+                border-color: #8B1A1A;
+                box-shadow: 0 0 0 1px rgba(139, 26, 26, 0.14);
+            }
+            .d5-wk-day-head {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 6px;
+                padding: 4.5px 8px;
+                background: #F4EFE6;
+                border-bottom: 1px solid #EAE1D2;
+                font-size: 10.5px;
+                font-weight: 800;
+                color: #1E293B;
+            }
+            .d5-wk-day-card.is-today .d5-wk-day-head {
+                background: #FEF2F2;
+                color: #8B1A1A;
+            }
+            .d5-wk-pair {
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 5px;
+                padding: 5px 6px;
+            }
+            .d5-wk-pair-col {
+                min-width: 0;
+                overflow: hidden;
+            }
+            .d5-wk-pair-lbl {
+                font-size: 9px;
+                font-weight: 800;
+                color: #64748B;
+                text-transform: uppercase;
+                margin-bottom: 3px;
+                letter-spacing: 0.2px;
+            }
+            .d5-wk-day-empty {
+                padding: 4px 8px;
+                font-size: 10px;
+                color: #94A3B8;
+                font-style: italic;
+            }
+
+            @media (max-width: 1120px) {
+                .d5-pair-grid { grid-template-columns: 1fr; }
+                .d2-rank-list.d5-personal-bars { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            }
+
+            @media (max-width: 768px) {
+                .d2-row-1.d5-kpi-grid-3d {
+                    gap: 10px;
+                    margin-bottom: 13px;
+                }
+                .d2-kpi-card.d5-kpi-3d {
+                    padding: 11px 11px 10px;
+                    border-bottom-width: 4px;
+                    border-radius: 13px;
+                }
+                .d5-kpi-3d .d4-kpi-ico {
+                    width: 26px;
+                    height: 26px;
+                    border-radius: 8px;
+                }
+                .d5-kpi-3d .d2-kpi-title { font-size: 9.8px; }
+                .d5-kpi-3d .d2-kpi-main { font-size: 19.5px; }
+                .d5-kpi-3d .d2-kpi-ring { width: 44px; height: 44px; }
+                .d5-kpi-3d .d3-teach-val { font-size: 11.5px; }
+                .d5-kpi-3d .d5-pill-glass { font-size: 9.8px; padding: 2px 7px; }
+
+                .d5-wk-desktop { display: none !important; }
+                .d5-wk-mobile { display: flex !important; }
+                .d5-wk-mine-hint { margin-left: 0; }
+                .d5-wk-range { font-size: 10.5px; }
+                .d5-wk-mobile .d5-wk-slot { padding: 3.5px 4.5px; margin-bottom: 3px; }
+                .d5-wk-mobile .d5-wk-cls,
+                .d5-wk-mobile .d5-wk-les { font-size: 9.5px; }
+                .d5-wk-mobile .d5-wk-gv { font-size: 8.8px; }
+                .d2-rank-list.d5-personal-bars { grid-template-columns: 1fr; }
+            }
         `;
         document.head.appendChild(style);
     }
@@ -1676,6 +2207,163 @@
         return !!(APP && typeof APP.isAdminOrTechSupport === 'function' && APP.isAdminOrTechSupport(u));
     }
 
+    // === v3.4: Bộ hàm tính tuần & rút gọn chuẩn theo "Cả Khoa theo Tuần" trong LỊCH GIẢNG ===
+    function getMondayISO(dateOrIso) {
+        let d;
+        if (dateOrIso instanceof Date) {
+            d = new Date(dateOrIso.getFullYear(), dateOrIso.getMonth(), dateOrIso.getDate(), 12, 0, 0);
+        } else {
+            const m = String(dateOrIso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+            d = m
+                ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0)
+                : new Date();
+            d.setHours(12, 0, 0, 0);
+        }
+        const day = d.getDay();
+        const diff = (day === 0) ? -6 : (1 - day);
+        d.setDate(d.getDate() + diff);
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function addDaysISO(iso, delta) {
+        const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+        const d = m
+            ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0)
+            : new Date();
+        d.setDate(d.getDate() + (Number(delta) || 0));
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function fmtDdMm(iso) {
+        const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+        return m ? `${m[3]}/${m[2]}` : String(iso || '');
+    }
+
+    function fmtDdMmYyyy(iso) {
+        const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+        return m ? `${m[3]}/${m[2]}/${m[1]}` : String(iso || '');
+    }
+
+    function fmtShortDayWord(iso) {
+        const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+        if (!m) return '';
+        const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0);
+        const map = ['CN', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
+        return map[d.getDay()] || '';
+    }
+
+    function shortCampusTag(campus) {
+        const c = String(campus || '').toUpperCase();
+        if (c === 'LTT') return '58 LTT';
+        if (c === 'TBH') return '112 TBH';
+        return c || '';
+    }
+
+    function formatShortClassName(rawName) {
+        let s = String(rawName || '').trim();
+        if (!s) return '';
+        s = s.replace(/^lớp\s+/i, '').trim();
+        s = s.replace(/trung\s*cấp\s*lý\s*luận\s*chính\s*trị/gi, 'TCLLCT');
+        s = s.replace(/trung\s*cấp\s*llct/gi, 'TCLLCT');
+        s = s.replace(/cao\s*cấp\s*lý\s*luận\s*chính\s*trị/gi, 'CCLLCT');
+        s = s.replace(/cao\s*cấp\s*llct/gi, 'CCLLCT');
+        s = s.replace(/sơ\s*cấp\s*lý\s*luận\s*chính\s*trị/gi, 'SCLLCT');
+        s = s.replace(/sơ\s*cấp\s*llct/gi, 'SCLLCT');
+        s = s.replace(/\s*[-–—]?\s*(?:khóa|khoá|k)\.?\s*(\d+[a-z0-9]*)/gi, (_, code) => `-K${code.toUpperCase()}`);
+        s = s.replace(/\s*[-–—]\s*/g, '-').replace(/-{2,}/g, '-').replace(/\s+/g, ' ').trim();
+        s = s.replace(/^(TCLLCT|CCLLCT|SCLLCT)\s+(K\d)/i, '$1-$2');
+        return `Lớp ${s}`;
+    }
+
+    function getDisplayHpCode(sc) {
+        if (!sc) return '';
+        const rawHp = String(sc.hp || '').trim();
+        if (rawHp && rawHp.toUpperCase() !== 'CT_CU') return rawHp;
+        const explicit = String(sc.customHpCode || '').trim();
+        if (explicit && explicit.toUpperCase() !== 'CT_CU') return explicit;
+
+        const headerText = [sc.customHpTitle, sc.className, sc.notes].filter(Boolean).join(' ');
+        const romanMatch = headerText.match(/\b([A-E])\.(III|II|IV|I|V)\b/i);
+        if (romanMatch) return `${romanMatch[1].toUpperCase()}.${romanMatch[2].toUpperCase()}`;
+
+        const numMatch = headerText.match(/(?:^|[\s,:(–-])([ABCE])\s*([1-3])(?=$|[\s,.:;)–-])/i);
+        if (numMatch) {
+            const rMap = { '1': 'I', '2': 'II', '3': 'III' };
+            return `${numMatch[1].toUpperCase()}.${rMap[numMatch[2]]}`;
+        }
+
+        const sessionsText = (Array.isArray(sc.sessions) ? sc.sessions : [])
+            .map(s => String((s && s.content) || ''))
+            .join(' ');
+        const combined = `${headerText} ${sessionsText}`;
+
+        if (/đường lối|kinh tế thị trường|công nghiệp hóa|\bcnh\b|\bhđh\b|đối ngoại|dân tộc.*tôn giáo|quốc phòng.*an ninh|an sinh xã hội/i.test(combined)) return 'B.II';
+        if (/lịch sử đảng|ra đời.*1930|cách mạng tháng tám|kháng chiến chống pháp|kháng chiến chống mỹ/i.test(combined)) return 'B.I';
+        if (/xây dựng đảng|tổ chức cơ sở đảng|kiểm tra.*giám sát|kỷ luật đảng|công tác tư tưởng|công tác tổ chức/i.test(combined)) return 'C.I';
+        if (/mttq|mặt trận tổ quốc|tổ chức chính trị\s*-\s*xã hội|vận động quần chúng/i.test(combined)) return 'C.III';
+        if (/thực tiễn.*địa phương|tỉnh gia lai/i.test(combined)) return 'E.I';
+        return 'PDF';
+    }
+
+    function getHpBadgeMeta(hpCode) {
+        const code = String(hpCode || '').toUpperCase();
+        if (code === 'B.I') return { border: '#2563EB', slotBg: '#EFF6FF', bg: '#DBEAFE', fg: '#1D4ED8' };
+        if (code === 'B.II') return { border: '#059669', slotBg: '#ECFDF5', bg: '#D1FAE5', fg: '#047857' };
+        if (code === 'C.I') return { border: '#8B1A1A', slotBg: '#FEF2F2', bg: '#FEE2E2', fg: '#991B1B' };
+        if (code === 'C.III') return { border: '#7C3AED', slotBg: '#F5F3FF', bg: '#EDE9FE', fg: '#6D28D9' };
+        if (code === 'E.I') return { border: '#D97706', slotBg: '#FFFBEB', bg: '#FEF3C7', fg: '#B45309' };
+        return { border: '#7C3AED', slotBg: '#FAF5FF', bg: '#F3E8FF', fg: '#6B21A8' };
+    }
+
+    function resolveClusterStartTitle(sessions, idx) {
+        if (!Array.isArray(sessions) || idx < 0 || idx >= sessions.length) return '';
+        let i = idx;
+        while (i > 0 && /^tiếp\s*theo$/i.test(String((sessions[i] && sessions[i].content) || '').trim())) {
+            i--;
+        }
+        return String((sessions[i] && sessions[i].content) || '').trim();
+    }
+
+    function formatShortLessonTitle(rawTitle, sessions, idx) {
+        const raw = String(rawTitle || '').trim();
+        if (!raw) return 'Buổi giảng';
+        if (/^tiếp\s*theo$/i.test(raw)) {
+            const parent = resolveClusterStartTitle(sessions, idx);
+            if (parent && parent !== raw) {
+                const pMatch = parent.match(/^bài\s*(\d+[a-z]?)(?=\s|[.:,\-–—]|$)/i);
+                if (pMatch) return `Bài ${pMatch[1]} (tt)`;
+            }
+            return 'Tiếp theo';
+        }
+        const lessonMatch = raw.match(/^bài\s*(\d+[a-z]?)(?=\s|[.:,\-–—]|$)/i);
+        if (lessonMatch) {
+            const hasCont = /\(?\s*(?:tiếp\s*theo|tt)\s*\)?\s*$/i.test(raw);
+            return hasCont ? `Bài ${lessonMatch[1]} (tt)` : `Bài ${lessonMatch[1]}`;
+        }
+        if (/^tự\s*nghiên\s*cứu/i.test(raw)) return 'Tự NC';
+        if (/^(thi|kiểm\s*tra)/i.test(raw)) return 'Thi HP';
+        if (/^ôn\s*tập/i.test(raw)) return 'Ôn tập';
+        return raw.length > 18 ? raw.slice(0, 17) + '…' : raw;
+    }
+
+    function formatFullLessonTitle(rawTitle, sessions, idx) {
+        const raw = String(rawTitle || '').trim();
+        if (!raw) return 'Buổi giảng';
+        if (/^tiếp\s*theo$/i.test(raw)) {
+            const parent = resolveClusterStartTitle(sessions, idx);
+            if (parent && parent !== raw) return `${parent} (tiếp theo)`;
+        }
+        return raw;
+    }
+
+    function ensureDashWeekMonday(m) {
+        if (dashWeekMondayISO && /^\d{4}-\d{2}-\d{2}$/.test(dashWeekMondayISO)) {
+            return dashWeekMondayISO;
+        }
+        dashWeekMondayISO = (m && m.dashDefaultWeekISO) || getMondayISO(new Date());
+        return dashWeekMondayISO;
+    }
+
     // =========================================================================
     // 3. TOOLTIP NỔI TƯƠNG TÁC (RÊ CHUỘT / CHẠM)
     // =========================================================================
@@ -1772,33 +2460,7 @@
     }
 
     /**
-     * Bộ icon SVG tối giản đồng bộ nhận diện cho 4 ô KPI & tiêu đề các khối
-     */
-    function getKpiIconSVG(type) {
-        switch (type) {
-            case 'teaching':
-                return `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10L12 5 2 10l10 5 10-5z"></path><path d="M6 12v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"></path></svg>`;
-            case 'nckh':
-                return `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>`;
-            case 'nctt':
-                return `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon></svg>`;
-            case 'dgtg':
-                return `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"></path><circle cx="12" cy="12" r="3"></circle></svg>`;
-            case 'calendar':
-                return `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>`;
-            case 'progress':
-                return `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"></line><line x1="4" y1="12" x2="16" y2="12"></line><line x1="4" y1="18" x2="12" y2="18"></line></svg>`;
-            case 'trend':
-                return `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline><polyline points="17 6 23 6 23 12"></polyline></svg>`;
-            case 'staff':
-                return `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>`;
-            default:
-                return '';
-        }
-    }
-
-    /**
-     * HÀNG 1: 4 Ô TỔNG QUAN (gộp Giờ đứng lớp & Giờ quy đổi vào TỔNG GIỜ GIẢNG DẠY)
+     * HÀNG 1: 4 Ô TỔNG QUAN 3D NỔI KHỐI (tông màu mạnh mẽ, gộp Giờ đứng lớp & Giờ quy đổi)
      */
     function renderRow1HTML(m, esc) {
         const totalTeachingHrs = Math.round((m.directHours + m.convertHours) * 10) / 10;
@@ -1810,22 +2472,20 @@
         const cards = [
             {
                 icon: 'teaching',
-                icoBg: '#E6F7F6',
-                icoBd: '#BFEBE8',
+                theme: KPI_3D_THEMES.teaching,
                 title: 'TỔNG GIỜ GIẢNG DẠY',
                 value: `${fmtNum(totalTeachingHrs, 1)}h`,
                 quota: `/ ${fmtNum(m.directQuota, 0)}h`,
                 pct: teachingPct,
-                color: PALETTE.teal,
                 foot: `
                     <div class="d3-teaching-split">
                         <div class="d3-teach-field">
-                            <span class="d3-teach-lbl"><i class="d2-dot" style="background:${PALETTE.teal}; width:7px; height:7px;"></i>Giờ đứng lớp</span>
-                            <span class="d3-teach-val" style="color:${PALETTE.tealDark};">${fmtNum(m.directHours, 1)}h</span>
+                            <span class="d3-teach-lbl"><i class="d2-dot" style="background:#FFFFFF; width:6.5px; height:6.5px;"></i>Giờ đứng lớp</span>
+                            <span class="d3-teach-val">${fmtNum(m.directHours, 1)}h</span>
                         </div>
                         <div class="d3-teach-field">
-                            <span class="d3-teach-lbl"><i class="d2-dot" style="background:${PALETTE.amber}; width:7px; height:7px;"></i>Giờ quy đổi</span>
-                            <span class="d3-teach-val" style="color:#B45309;">${fmtNum(m.convertHours, 1)}h</span>
+                            <span class="d3-teach-lbl"><i class="d2-dot" style="background:#F59E0B; width:6.5px; height:6.5px;"></i>Giờ quy đổi</span>
+                            <span class="d3-teach-val">${fmtNum(m.convertHours, 1)}h</span>
                         </div>
                     </div>
                 `,
@@ -1834,63 +2494,61 @@
             },
             {
                 icon: 'nckh',
-                icoBg: '#FFF1EE',
-                icoBd: '#FBD5CC',
+                theme: KPI_3D_THEMES.nckh,
                 title: 'TỔNG GIỜ NCKH',
                 value: `${fmtNum(m.nckhHours, 1)}h`,
                 quota: `/ ${fmtNum(m.nckhQuota, 0)}h`,
                 pct: nckhPct,
-                color: PALETTE.coral,
-                foot: `<span class="d2-pill-soft" style="background:#FFF1EE; color:#C2410C;">${m.nckhCount} đề tài, bài viết ghi nhận</span>`,
+                foot: `<span class="d5-pill-glass">${m.nckhCount} đề tài, bài viết ghi nhận</span>`,
                 tip: `<strong>TỔNG GIỜ NCKH (QĐ 988)</strong><br>Thực hiện: <strong>${fmtNum(m.nckhHours, 1)}h</strong> / ${fmtNum(m.nckhQuota, 0)}h<br>Tự động ghi nhận ngay khi giảng viên nhập<br>Bấm để mở Biểu mẫu NCKH`,
                 click: `switchTab('forms'); if(typeof selectForm==='function') selectForm('nckh');`
             },
             {
                 icon: 'nctt',
-                icoBg: '#F3EEFF',
-                icoBd: '#DDD6FE',
+                theme: KPI_3D_THEMES.nctt,
                 title: 'TỔNG GIỜ NCTT',
                 value: `${fmtNum(m.ncttDays, 0)} ngày`,
                 quota: `/ ${fmtNum(m.ncttQuota, 0)} ngày`,
                 pct: ncttPct,
-                color: PALETTE.purple,
-                foot: `<span class="d2-pill-soft" style="background:#F3EEFF; color:#6D28D9;">${m.ncttTrips} đợt thực tế cơ sở</span>`,
+                foot: `<span class="d5-pill-glass">${m.ncttTrips} đợt thực tế cơ sở</span>`,
                 tip: `<strong>NGHIÊN CỨU THỰC TẾ (NCTT)</strong><br>Thực hiện: <strong>${fmtNum(m.ncttDays, 0)}</strong> / ${fmtNum(m.ncttQuota, 0)} ngày<br>Tự động ghi nhận ngay khi giảng viên nhập<br>Bấm để mở Biểu mẫu NCTT`,
                 click: `switchTab('forms'); if(typeof selectForm==='function') selectForm('nctt');`
             },
             {
                 icon: 'dgtg',
-                icoBg: '#FEF7E0',
-                icoBd: '#F4E1A1',
+                theme: KPI_3D_THEMES.dgtg,
                 title: 'TỔNG DỰ GIỜ, THAO GIẢNG',
                 value: `${fmtNum(m.dgtgCount, 0)}`,
                 quota: `/ ${fmtNum(m.dgtgQuota, 0)} lần`,
                 pct: dgtgPct,
-                color: PALETTE.gold,
-                foot: `<span class="d2-pill-soft" style="background:#FEF7E0; color:#8A6808;">DG: ${m.dgCount} • TG: ${m.tgCount}</span>`,
+                foot: `<span class="d5-pill-glass">Dự giờ: ${m.dgCount} • Thao giảng: ${m.tgCount}</span>`,
                 tip: `<strong>TỔNG DỰ GIỜ &amp; THAO GIẢNG</strong><br>Dự giờ: <strong>${m.dgCount} lần</strong> • Thao giảng: <strong>${m.tgCount} lần</strong><br>Định mức: ${fmtNum(m.dgtgQuota, 0)} lần<br>Bấm để mở Biểu mẫu DG/TG`,
                 click: `switchTab('forms'); if(typeof selectForm==='function') selectForm('thaogiang');`
             }
         ];
 
         return `
-            <div class="d2-row-1">
-                ${cards.map(c => `
-                    <div class="d2-kpi-card" style="border-top:3px solid ${c.color}; --kpi-accent:${c.color};" data-tip="${esc(c.tip)}" onclick="${c.click}">
-                        <div class="d4-kpi-head">
-                            <span class="d4-kpi-ico" style="background:${c.icoBg}; color:${c.color}; border:1px solid ${c.icoBd};">${getKpiIconSVG(c.icon)}</span>
-                            <div class="d2-kpi-title">${esc(c.title)}</div>
-                        </div>
-                        <div class="d2-kpi-mid">
-                            <div class="d2-kpi-nums">
-                                <div class="d2-kpi-main" style="color:${c.color};">${esc(c.value)}</div>
-                                <div class="d2-kpi-quota">${esc(c.quota)}</div>
+            <div class="d2-row-1 d5-kpi-grid-3d">
+                ${cards.map(c => {
+                    const t = c.theme;
+                    const styleVars = `--k-top:${t.top}; --k-mid:${t.mid}; --k-bot:${t.bot}; --k-bevel:${t.bevel}; --k-glow:${t.glow};`;
+                    return `
+                        <div class="d2-kpi-card d5-kpi-3d" style="${styleVars}" data-tip="${esc(c.tip)}" onclick="${c.click}">
+                            <div class="d4-kpi-head">
+                                <span class="d4-kpi-ico">${getKpiIconSVG(c.icon)}</span>
+                                <div class="d2-kpi-title">${esc(c.title)}</div>
                             </div>
-                            ${renderMiniRingSVG(c.pct, c.color)}
+                            <div class="d2-kpi-mid">
+                                <div class="d2-kpi-nums">
+                                    <div class="d2-kpi-main">${esc(c.value)}</div>
+                                    <div class="d2-kpi-quota">${esc(c.quota)}</div>
+                                </div>
+                                ${renderMiniRingSVG(c.pct, t.ring, true)}
+                            </div>
+                            <div class="d2-kpi-foot">${c.foot}</div>
                         </div>
-                        <div class="d2-kpi-foot">${c.foot}</div>
-                    </div>
-                `).join('')}
+                    `;
+                }).join('')}
             </div>
         `;
     }
@@ -2011,21 +2669,21 @@
             let segs = '';
             if (hDirect > 0) {
                 yCursor -= hDirect;
-                segs += `<rect x="${bx.toFixed(1)}" y="${yCursor.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(1, hDirect - 0.8).toFixed(1)}" rx="2.5" fill="${PALETTE.teal}"></rect>`;
+                segs += `<rect x="${bx.toFixed(1)}" y="${yCursor.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(1, hDirect - 0.8).toFixed(1)}" rx="2.5" fill="${PALETTE.direct}"></rect>`;
             }
             if (hNckh > 0) {
                 yCursor -= hNckh;
-                segs += `<rect x="${bx.toFixed(1)}" y="${yCursor.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(1, hNckh - 0.8).toFixed(1)}" rx="2.5" fill="${PALETTE.coral}"></rect>`;
+                segs += `<rect x="${bx.toFixed(1)}" y="${yCursor.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(1, hNckh - 0.8).toFixed(1)}" rx="2.5" fill="${PALETTE.nckh}"></rect>`;
             }
             if (hConv > 0) {
                 yCursor -= hConv;
-                segs += `<rect x="${bx.toFixed(1)}" y="${yCursor.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(1, hConv - 0.8).toFixed(1)}" rx="2.5" fill="${PALETTE.amber}"></rect>`;
+                segs += `<rect x="${bx.toFixed(1)}" y="${yCursor.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(1, hConv - 0.8).toFixed(1)}" rx="2.5" fill="${PALETTE.convert}"></rect>`;
             }
 
-            // Chấm tròn nhỏ dưới nhãn tháng nếu có NCTT (tím) hoặc DG/TG (vàng đồng)
+            // Chấm tròn nhỏ dưới nhãn tháng nếu có NCTT (lục bảo) hoặc DG/TG (tím hoàng gia)
             let markerDots = '';
-            if (nt > 0) markerDots += `<circle cx="${(cxBar - (dg > 0 ? 4.5 : 0)).toFixed(1)}" cy="${(baseY + 24).toFixed(1)}" r="2.7" fill="${PALETTE.purple}"></circle>`;
-            if (dg > 0) markerDots += `<circle cx="${(cxBar + (nt > 0 ? 4.5 : 0)).toFixed(1)}" cy="${(baseY + 24).toFixed(1)}" r="2.7" fill="${PALETTE.gold}"></circle>`;
+            if (nt > 0) markerDots += `<circle cx="${(cxBar - (dg > 0 ? 4.5 : 0)).toFixed(1)}" cy="${(baseY + 24).toFixed(1)}" r="2.7" fill="${PALETTE.nctt}"></circle>`;
+            if (dg > 0) markerDots += `<circle cx="${(cxBar + (nt > 0 ? 4.5 : 0)).toFixed(1)}" cy="${(baseY + 24).toFixed(1)}" r="2.7" fill="${PALETTE.dgtg}"></circle>`;
 
             const ptY = Math.max(padT, yCursor);
             const valLabelSVG = pureHrs > 0
@@ -2075,11 +2733,11 @@
                         </svg>
                     </div>
                     <div class="d2-trend-legend">
-                        <span><i class="d2-dot" style="background:${PALETTE.teal};"></i>Đứng lớp</span>
-                        <span><i class="d2-dot" style="background:${PALETTE.coral};"></i>NCKH</span>
-                        <span><i class="d2-dot" style="background:${PALETTE.amber};"></i>Quy đổi</span>
-                        <span><i class="d2-dot" style="background:${PALETTE.purple};"></i>NCTT</span>
-                        <span><i class="d2-dot" style="background:${PALETTE.gold};"></i>DG/TG</span>
+                        <span><i class="d2-dot" style="background:${PALETTE.direct};"></i>Đứng lớp</span>
+                        <span><i class="d2-dot" style="background:${PALETTE.nckh};"></i>NCKH</span>
+                        <span><i class="d2-dot" style="background:${PALETTE.convert};"></i>Quy đổi</span>
+                        <span><i class="d2-dot" style="background:${PALETTE.nctt};"></i>NCTT</span>
+                        <span><i class="d2-dot" style="background:${PALETTE.dgtg};"></i>DG/TG</span>
                     </div>
                 </div>
             </div>
@@ -2087,84 +2745,114 @@
     }
 
     /**
-     * CỘT TRÁI — KHỐI 1: LỊCH GIẢNG SẮP TỚI (băng trượt ngang ◀ ▶, gọn dễ nhìn)
+     * THEO DÕI LỊCH GIẢNG CỦA KHOA — hiển thị giống kiểu "Cả Khoa theo Tuần" trong LỊCH GIẢNG
+     * (gọn chữ, khóa chặt khung ngang chống tràn trên cả máy tính lẫn điện thoại)
      */
-    function renderUpcomingCardHTML(m, esc) {
-        const list = m.upcoming || [];
-        const totalPages = Math.max(1, Math.ceil(list.length / UPCOMING_PER_PAGE));
-        upcomingTotalPages = totalPages;
-        if (upcomingPage >= totalPages) upcomingPage = totalPages - 1;
-        if (upcomingPage < 0) upcomingPage = 0;
+    function renderWeeklyMonitorCardHTML(m, esc) {
+        const monISO = ensureDashWeekMonday(m);
+        const sunISO = addDaysISO(monISO, 6);
+        const friISO = addDaysISO(monISO, 4);
+        const todayISO = m.todayISO || new Date().toISOString().slice(0, 10);
 
-        let bodyHTML = '';
-        if (!list.length) {
-            bodyHTML = `
-                <div class="d2-empty">
-                    <div style="font-size:20px;">📅</div>
-                    <div>Chưa có lịch giảng sắp tới.</div>
-                    <div style="font-size:11px;">Vào <strong>LỊCH GIẢNG</strong> để tạo hoặc xem lịch đã ban hành.</div>
+        const allEntries = Array.isArray(m.allWeekEntries) ? m.allWeekEntries : [];
+        const weekEntries = allEntries.filter(e => e && e.date >= monISO && e.date <= sunISO);
+        const hasSat = weekEntries.some(e => e.date === addDaysISO(monISO, 5));
+        const hasSun = weekEntries.some(e => e.date === sunISO);
+        const dayCount = hasSun ? 7 : (hasSat ? 6 : 5);
+        const weekDays = Array.from({ length: dayCount }, (_, i) => addDaysISO(monISO, i));
+        const endISO = hasSun ? sunISO : (hasSat ? addDaysISO(monISO, 5) : friISO);
+        const hasMineInWeek = weekEntries.some(e => e.isMine);
+
+        const renderSlotHTML = (e) => {
+            const hp = e.hpMeta || getHpBadgeMeta(e.displayHp);
+            const tip = `<strong>${esc(e.fullClassName || e.shortCls)}</strong> (${esc(e.displayHp)})<br>${esc(e.fullLesson)}<br>📍 ${esc(e.campusTag)}${e.room ? ' • ' + esc(e.room) : ''}${e.hours ? ' • <strong>' + e.hours + ' tiết</strong>' : ''}<br>GV: <strong>${esc(e.gvDisplay)}</strong> • <span style="color:#FDE68A;">${esc(e.status)}</span>${e.conflictText ? `<br><span style="color:#FCA5A5;">${esc(e.conflictText)}</span>` : ''}`;
+            const mineCls = e.isMine ? 'is-mine' : '';
+            const star = e.isMine ? '<span style="color:#B45309; font-weight:900;">★ </span>' : '';
+            const clickAttr = e.schedId
+                ? `onclick="dashOpenScheduleFromWeek('${esc(e.schedId)}')"`
+                : `onclick="switchTab('schedule'); if(typeof setSchedViewFromDropdown==='function') setSchedViewFromDropdown('week'); else if(typeof setSchedView==='function') setSchedView('week');"`;
+            return `
+                <div class="d5-wk-slot ${mineCls}" style="border-left-color:${hp.border}; background:${hp.slotBg};" data-tip="${esc(tip)}" ${clickAttr}>
+                    <div class="d5-wk-slot-top">
+                        <span class="d5-wk-hp-pill" style="background:${hp.bg}; color:${hp.fg};">${esc(e.displayHp)}</span>
+                        <span class="d5-wk-meta">${esc(e.campusTag)}${e.hours ? '·' + e.hours + 't' : ''}</span>
+                    </div>
+                    <div class="d5-wk-cls">${star}${esc(e.shortCls)}</div>
+                    <div class="d5-wk-les">${esc(e.shortLesson)}</div>
+                    <div class="d5-wk-gv">${esc(e.gvDisplay)}</div>
+                    ${e.hasConflict ? `<span class="d5-wk-conflict">${esc(e.conflictText || '⚠ Trùng buổi')}</span>` : ''}
                 </div>
             `;
-        } else {
-            const slides = [];
-            for (let p = 0; p < totalPages; p++) {
-                const chunk = list.slice(p * UPCOMING_PER_PAGE, (p + 1) * UPCOMING_PER_PAGE);
-                slides.push(`
-                    <div class="d3-car-slide">
-                        ${chunk.map(u => {
-                            const cls = `st-${u.state}`;
-                            const click = u.schedId
-                                ? `if(typeof selectSchedule==='function') selectSchedule('${esc(u.schedId)}'); switchTab('schedule');`
-                                : `switchTab('schedule');`;
-                            const tip = `<strong>${esc(u.dateLabel)}</strong>${u.classTag ? ' • ' + esc(u.classTag) : ''}<br>${esc(u.title)}<br>Giảng viên: <strong>${esc(u.lecturer)}</strong>`;
-                            return `
-                                <div class="d2-up-card ${cls}" data-tip="${esc(tip)}" onclick="${click}">
-                                    <div class="d3-up-top">
-                                        <span class="d2-up-date">${esc(u.dateLabel)}</span>
-                                        <span class="d2-up-badge ${cls}">${esc(u.statusLabel)}</span>
+        };
+
+        // Ma trận Tuần cho Máy tính
+        const headCols = weekDays.map(d =>
+            `<th class="${d === todayISO ? 'is-today' : ''}">${esc(fmtShortDayWord(d))}<br><span style="font-weight:600; font-size:9px; opacity:0.8;">${esc(fmtDdMm(d))}</span></th>`
+        ).join('');
+        const buildRow = (sessCode, sessLabel) => {
+            const cells = weekDays.map(d => {
+                const list = weekEntries.filter(e => e.date === d && e.session === sessCode);
+                return `<td class="${d === todayISO ? 'is-today-col' : ''}">${list.length ? list.map(renderSlotHTML).join('') : `<div class="d5-wk-empty-cell">—</div>`}</td>`;
+            }).join('');
+            return `<tr><th class="d5-wk-sess-col">${sessLabel}</th>${cells}</tr>`;
+        };
+        const desktopHTML = `
+            <div class="d5-wk-desktop">
+                <table class="d5-wk-table">
+                    <thead><tr><th class="d5-wk-sess-col">Buổi</th>${headCols}</tr></thead>
+                    <tbody>
+                        ${buildRow('S', 'Sáng')}
+                        ${buildRow('C', 'Chiều')}
+                    </tbody>
+                </table>
+            </div>
+        `;
+
+        // Lưới Sáng | Chiều gọn từng ngày cho Điện thoại (không tràn, cuộn dọc gọn trong ô)
+        const mobileHTML = `
+            <div class="d5-wk-mobile">
+                ${weekDays.map(d => {
+                    const sang = weekEntries.filter(e => e.date === d && e.session === 'S');
+                    const chieu = weekEntries.filter(e => e.date === d && e.session === 'C');
+                    const cnt = sang.length + chieu.length;
+                    const isToday = d === todayISO;
+                    return `
+                        <div class="d5-wk-day-card ${isToday ? 'is-today' : ''}">
+                            <div class="d5-wk-day-head">
+                                <span>${esc(fmtShortDayWord(d))} — ${esc(fmtDdMmYyyy(d))}${isToday ? ' • Hôm nay' : ''}</span>
+                                <span class="badge ${cnt ? 'badge-blue' : 'badge-gray'}" style="font-size:9px; padding:1px 6px;">${cnt} buổi</span>
+                            </div>
+                            ${cnt ? `
+                                <div class="d5-wk-pair">
+                                    <div class="d5-wk-pair-col">
+                                        <div class="d5-wk-pair-lbl">☀ Sáng (${sang.length})</div>
+                                        ${sang.length ? sang.map(renderSlotHTML).join('') : `<div style="font-size:9.5px; color:#CBD5E1; padding:3px 0;">—</div>`}
                                     </div>
-                                    <div class="d2-up-title">${esc(u.title)}</div>
-                                    <div class="d3-up-foot">
-                                        <span class="d2-up-gv">• ${esc(u.lecturer)}</span>
-                                        ${u.classTag ? `<span class="d3-up-tag">${esc(u.classTag)}</span>` : ''}
+                                    <div class="d5-wk-pair-col">
+                                        <div class="d5-wk-pair-lbl">🌤 Chiều (${chieu.length})</div>
+                                        ${chieu.length ? chieu.map(renderSlotHTML).join('') : `<div style="font-size:9.5px; color:#CBD5E1; padding:3px 0;">—</div>`}
                                     </div>
                                 </div>
-                            `;
-                        }).join('')}
-                    </div>
-                `);
-            }
+                            ` : `<div class="d5-wk-day-empty">Không có buổi giảng</div>`}
+                        </div>
+                    `;
+                }).join('')}
+            </div>
+        `;
 
-            const dotsHTML = totalPages > 1
-                ? `<div class="d3-car-dots" id="d3-up-dots">
-                    ${Array.from({ length: totalPages }).map((_, i) =>
-                        `<button type="button" class="d3-car-dot ${i === upcomingPage ? 'active' : ''}" title="Trang ${i + 1}" onclick="dashUpcomingGo(${i})"></button>`
-                    ).join('')}
-                </div>`
-                : '';
+        const legendBadges = [
+            { label: 'B.I', bg: '#DBEAFE', fg: '#1D4ED8' },
+            { label: 'B.II', bg: '#D1FAE5', fg: '#047857' },
+            { label: 'C.I', bg: '#FEE2E2', fg: '#991B1B' },
+            { label: 'C.III', bg: '#EDE9FE', fg: '#6D28D9' },
+            { label: 'E.I', bg: '#FEF3C7', fg: '#B45309' },
+            { label: 'PDF', bg: '#F3E8FF', fg: '#6B21A8' }
+        ].map(b => `<span class="d5-wk-hp-chip" style="background:${b.bg}; color:${b.fg};">${b.label}</span>`).join('');
 
-            bodyHTML = `
-                <div class="d3-car-viewport" id="d3-up-viewport">
-                    <div class="d3-car-track" id="d3-up-track" style="transform:translateX(-${upcomingPage * 100}%);">
-                        ${slides.join('')}
-                    </div>
-                </div>
-                ${dotsHTML}
-            `;
-        }
-
-        const navHTML = totalPages > 1
-            ? `<div class="d3-car-controls">
-                <button type="button" class="d3-car-btn" id="d3-up-prev" ${upcomingPage === 0 ? 'disabled' : ''} title="Lịch trước" onclick="dashUpcomingMove(-1)">◀</button>
-                <span class="d3-car-page" id="d3-up-page">${upcomingPage + 1}/${totalPages}</span>
-                <button type="button" class="d3-car-btn" id="d3-up-next" ${upcomingPage >= totalPages - 1 ? 'disabled' : ''} title="Xem tiếp lịch sau" onclick="dashUpcomingMove(1)">▶</button>
-            </div>`
-            : '';
-
-        const sc = m.schedCounts || { total: 0, approved: 0, pending: 0, draft: 0 };
+        const sc = m.khoaSchedCounts || m.schedCounts || { total: 0, approved: 0, pending: 0, draft: 0 };
         const summaryHTML = `
             <div class="d3-up-summary">
-                <span>Kho lịch (${sc.total}):</span>
+                <span>Kho lịch toàn Khoa (${sc.total}):</span>
                 <div class="d3-up-sum-pills">
                     <span class="d2-pill-soft" style="background:#DBEAFE; color:#1D4ED8;">${sc.approved} đã duyệt</span>
                     ${sc.pending > 0 ? `<span class="d2-pill-soft" style="background:#FEF3C7; color:#B45309;">${sc.pending} chờ ký</span>` : ''}
@@ -2174,18 +2862,29 @@
         `;
 
         return `
-            <div class="d2-card">
-                <div class="d2-card-head">
+            <div class="d2-card d5-wk-card">
+                <div class="d2-card-head" style="margin-bottom:8px;">
                     <div class="d2-card-title">
                         <span class="d4-title-ico">${getKpiIconSVG('calendar')}</span>
-                        LỊCH GIẢNG SẮP TỚI ${list.length ? `<span class="d2-pill-soft" style="background:#F4EFE6; color:#475569;">${list.length}</span>` : ''}
+                        THEO DÕI LỊCH GIẢNG CỦA KHOA
                     </div>
-                    <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
-                        ${navHTML}
-                        <button type="button" class="d2-card-link" onclick="switchTab('schedule')">Xem chi tiết →</button>
+                    <div class="d5-wk-head-actions">
+                        <div class="d5-wk-nav">
+                            <button type="button" class="d5-wk-nav-btn" title="Tuần trước" onclick="dashShiftWeek(-7)">◀</button>
+                            <span class="d5-wk-range">Tuần ${esc(fmtDdMm(monISO))} – ${esc(fmtDdMmYyyy(endISO))}</span>
+                            <button type="button" class="d5-wk-nav-btn" title="Tuần sau" onclick="dashShiftWeek(7)">▶</button>
+                        </div>
+                        <button type="button" class="d2-card-link" title="Về tuần có lịch gần nhất" onclick="dashJumpWeek()">Tuần có lịch</button>
+                        <button type="button" class="d2-card-link" onclick="switchTab('schedule'); if(typeof setSchedViewFromDropdown==='function') setSchedViewFromDropdown('week'); else if(typeof setSchedView==='function') setSchedView('week');">Xem chi tiết →</button>
                     </div>
                 </div>
-                ${bodyHTML}
+                <div class="d5-wk-legend">
+                    ${legendBadges}
+                    <span class="d2-pill-soft" style="background:#F4EFE6; color:#475569;">${weekEntries.length} buổi trong tuần</span>
+                    ${hasMineInWeek ? `<span class="d5-wk-mine-hint">★ Có lịch dạy của bạn</span>` : ''}
+                </div>
+                ${desktopHTML}
+                ${mobileHTML}
                 ${summaryHTML}
             </div>
         `;
@@ -2193,7 +2892,7 @@
 
     /**
      * CỘT PHẢI: THỐNG KÊ CHI TIẾT — Hiển thị ĐỦ CẢ 13 GV CƠ HỮU cùng lúc
-     * (Giảng viên thường: Chỉ xem số liệu cá nhân của chính mình)
+     * (Giảng viên thường: Chỉ xem số liệu cá nhân của chính mình, xếp ngang gọn gàng)
      */
     function renderRankingCardHTML(m, esc) {
         if (!m.isHeadScope) {
@@ -2206,7 +2905,7 @@
                         </div>
                         <button type="button" class="d2-card-link" onclick="switchTab('forms')">Số liệu A4</button>
                     </div>
-                    <div class="d2-rank-list">
+                    <div class="d2-rank-list d5-personal-bars">
                         ${m.personalRows.map(r => {
                             const quota = Math.max(0.1, Number(r.quota) || 1);
                             const pct = Math.max(0, Math.min(100, (r.value / quota) * 100));
@@ -2257,11 +2956,11 @@
                     </div>
                 </div>
                 <div class="d3-stack-legend">
-                    <span><i class="d2-dot" style="background:${PALETTE.teal};"></i>Giờ đứng lớp</span>
-                    <span><i class="d2-dot" style="background:${PALETTE.amber};"></i>Giờ quy đổi</span>
-                    <span><i class="d2-dot" style="background:${PALETTE.coral};"></i>NCKH</span>
-                    <span><i class="d2-dot" style="background:${PALETTE.purple};"></i>NCTT (ngày)</span>
-                    <span><i class="d2-dot" style="background:${PALETTE.gold};"></i>DG/TG (lần)</span>
+                    <span><i class="d2-dot" style="background:${PALETTE.direct};"></i>Giờ đứng lớp</span>
+                    <span><i class="d2-dot" style="background:${PALETTE.convert};"></i>Giờ quy đổi</span>
+                    <span><i class="d2-dot" style="background:${PALETTE.nckh};"></i>NCKH</span>
+                    <span><i class="d2-dot" style="background:${PALETTE.nctt};"></i>NCTT (ngày)</span>
+                    <span><i class="d2-dot" style="background:${PALETTE.dgtg};"></i>DG/TG (lần)</span>
                 </div>
                 <div class="d2-rank-list">
                     ${list.map((r, idx) => {
@@ -2287,21 +2986,21 @@
                                     </div>
                                 </div>
                                 <div class="d3-stack-track" title="Thanh giờ chuẩn: Đứng lớp + Quy đổi + NCKH">
-                                    ${wDirect > 0 ? `<div class="d3-stack-seg" style="width:${wDirect.toFixed(2)}%; background:${PALETTE.teal};"></div>` : ''}
-                                    ${wConvert > 0 ? `<div class="d3-stack-seg" style="width:${wConvert.toFixed(2)}%; background:${PALETTE.amber};"></div>` : ''}
-                                    ${wNckh > 0 ? `<div class="d3-stack-seg" style="width:${wNckh.toFixed(2)}%; background:${PALETTE.coral};"></div>` : ''}
+                                    ${wDirect > 0 ? `<div class="d3-stack-seg" style="width:${wDirect.toFixed(2)}%; background:${PALETTE.direct};"></div>` : ''}
+                                    ${wConvert > 0 ? `<div class="d3-stack-seg" style="width:${wConvert.toFixed(2)}%; background:${PALETTE.convert};"></div>` : ''}
+                                    ${wNckh > 0 ? `<div class="d3-stack-seg" style="width:${wNckh.toFixed(2)}%; background:${PALETTE.nckh};"></div>` : ''}
                                 </div>
                                 <div class="d3-subbar-grid">
                                     <div class="d3-subbar-item">
-                                        <span class="d3-subbar-lbl" style="color:#6D28D9;">NCTT</span>
+                                        <span class="d3-subbar-lbl" style="color:#065F46;">NCTT</span>
                                         <div class="d3-subbar-track">
-                                            <div class="d3-subbar-fill" style="width:${wNctt.toFixed(1)}%; background:${PALETTE.purple};"></div>
+                                            <div class="d3-subbar-fill" style="width:${wNctt.toFixed(1)}%; background:${PALETTE.nctt};"></div>
                                         </div>
                                     </div>
                                     <div class="d3-subbar-item">
-                                        <span class="d3-subbar-lbl" style="color:#8A6808;">DG/TG</span>
+                                        <span class="d3-subbar-lbl" style="color:#5B21B6;">DG/TG</span>
                                         <div class="d3-subbar-track">
-                                            <div class="d3-subbar-fill" style="width:${wDgtg.toFixed(1)}%; background:${PALETTE.gold};"></div>
+                                            <div class="d3-subbar-fill" style="width:${wDgtg.toFixed(1)}%; background:${PALETTE.dgtg};"></div>
                                         </div>
                                     </div>
                                 </div>
@@ -2314,76 +3013,9 @@
     }
 
     /**
-     * HÀNG 4: SƠ ĐỒ QUY TRÌNH ĐIỀU HÀNH KHÉP KÍN
-     * (Soạn Lịch giảng → Quét trùng → Ký/Phê duyệt → Xem Biểu mẫu chuẩn)
+     * Vẽ vòng tròn tiến độ SVG 54x54 kèm tỷ lệ % ở tâm (hỗ trợ nền tối 3D)
      */
-    function renderRow4WorkflowHTML(m, esc) {
-        const conflictCnt = m.schedCounts.conflicts;
-        const pendSchedCnt = m.pendingSchedulesCount;
-        const step3Click = m.isHeadScope
-            ? `event.stopPropagation(); if(typeof toggleHeadNotif==='function') toggleHeadNotif(event);`
-            : `switchTab('schedule');`;
-
-        return `
-            <div class="d2-card">
-                <div class="d2-card-head" style="margin-bottom:10px;">
-                    <div class="d2-card-title">SƠ ĐỒ QUY TRÌNH ĐIỀU HÀNH KHÉP KÍN</div>
-                    <span style="font-size:11px; color:#64748B;">Chạm từng bước để chuyển nhanh tới phân hệ</span>
-                </div>
-                <div class="d2-flow-grid">
-                    <button type="button" class="d2-step" onclick="switchTab('schedule')">
-                        <span class="d2-step-num">1</span>
-                        <div class="d2-step-info">
-                            <div class="d2-step-name">Soạn Lịch giảng</div>
-                            <div class="d2-step-sub">${m.schedCounts.total} lịch trong kho • ${m.schedCounts.draft} bản nháp</div>
-                        </div>
-                        <span class="d2-step-pill">${m.schedCounts.total}</span>
-                    </button>
-
-                    <div class="d2-flow-arrow">›</div>
-
-                    <button type="button" class="d2-step ${conflictCnt > 0 ? 's-warn' : 's-teal'}" onclick="switchTab('schedule'); if(typeof setSchedView==='function') setSchedView('week');">
-                        <span class="d2-step-num">2</span>
-                        <div class="d2-step-info">
-                            <div class="d2-step-name">Quét trùng</div>
-                            <div class="d2-step-sub">${conflictCnt > 0 ? 'Có buổi trùng cần đổi ĐG2/DP' : 'Không trùng lịch 2 cơ sở'}</div>
-                        </div>
-                        <span class="d2-step-pill ${conflictCnt > 0 ? 'hot' : 'ok'}">${conflictCnt > 0 ? conflictCnt + ' trùng' : 'An toàn'}</span>
-                    </button>
-
-                    <div class="d2-flow-arrow">›</div>
-
-                    <button type="button" class="d2-step ${pendSchedCnt > 0 ? 's-amber' : 's-green'}" onclick="${step3Click}">
-                        <span class="d2-step-num">3</span>
-                        <div class="d2-step-info">
-                            <div class="d2-step-name">Ký/Phê duyệt</div>
-                            <div class="d2-step-sub">${pendSchedCnt} lịch PTK trình ký • Tự nhập ghi nhận ngay</div>
-                        </div>
-                        <span class="d2-step-pill ${pendSchedCnt > 0 ? 'amber' : 'ok'}">${pendSchedCnt > 0 ? pendSchedCnt + ' lịch chờ' : 'Xong'}</span>
-                    </button>
-
-                    <div class="d2-flow-arrow">›</div>
-
-                    <button type="button" class="d2-step s-green" onclick="switchTab('forms')">
-                        <span class="d2-step-num">4</span>
-                        <div class="d2-step-info">
-                            <div class="d2-step-name">Xem Biểu mẫu chuẩn</div>
-                            <div class="d2-step-sub">4 mẫu A4 tự động (Word / PDF)</div>
-                        </div>
-                        <span class="d2-step-pill ok">${m.avgPct}%</span>
-                    </button>
-                </div>
-            </div>
-        `;
-    }
-
-    // =========================================================================
-    // 5. VÒNG TRÒN TIẾN ĐỘ MINI & TỰ ĐỘNG GHI NHẬN GIỜ TỰ NHẬP (KHÔNG CHỜ DUYỆT)
-    // =========================================================================
-    /**
-     * Vẽ vòng tròn tiến độ SVG 54x54 kèm tỷ lệ % ở tâm
-     */
-    function renderMiniRingSVG(pct, color) {
+    function renderMiniRingSVG(pct, color, isOn3D) {
         const raw = Number(pct);
         const safePct = isFinite(raw) ? Math.max(0, raw) : 0;
         const clamped = Math.min(100, safePct);
@@ -2392,15 +3024,18 @@
         const offset = circ * (1 - clamped / 100);
         const label = safePct >= 100 ? `${Math.round(safePct)}%` : `${fmtNum(safePct, 1)}%`;
         const fontSize = label.length >= 5 ? 9.5 : 10.5;
+        const trackColor = isOn3D ? 'rgba(255,255,255,0.22)' : '#EFEAE0';
+        const arcColor = isOn3D ? (color || '#FEF08A') : (color || PALETTE.direct);
+        const txtColor = isOn3D ? '#FFFFFF' : (color || '#0F172A');
         return `
             <svg class="d2-kpi-ring" viewBox="0 0 54 54" aria-hidden="true">
-                <circle cx="27" cy="27" r="${r}" fill="none" stroke="#EFEAE0" stroke-width="5.2"></circle>
+                <circle cx="27" cy="27" r="${r}" fill="none" stroke="${trackColor}" stroke-width="5.6"></circle>
                 <circle class="d2-kpi-ring-arc" cx="27" cy="27" r="${r}" fill="none"
-                    stroke="${color || PALETTE.teal}" stroke-width="5.2" stroke-linecap="round"
+                    stroke="${arcColor}" stroke-width="5.6" stroke-linecap="round"
                     stroke-dasharray="${circ.toFixed(2)}"
                     stroke-dashoffset="${offset.toFixed(2)}"
                     transform="rotate(-90 27 27)"></circle>
-                <text x="27" y="30.5" text-anchor="middle" font-size="${fontSize}" font-weight="800" fill="${color || '#0F172A'}">${label}</text>
+                <text x="27" y="30.5" text-anchor="middle" font-size="${fontSize}" font-weight="800" fill="${txtColor}">${label}</text>
             </svg>
         `;
     }
@@ -2659,12 +3294,24 @@
             : new Date().toISOString().slice(0, 10);
 
         const schedCounts = { total: 0, approved: 0, pending: 0, draft: 0, conflicts: 0 };
-        const upcomingPool = [];
+        const khoaSchedCounts = { total: 0, approved: 0, pending: 0, draft: 0 };
+        const allWeekEntries = [];
+        const curPure = curUser ? extractPureName(curUser.name) : '';
         const allSchedules = Array.isArray(st.schedules) ? st.schedules : [];
 
         allSchedules.forEach(sc => {
             if (!sc) return;
             const sessions = Array.isArray(sc.sessions) ? sc.sessions : [];
+            const displayHp = getDisplayHpCode(sc);
+            const hpMeta = getHpBadgeMeta(displayHp);
+            const shortCls = formatShortClassName(sc.className);
+            const cTag = shortCampusTag(sc.campus);
+
+            khoaSchedCounts.total++;
+            if (sc.status === 'Đã duyệt') khoaSchedCounts.approved++;
+            else if (sc.status === 'Chờ duyệt') khoaSchedCounts.pending++;
+            else khoaSchedCounts.draft++;
+
             const hasMySession = sessions.some(s => {
                 const gv = pureNameToGv[extractPureName(s && s.lecturer)];
                 return gv && scopedIds.has(gv.id);
@@ -2683,6 +3330,79 @@
                         if (cSum && Array.isArray(cSum.red)) schedCounts.conflicts += cSum.red.length;
                     } catch (e) {}
                 }
+            }
+
+            const isApproved = sc.status === 'Đã duyệt';
+            sessions.forEach((s, sIdx) => {
+                if (!s) return;
+                const hrs = Number(s.hours) || 0;
+                const gv = pureNameToGv[extractPureName(s.lecturer)];
+                const inScope = gv && scopedIds.has(gv.id);
+                const mIdx = getMonthFromISO(s.date);
+
+                // Thanh thống kê chi tiết 13 GV: tuân theo bộ lọc Tất cả / Đã duyệt riêng cho Lịch giảng
+                if (gv && staffMap[gv.id] && (staffScopeMode === 'all' || isApproved)) {
+                    staffMap[gv.id].direct += hrs;
+                }
+
+                // KPI & Biểu đồ tháng: chỉ cộng giờ giảng trực tiếp từ lịch Đã duyệt (chuẩn nghiệp vụ)
+                if (inScope && isApproved && hrs > 0) {
+                    directHours += hrs;
+                    directSessions++;
+                    if (mIdx >= 0 && mIdx < 12) monthly.direct[mIdx] += hrs;
+                }
+
+                // Thu thập toàn bộ buổi giảng toàn Khoa cho khung "THEO DÕI LỊCH GIẢNG CỦA KHOA"
+                if (s.date && /^\d{4}-\d{2}-\d{2}/.test(String(s.date))) {
+                    let hasConflict = false;
+                    let conflictText = '';
+                    if (typeof APP.checkLecturerConflicts === 'function' && s.lecturer) {
+                        try {
+                            const cs = APP.checkLecturerConflicts(s.lecturer, s.date, s.session, sc.campus, sc.id, sIdx) || [];
+                            const red = cs.find(x => x && x.level === 'red');
+                            if (red) {
+                                hasConflict = true;
+                                conflictText = red.text || 'Trùng buổi';
+                            }
+                        } catch (e) {}
+                    }
+                    const gvDisp = gv ? formatDisplayLecturer(gv, false) : (s.lecturer || '—');
+                    allWeekEntries.push({
+                        schedId: sc.id || '',
+                        date: String(s.date).slice(0, 10),
+                        session: s.session === 'C' ? 'C' : 'S',
+                        displayHp,
+                        hpMeta,
+                        shortCls,
+                        fullClassName: sc.className || shortCls,
+                        campusTag: cTag,
+                        room: sc.room || '',
+                        hours: hrs,
+                        shortLesson: formatShortLessonTitle(s.content, sessions, sIdx),
+                        fullLesson: formatFullLessonTitle(s.content, sessions, sIdx),
+                        gvDisplay: gvDisp,
+                        status: sc.status || 'Nháp',
+                        isMine: !!(curPure && gv && extractPureName(gv.name) === curPure),
+                        hasConflict,
+                        conflictText
+                    });
+                }
+            });
+        });
+
+        // Xác định tuần mặc định hiển thị: ưu tiên tuần hiện tại nếu có lịch, else tuần gần nhất sắp tới
+        const todayMon = getMondayISO(todayISO);
+        const todaySun = addDaysISO(todayMon, 6);
+        let dashDefaultWeekISO = todayMon;
+        if (!allWeekEntries.some(e => e.date >= todayMon && e.date <= todaySun)) {
+            const futureDates = allWeekEntries.map(e => e.date).filter(d => d >= todayISO).sort();
+            if (futureDates.length) {
+                dashDefaultWeekISO = getMondayISO(futureDates[0]);
+            } else {
+                const allDates = allWeekEntries.map(e => e.date).sort();
+                if (allDates.length) dashDefaultWeekISO = getMondayISO(allDates[allDates.length - 1]);
+            }
+        }
             }
 
             const isApproved = sc.status === 'Đã duyệt';
@@ -2816,10 +3536,10 @@
         const avgPct = Math.round(((Math.min(100, pctGD) + Math.min(100, pctNCKH) + Math.min(100, pctNCTT) + Math.min(100, pctDGTG)) / 4) * 10) / 10;
 
         const progress4 = [
-            { label: 'Giờ chuẩn Giảng dạy (Đứng lớp + Quy đổi)', done: totalTeaching, quota: directQuota, pct: pctGD, unit: 'giờ', color: PALETTE.teal, targetForm: 'giogiang' },
-            { label: 'Nghiên cứu khoa học (QĐ 988)', done: Math.round(nckhHours * 10) / 10, quota: nckhQuota, pct: pctNCKH, unit: 'giờ', color: PALETTE.coral, targetForm: 'nckh' },
-            { label: 'Nghiên cứu thực tế (NCTT)', done: Math.round(ncttDays * 10) / 10, quota: ncttQuota, pct: pctNCTT, unit: 'ngày', color: PALETTE.purple, targetForm: 'nctt' },
-            { label: 'Dự giờ & Thao giảng', done: dgtgCount, quota: dgtgQuota, pct: pctDGTG, unit: 'lần', color: PALETTE.gold, targetForm: 'thaogiang' }
+            { label: 'Giờ chuẩn Giảng dạy (Đứng lớp + Quy đổi)', done: totalTeaching, quota: directQuota, pct: pctGD, unit: 'giờ', color: PALETTE.direct, targetForm: 'giogiang' },
+            { label: 'Nghiên cứu khoa học (QĐ 988)', done: Math.round(nckhHours * 10) / 10, quota: nckhQuota, pct: pctNCKH, unit: 'giờ', color: PALETTE.nckh, targetForm: 'nckh' },
+            { label: 'Nghiên cứu thực tế (NCTT)', done: Math.round(ncttDays * 10) / 10, quota: ncttQuota, pct: pctNCTT, unit: 'ngày', color: PALETTE.nctt, targetForm: 'nctt' },
+            { label: 'Dự giờ & Thao giảng', done: dgtgCount, quota: dgtgQuota, pct: pctDGTG, unit: 'lần', color: PALETTE.dgtg, targetForm: 'thaogiang' }
         ];
 
         const staffRows = Object.values(staffMap).map(r => ({
@@ -2837,15 +3557,19 @@
         }
 
         const personalRows = [
-            { label: 'Giờ đứng lớp (Lịch đã duyệt)', value: Math.round(directHours * 10) / 10, quota: directQuota, unit: 'h', color: PALETTE.teal },
-            { label: 'Giờ quy đổi (Chấm thi & Khác)', value: Math.round(convertHours * 10) / 10, quota: Math.max(20, Math.round(directQuota * 0.25)), unit: 'h', color: PALETTE.amber },
-            { label: 'Nghiên cứu khoa học (NCKH)', value: Math.round(nckhHours * 10) / 10, quota: nckhQuota, unit: 'h', color: PALETTE.coral },
-            { label: 'Nghiên cứu thực tế (NCTT)', value: ncttDays, quota: ncttQuota, unit: ' ngày', color: PALETTE.purple },
-            { label: 'Dự giờ & Thao giảng', value: dgtgCount, quota: dgtgQuota, unit: ' lần', color: PALETTE.gold }
+            { label: 'Giờ đứng lớp (Lịch đã duyệt)', value: Math.round(directHours * 10) / 10, quota: directQuota, unit: 'h', color: PALETTE.direct },
+            { label: 'Giờ quy đổi (Chấm thi & Khác)', value: Math.round(convertHours * 10) / 10, quota: Math.max(20, Math.round(directQuota * 0.25)), unit: 'h', color: PALETTE.convert },
+            { label: 'Nghiên cứu khoa học (NCKH)', value: Math.round(nckhHours * 10) / 10, quota: nckhQuota, unit: 'h', color: PALETTE.nckh },
+            { label: 'Nghiên cứu thực tế (NCTT)', value: ncttDays, quota: ncttQuota, unit: ' ngày', color: PALETTE.nctt },
+            { label: 'Dự giờ & Thao giảng', value: dgtgCount, quota: dgtgQuota, unit: ' lần', color: PALETTE.dgtg }
         ];
 
         return {
             isHeadScope,
+            todayISO,
+            dashDefaultWeekISO,
+            allWeekEntries,
+            khoaSchedCounts,
             directHours: Math.round(directHours * 10) / 10,
             convertHours: Math.round(convertHours * 10) / 10,
             examHours: Math.round(examHours * 10) / 10,
@@ -2865,7 +3589,6 @@
             avgPct,
             progress4,
             monthly,
-            upcoming,
             schedCounts,
             pendingSchedulesCount: schedCounts.pending,
             staffRows,
@@ -2944,10 +3667,10 @@
         const avgPct = Math.round(((Math.min(100, pctGD) + Math.min(100, pctNCKH) + Math.min(100, pctNCTT) + Math.min(100, pctDGTG)) / 4) * 10) / 10;
 
         const progress4 = [
-            { label: 'Giờ chuẩn Giảng dạy (Đứng lớp + Quy đổi)', done: totalTeaching, quota: directQuota, pct: pctGD, unit: 'giờ', color: PALETTE.teal, targetForm: 'giogiang' },
-            { label: 'Nghiên cứu khoa học (QĐ 988)', done: nckhHours, quota: nckhQuota, pct: pctNCKH, unit: 'giờ', color: PALETTE.coral, targetForm: 'nckh' },
-            { label: 'Nghiên cứu thực tế (NCTT)', done: ncttDays, quota: ncttQuota, pct: pctNCTT, unit: 'ngày', color: PALETTE.purple, targetForm: 'nctt' },
-            { label: 'Dự giờ & Thao giảng', done: dgtgCount, quota: dgtgQuota, pct: pctDGTG, unit: 'lần', color: PALETTE.gold, targetForm: 'thaogiang' }
+            { label: 'Giờ chuẩn Giảng dạy (Đứng lớp + Quy đổi)', done: totalTeaching, quota: directQuota, pct: pctGD, unit: 'giờ', color: PALETTE.direct, targetForm: 'giogiang' },
+            { label: 'Nghiên cứu khoa học (QĐ 988)', done: nckhHours, quota: nckhQuota, pct: pctNCKH, unit: 'giờ', color: PALETTE.nckh, targetForm: 'nckh' },
+            { label: 'Nghiên cứu thực tế (NCTT)', done: ncttDays, quota: ncttQuota, pct: pctNCTT, unit: 'ngày', color: PALETTE.nctt, targetForm: 'nctt' },
+            { label: 'Dự giờ & Thao giảng', done: dgtgCount, quota: dgtgQuota, pct: pctDGTG, unit: 'lần', color: PALETTE.dgtg, targetForm: 'thaogiang' }
         ];
 
         const baseMonthly = {
@@ -2965,31 +3688,63 @@
             dgtg: baseMonthly.dgtg.map(v => isHeadScope ? v : (v >= 3 ? 1 : 0))
         };
 
-        const myName = curUser ? formatDisplayLecturer(curUser, false) : 'Giảng viên';
-        const gvName = idx => isHeadScope ? (staffRows[idx] ? staffRows[idx].name.replace(/\s*\(Trưởng khoa\)/i, '') : `GV ${idx + 1}`) : myName;
+        const rawGv = idx => (staffRows[idx] ? staffRows[idx].name.replace(/\s*\(Trưởng khoa\)/i, '') : `GV ${String(idx + 1).padStart(2, '0')}`);
+        const makeDemoEntry = (date, session, hp, cls, les, fullLes, campus, hrs, gvIdx, status, mine) => ({
+            schedId: '',
+            date,
+            session,
+            displayHp: hp,
+            hpMeta: getHpBadgeMeta(hp),
+            shortCls: cls,
+            fullClassName: cls,
+            campusTag: campus,
+            room: campus === '112 TBH' ? 'GĐ 1B' : 'GĐ 2A',
+            hours: hrs,
+            shortLesson: les,
+            fullLesson: fullLes,
+            gvDisplay: rawGv(gvIdx),
+            status,
+            isMine: !!mine,
+            hasConflict: false,
+            conflictText: ''
+        });
 
-        const upcoming = [
-            { schedId: '', dateLabel: 'Thứ Ba 05/01 | Sáng', statusLabel: 'Hôm nay', state: 'live', title: 'Bài 1: Tổ chức cơ sở đảng trong giai đoạn mới', lecturer: gvName(0), classTag: 'TCLLCT K6A • C.I' },
-            { schedId: '', dateLabel: 'Thứ Tư 06/01 | Chiều', statusLabel: 'Đã duyệt', state: 'approved', title: 'Bài 2: Công tác kiểm tra, giám sát và kỷ luật Đảng', lecturer: gvName(1), classTag: 'TCLLCT K6B • C.I' },
-            { schedId: '', dateLabel: 'Thứ Sáu 08/01 | Sáng', statusLabel: 'Chờ ký', state: 'pending', title: 'Bài 5: Chính sách dân tộc, tôn giáo ở Gia Lai', lecturer: gvName(2), classTag: 'TCLLCT K6A • E.I' },
-            { schedId: '', dateLabel: 'Thứ Hai 11/01 | Sáng', statusLabel: 'Đã duyệt', state: 'approved', title: 'Bài 3: Đường lối phát triển kinh tế - xã hội', lecturer: gvName(3), classTag: 'TCLLCT K7A • B.II' },
-            { schedId: '', dateLabel: 'Thứ Tư 13/01 | Chiều', statusLabel: 'Đã duyệt', state: 'approved', title: 'Bài 4: Công tác tư tưởng của Đảng ở cơ sở', lecturer: gvName(4), classTag: 'TCLLCT K6A • C.I' },
-            { schedId: '', dateLabel: 'Thứ Năm 14/01 | Sáng', statusLabel: 'Bản nháp', state: 'draft', title: 'Bài 6: MTTQ và các tổ chức chính trị - xã hội', lecturer: gvName(5), classTag: 'TCLLCT K6B • C.III' },
-            { schedId: '', dateLabel: 'Thứ Ba 19/01 | Sáng', statusLabel: 'Đã duyệt', state: 'approved', title: 'Bài 1: Đảng Cộng sản Việt Nam ra đời (1930)', lecturer: gvName(6), classTag: 'TCLLCT K7B • B.I' },
-            { schedId: '', dateLabel: 'Thứ Tư 20/01 | Chiều', statusLabel: 'Đã duyệt', state: 'approved', title: 'Bài 7: Công tác vận động quần chúng ở cơ sở', lecturer: gvName(7), classTag: 'TCLLCT K6A • C.III' },
-            { schedId: '', dateLabel: 'Thứ Sáu 22/01 | Sáng', statusLabel: 'Chờ ký', state: 'pending', title: 'Ôn tập & Thi hết học phần C.I (Lớp K6A)', lecturer: gvName(8), classTag: 'TCLLCT K6A • C.I' }
+        const allWeekEntries = [
+            // Tuần 1 (04/01 – 08/01/2027)
+            makeDemoEntry('2027-01-04', 'S', 'B.I', 'Lớp TCLLCT-K7A', 'Bài 1', 'Bài 1: Đảng Cộng sản Việt Nam ra đời (1930)', '58 LTT', 4, 0, 'Đã duyệt', true),
+            makeDemoEntry('2027-01-04', 'C', 'B.II', 'Lớp TCLLCT-K6A', 'Bài 1', 'Bài 1: Phát triển kinh tế thị trường định hướng XHCN', '112 TBH', 4, 1, 'Đã duyệt', false),
+            makeDemoEntry('2027-01-05', 'S', 'C.I', 'Lớp TCLLCT-K6A', 'Bài 1', 'Bài 1: Tổ chức cơ sở đảng trong giai đoạn mới', '112 TBH', 4, 2, 'Đã duyệt', false),
+            makeDemoEntry('2027-01-05', 'S', 'B.II', 'Lớp TCLLCT-K6B', 'Bài 2', 'Bài 2: Đẩy mạnh công nghiệp hóa, hiện đại hóa', '58 LTT', 4, 3, 'Chờ duyệt', false),
+            makeDemoEntry('2027-01-05', 'C', 'C.I', 'Lớp TCLLCT-K6A', 'Bài 1 (tt)', 'Bài 1: Tổ chức cơ sở đảng trong giai đoạn mới (tiếp theo)', '112 TBH', 4, 2, 'Đã duyệt', false),
+            makeDemoEntry('2027-01-06', 'S', 'C.III', 'Lớp TCLLCT-K7B', 'Bài 3', 'Bài 3: MTTQ và các tổ chức chính trị - xã hội', '58 LTT', 4, 4, 'Đã duyệt', false),
+            makeDemoEntry('2027-01-06', 'C', 'B.II', 'Lớp TCLLCT-K6B', 'Bài 5', 'Bài 5: Chính sách dân tộc, tôn giáo', '112 TBH', 4, 0, 'Đã duyệt', true),
+            makeDemoEntry('2027-01-07', 'S', 'E.I', 'Lớp TCLLCT-K6A', 'Bài 2', 'Bài 2: Thực tiễn phát triển KT-XH tỉnh Gia Lai', '112 TBH', 4, 5, 'Đã duyệt', false),
+            makeDemoEntry('2027-01-07', 'C', 'PDF', 'Lớp TCLLCT-K5B', 'Bài 4', 'Bài 4: Công tác tư tưởng của Đảng ở cơ sở', '58 LTT', 4, 6, 'Đã duyệt', false),
+            makeDemoEntry('2027-01-08', 'S', 'C.I', 'Lớp TCLLCT-K6B', 'Bài 3', 'Bài 3: Công tác kiểm tra, giám sát và kỷ luật Đảng', '112 TBH', 4, 7, 'Chờ duyệt', false),
+            // Tuần 2 (11/01 – 15/01/2027)
+            makeDemoEntry('2027-01-11', 'S', 'B.II', 'Lớp TCLLCT-K6A', 'Bài 3', 'Bài 3: Đường lối phát triển kinh tế - xã hội', '112 TBH', 4, 3, 'Đã duyệt', false),
+            makeDemoEntry('2027-01-12', 'C', 'B.I', 'Lớp TCLLCT-K7A', 'Bài 2', 'Bài 2: Cách mạng Tháng Tám năm 1945', '58 LTT', 4, 0, 'Đã duyệt', true),
+            makeDemoEntry('2027-01-13', 'S', 'C.I', 'Lớp TCLLCT-K6A', 'Bài 4', 'Bài 4: Công tác tư tưởng của Đảng ở cơ sở', '112 TBH', 4, 4, 'Đã duyệt', false),
+            makeDemoEntry('2027-01-14', 'S', 'C.III', 'Lớp TCLLCT-K6B', 'Bài 6', 'Bài 6: Công tác vận động quần chúng ở cơ sở', '58 LTT', 4, 5, 'Nháp', false),
+            makeDemoEntry('2027-01-15', 'S', 'E.I', 'Lớp TCLLCT-K7B', 'Thi HP', 'Thi hết học phần E.I', '112 TBH', 4, 8, 'Đã duyệt', false)
         ];
 
         const personalRows = [
-            { label: 'Giờ đứng lớp (Lịch đã duyệt)', value: directHours, quota: directQuota, unit: 'h', color: PALETTE.teal },
-            { label: 'Giờ quy đổi (Chấm thi & Khác)', value: convertHours, quota: 68, unit: 'h', color: PALETTE.amber },
-            { label: 'Nghiên cứu khoa học (NCKH)', value: nckhHours, quota: nckhQuota, unit: 'h', color: PALETTE.coral },
-            { label: 'Nghiên cứu thực tế (NCTT)', value: ncttDays, quota: ncttQuota, unit: ' ngày', color: PALETTE.purple },
-            { label: 'Dự giờ & Thao giảng', value: dgtgCount, quota: dgtgQuota, unit: ' lần', color: PALETTE.gold }
+            { label: 'Giờ đứng lớp (Lịch đã duyệt)', value: directHours, quota: directQuota, unit: 'h', color: PALETTE.direct },
+            { label: 'Giờ quy đổi (Chấm thi & Khác)', value: convertHours, quota: 68, unit: 'h', color: PALETTE.convert },
+            { label: 'Nghiên cứu khoa học (NCKH)', value: nckhHours, quota: nckhQuota, unit: 'h', color: PALETTE.nckh },
+            { label: 'Nghiên cứu thực tế (NCTT)', value: ncttDays, quota: ncttQuota, unit: ' ngày', color: PALETTE.nctt },
+            { label: 'Dự giờ & Thao giảng', value: dgtgCount, quota: dgtgQuota, unit: ' lần', color: PALETTE.dgtg }
         ];
+
+        const khoaSchedCounts = { total: 9, approved: 6, pending: 2, draft: 1 };
 
         return {
             isHeadScope,
+            todayISO: '2027-01-05',
+            dashDefaultWeekISO: '2027-01-04',
+            allWeekEntries,
+            khoaSchedCounts,
             directHours,
             convertHours,
             examHours,
@@ -3009,7 +3764,6 @@
             avgPct,
             progress4,
             monthly,
-            upcoming: isHeadScope ? upcoming : upcoming.slice(0, 6),
             schedCounts: { total: isHeadScope ? 9 : 4, approved: isHeadScope ? 6 : 3, pending: isHeadScope ? 2 : 1, draft: isHeadScope ? 1 : 0, conflicts: 0 },
             pendingSchedulesCount: isHeadScope ? 2 : 1,
             staffRows,
@@ -3018,49 +3772,36 @@
     }
 
     // =========================================================================
-    // 7. KẾT NỐI TƯƠNG TÁC (TOOLTIP, DONUT HOVER & BĂNG TRƯỢT VUỐT NGANG)
+    // 7. KẾT NỐI TƯƠNG TÁC (TOOLTIP & ĐIỀU HƯỚNG TUẦN LỊCH GIẢNG)
     // =========================================================================
-    function applyUpcomingCarouselTransform() {
-        const track = document.getElementById('d3-up-track');
-        if (track) track.style.transform = `translateX(-${upcomingPage * 100}%)`;
-        const pageLbl = document.getElementById('d3-up-page');
-        if (pageLbl) pageLbl.textContent = `${upcomingPage + 1}/${upcomingTotalPages}`;
-        const prevBtn = document.getElementById('d3-up-prev');
-        const nextBtn = document.getElementById('d3-up-next');
-        if (prevBtn) prevBtn.disabled = upcomingPage <= 0;
-        if (nextBtn) nextBtn.disabled = upcomingPage >= upcomingTotalPages - 1;
-        document.querySelectorAll('#d3-up-dots .d3-car-dot').forEach((dot, i) => {
-            dot.classList.toggle('active', i === upcomingPage);
-        });
+    function dashShiftWeek(deltaDays) {
+        const APP = window.KHOA_APP;
+        const curUser = APP ? APP.getCurrentUser() : null;
+        const isHeadScope = isHeadOverviewScope(APP, curUser);
+        const m = isDemoMode ? buildDemoMetrics(isHeadScope, curUser) : computeRealMetrics(APP);
+        const base = ensureDashWeekMonday(m);
+        dashWeekMondayISO = addDaysISO(base, Number(deltaDays) || 0);
+        hideTooltip();
+        renderDashboard();
     }
 
-    function dashUpcomingMove(delta) {
-        const next = Math.max(0, Math.min(upcomingTotalPages - 1, upcomingPage + delta));
-        if (next === upcomingPage) return;
-        upcomingPage = next;
-        applyUpcomingCarouselTransform();
+    function dashJumpWeek() {
+        dashWeekMondayISO = '';
+        hideTooltip();
+        renderDashboard();
     }
 
-    function dashUpcomingGo(pageIdx) {
-        upcomingPage = Math.max(0, Math.min(upcomingTotalPages - 1, Number(pageIdx) || 0));
-        applyUpcomingCarouselTransform();
-    }
-
-    function bindUpcomingSwipe() {
-        const vp = document.getElementById('d3-up-viewport');
-        if (!vp || vp.__swipeBound) return;
-        vp.__swipeBound = true;
-        let startX = 0;
-        vp.addEventListener('touchstart', (e) => {
-            if (e.touches && e.touches[0]) startX = e.touches[0].clientX;
-        }, { passive: true });
-        vp.addEventListener('touchend', (e) => {
-            if (!e.changedTouches || !e.changedTouches[0]) return;
-            const dx = e.changedTouches[0].clientX - startX;
-            if (Math.abs(dx) > 42) {
-                dashUpcomingMove(dx < 0 ? 1 : -1);
-            }
-        }, { passive: true });
+    function dashOpenScheduleFromWeek(schedId) {
+        hideTooltip();
+        if (schedId && typeof window.selectSchedule === 'function') {
+            window.selectSchedule(schedId);
+        }
+        if (typeof window.switchTab === 'function') {
+            window.switchTab('schedule');
+        }
+        if (schedId && typeof window.setSchedViewFromDropdown === 'function') {
+            window.setSchedViewFromDropdown('list');
+        }
     }
 
     function bindInteractions() {
@@ -3078,12 +3819,10 @@
             });
             el.addEventListener('mouseleave', hideTooltip);
         });
-
-        bindUpcomingSwipe();
     }
 
     // =========================================================================
-    // 8. VẼ TOÀN BỘ 4 HÀNG DASHBOARD & CÁC HÀM ĐIỀU KHIỂN
+    // 8. VẼ TOÀN BỘ DASHBOARD (TÁCH BỐ CỤC TỐI ƯU CHO TRƯỞNG KHOA & 12 GIẢNG VIÊN)
     // =========================================================================
     function renderDashboard() {
         const APP = window.KHOA_APP;
@@ -3119,18 +3858,35 @@
             const root = document.getElementById('dash-visual-root');
             if (!root) return;
 
-            root.innerHTML = `
-                ${renderRow1HTML(m, esc)}
-                <div class="d4-main-grid ${m.isHeadScope ? '' : 'is-personal'}">
-                    <div class="d4-left-col">
-                        ${renderUpcomingCardHTML(m, esc)}
-                        ${renderProgress4CardHTML(m, esc)}
-                        ${renderMonthlyTrendCardHTML(m, esc)}
+            // Trưởng Khoa: giữ cột phải hiển thị trọn 13 GV cơ hữu.
+            // 12 Giảng viên: đưa "XU HƯỚNG GIỜ CHUẨN THEO THÁNG" nằm bên phải "TIẾN ĐỘ 4 ĐẦU VIỆC (QĐ988)".
+            const bodyLayoutHTML = m.isHeadScope
+                ? `
+                    <div class="d4-main-grid">
+                        <div class="d4-left-col">
+                            ${renderWeeklyMonitorCardHTML(m, esc)}
+                            ${renderProgress4CardHTML(m, esc)}
+                            ${renderMonthlyTrendCardHTML(m, esc)}
+                        </div>
+                        <div class="d4-right-col">
+                            ${renderRankingCardHTML(m, esc)}
+                        </div>
                     </div>
-                    <div class="d4-right-col">
+                `
+                : `
+                    <div class="d5-personal-stack">
+                        ${renderWeeklyMonitorCardHTML(m, esc)}
+                        <div class="d5-pair-grid">
+                            ${renderProgress4CardHTML(m, esc)}
+                            ${renderMonthlyTrendCardHTML(m, esc)}
+                        </div>
                         ${renderRankingCardHTML(m, esc)}
                     </div>
-                </div>
+                `;
+
+            root.innerHTML = `
+                ${renderRow1HTML(m, esc)}
+                ${bodyLayoutHTML}
                 ${renderRow4WorkflowHTML(m, esc)}
             `;
 
@@ -3140,7 +3896,7 @@
         } catch (err) {
             const tabOv = document.getElementById('tab-overview');
             if (tabOv) tabOv.classList.remove('dash-ready');
-            console.warn('[addon-dashboard.js v3.3] Lỗi hiển thị:', err);
+            console.warn('[addon-dashboard.js v3.4] Lỗi hiển thị:', err);
         } finally {
             isRendering = false;
         }
@@ -3153,7 +3909,7 @@
 
     function dashToggleDemo() {
         isDemoMode = !isDemoMode;
-        upcomingPage = 0;
+        dashWeekMondayISO = '';
         hideTooltip();
         renderDashboard();
         const APP = window.KHOA_APP;
@@ -3210,8 +3966,9 @@
             dashSetMonthView,
             dashSetStaffScope,
             dashSetStaffSort,
-            dashUpcomingMove,
-            dashUpcomingGo,
+            dashShiftWeek,
+            dashJumpWeek,
+            dashOpenScheduleFromWeek,
             renderDashboard
         });
 
@@ -3274,7 +4031,7 @@
                         scrollWrap.classList.toggle('dash-cream-bg', tab.classList.contains('active'));
                     }
                     if (fnName === 'authDoLogin' || fnName === 'techImpersonateUser' || fnName === 'authLogout') {
-                        upcomingPage = 0;
+                        dashWeekMondayISO = '';
                     }
                     if (fnName === 'renderLogs' || fnName === 'switchTab' || fnName === 'renderAll') {
                         setTimeout(() => {
@@ -3343,6 +4100,6 @@
             });
         }
     } catch (err) {
-        console.error('[addon-dashboard.js v3.3] Lỗi khởi tạo:', err);
+        console.error('[addon-dashboard.js v3.4] Lỗi khởi tạo:', err);
     }
 })();
