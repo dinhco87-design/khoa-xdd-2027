@@ -1,19 +1,22 @@
 /**
  * =========================================================================
- * GÓI MỞ RỘNG: TRANG TỔNG QUAN TRỰC QUAN — DASHBOARD 2027 (addon-dashboard.js — v3.5)
+ * GÓI MỞ RỘNG: TRANG TỔNG QUAN TRỰC QUAN — DASHBOARD 2027 (addon-dashboard.js — v3.6)
  * Khoa Xây dựng Đảng — Trường Chính trị tỉnh Gia Lai (Năm công tác 2027)
  * =========================================================================
- * Nâng cấp v3.5:
- *   - Vá triệt để 4 lỗi trong v3.4: khôi phục (function () { 'use strict';,
- *     khôi phục getKpiIconSVG(), khôi phục renderRow4WorkflowHTML() và dọn sạch
- *     đoạn mã cũ bị lặp/ngoặc "}" thừa trong computeRealMetrics().
- *   - Giữ nguyên trọn bộ v3.4: 4 ô KPI 3D nổi khối, bố cục ngang cho
+ * Nâng cấp v3.6:
+ *   - Bổ sung hằng số ADJUNCT_IDS (GV14, GV15, GV16) bị sót ở đầu tệp —
+ *     sửa dứt điểm lỗi ReferenceError khiến Dashboard tự gỡ .dash-ready và
+ *     trả về giao diện Tổng quan gốc.
+ *   - Giữ nguyên trọn bộ v3.4/v3.5: 4 ô KPI 3D nổi khối, bố cục ngang cho
  *     12 Giảng viên, cột phải đủ 13 GV cho Trưởng Khoa & "THEO DÕI LỊCH GIẢNG
  *     CỦA KHOA" kiểu Cả Khoa theo Tuần gọn chống tràn trên máy tính & điện thoại.
  * =========================================================================
  */
 (function () {
     'use strict';
+
+    // Mã 3 giảng viên kiêm giảng tách riêng khỏi danh sách 13 GV cơ hữu Khoa XDĐ
+    const ADJUNCT_IDS = new Set(['GV14', 'GV15', 'GV16']);
 
     // Bảng màu mạnh mẽ đồng bộ với 4 khối KPI 3D (Đỏ Ruby — Vàng Hổ Phách — Xanh Hoàng Gia — Lục Bảo — Tím Hoàng Gia)
     const PALETTE = {
@@ -3931,7 +3934,7 @@
         } catch (err) {
             const tabOv = document.getElementById('tab-overview');
             if (tabOv) tabOv.classList.remove('dash-ready');
-            console.warn('[addon-dashboard.js v3.4] Lỗi hiển thị:', err);
+            console.warn('[addon-dashboard.js v3.6] Lỗi hiển thị:', err);
         } finally {
             isRendering = false;
         }
@@ -4135,6 +4138,6 @@
             });
         }
     } catch (err) {
-        console.error('[addon-dashboard.js v3.4] Lỗi khởi tạo:', err);
+        console.error('[addon-dashboard.js v3.6] Lỗi khởi tạo:', err);
     }
 })();
