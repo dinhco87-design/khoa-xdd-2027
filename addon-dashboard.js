@@ -1,7 +1,13 @@
 /**
  * =========================================================================
- * GÓI MỞ RỘNG: TRANG TỔNG QUAN TRỰC QUAN — DASHBOARD 2027 (addon-dashboard.js — v3.7)
+ * GÓI MỞ RỘNG: TRANG TỔNG QUAN TRỰC QUAN — DASHBOARD 2027 (addon-dashboard.js — v3.8)
  * Khoa Xây dựng Đảng — Trường Chính trị tỉnh Gia Lai (Năm công tác 2027)
+ * =========================================================================
+ * Nâng cấp v3.8:
+ *   - Vá lỗi thiếu dòng đóng mảng `legendBadges` trong renderWeeklyMonitorCardHTML()
+ *     (gây SyntaxError khiến Dashboard không hiển thị ở bản v3.7).
+ *   - Giữ nguyên phân quyền Trưởng Khoa ("THEO DÕI LỊCH GIẢNG CỦA KHOA") và
+ *     tài khoản cá nhân ("THEO DÕI LỊCH GIẢNG CỦA CÁ NHÂN"), 4 ô KPI 3D và bố cục 12/13 GV.
  * =========================================================================
  * Nâng cấp v3.7:
  *   - Trong TỔNG QUAN: Trưởng Khoa xem "THEO DÕI LỊCH GIẢNG CỦA KHOA" (toàn Khoa);
@@ -2885,6 +2891,9 @@
             { label: 'C.I', bg: '#FEE2E2', fg: '#991B1B' },
             { label: 'C.III', bg: '#EDE9FE', fg: '#6D28D9' },
             { label: 'E.I', bg: '#FEF3C7', fg: '#B45309' },
+            { label: 'PDF', bg: '#F3E8FF', fg: '#6B21A8' }
+        ].map(b => `<span class="d5-wk-hp-chip" style="background:${b.bg}; color:${b.fg};">${b.label}</span>`).join('');
+
         const sc = isHead
             ? (m.khoaSchedCounts || m.schedCounts || { total: 0, approved: 0, pending: 0, draft: 0 })
             : (m.schedCounts || { total: 0, approved: 0, pending: 0, draft: 0 });
@@ -3938,7 +3947,7 @@
         } catch (err) {
             const tabOv = document.getElementById('tab-overview');
             if (tabOv) tabOv.classList.remove('dash-ready');
-            console.warn('[addon-dashboard.js v3.6] Lỗi hiển thị:', err);
+            console.warn('[addon-dashboard.js v3.8] Lỗi hiển thị:', err);
         } finally {
             isRendering = false;
         }
@@ -4142,6 +4151,6 @@
             });
         }
     } catch (err) {
-        console.error('[addon-dashboard.js v3.6] Lỗi khởi tạo:', err);
+        console.error('[addon-dashboard.js v3.8] Lỗi khởi tạo:', err);
     }
 })();
