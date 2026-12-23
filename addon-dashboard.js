@@ -1,58 +1,140 @@
 /**
  * =========================================================================
- * GÓI MỞ RỘNG: TRANG TỔNG QUAN TRỰC QUAN — DASHBOARD 2027 (addon-dashboard.js — v3.0)
+ * GÓI MỞ RỘNG: TRANG TỔNG QUAN TRỰC QUAN — DASHBOARD 2027 (addon-dashboard.js — v3.0 FULL)
  * Khoa Xây dựng Đảng — Trường Chính trị tỉnh Gia Lai (Năm công tác 2027)
  * =========================================================================
- * Phong cách thiết kế: Đồng bộ nhận diện ảnh mẫu (Nền kem ngà #FAF6EE,
- * thẻ trắng bo góc tinh tế, bảng màu Teal / Amber / Coral / Purple / Gold,
- * đồ họa SVG thuần 100%, siêu nhẹ và sắc nét trên cả Máy tính & Điện thoại).
+ * Bản đầy đủ 100% (KHÔNG có dòng rút gọn), dùng đồ họa SVG thuần siêu nhẹ,
+ * tự chạy độc lập và tương thích song song với addon-lichgiang.js, addon-auth.js, addon-quydoi.js.
  *
  * Cách cập nhật lên GitHub Pages:
  *   1. Tải đè tệp "addon-dashboard.js" lên kho GitHub (cùng cấp index.html).
- *   2. Trong tệp index.html (gần thẻ </body>), đổi ?v=2 thành ?v=3:
+ *   2. Ở cuối tệp index.html (trước thẻ </body>), đổi số phiên bản để tải mới ngay:
  *        <script src="addon-dashboard.js?v=3"></script>
+ *      (Nếu trước đó đã để ?v=3 thì tăng lên ?v=4 rồi bấm Commit changes).
  *
- * Bố cục 4 hàng bản v3.0:
- *   - Hàng 1 (4 ô KPI có vòng tròn tiến độ mini):
- *       1. TỔNG GIỜ GIẢNG DẠY (gồm 2 trường: Giờ đứng lớp & Giờ quy đổi)
+ * Cấu trúc 4 hàng chuẩn bản v3.0:
+ *   - Hàng 1 (4 ô KPI kèm vòng tròn % mini):
+ *       1. TỔNG GIỜ GIẢNG DẠY (gộp & hiển thị rõ 2 trường: Giờ đứng lớp | Giờ quy đổi)
  *       2. TỔNG GIỜ NCKH
  *       3. TỔNG GIỜ NCTT
  *       4. TỔNG DỰ GIỜ, THAO GIẢNG
  *   - Hàng 2 (3 biểu đồ cân đối):
  *       1. TIẾN ĐỘ 4 ĐẦU VIỆC (QĐ988)
- *       2. TỶ LỆ ĐẦU VIỆC TOÀN KHOA / CÁ NHÂN (Biểu đồ Donut kèm chú giải ngoài)
- *       3. XU HƯỚNG GIỜ CHUẨN THEO THÁNG (2027) (Cột chồng + Đường xu hướng vàng)
+ *       2. TỶ LỆ ĐẦU VIỆC TOÀN KHOA / CÁ NHÂN (Biểu đồ Donut 5 màu chống chồng nhãn)
+ *       3. XU HƯỚNG GIỜ CHUẨN THEO THÁNG (2027) (Cột chồng + Đường xu hướng vàng, T1–T6/T7–T12/12T)
  *   - Hàng 3 (2 khối ĐỘC LẬP chiều cao — align-items: start):
- *       1. LỊCH GIẢNG SẮP TỚI (băng trượt ngang ◀ ▶ đẩy qua xem tiếp + nút "Xem chi tiết →")
- *       2. THỐNG KÊ CHI TIẾT (TOÀN KHOA / CÁ NHÂN) (thanh đo đa sắc theo hạng mục đầu việc)
+ *       1. LỊCH GIẢNG SẮP TỚI (băng trượt ngang ◀ ▶ đẩy qua xem tiếp + vuốt cảm ứng + "Xem chi tiết →")
+ *       2. THỐNG KÊ CHI TIẾT (TOÀN KHOA / CÁ NHÂN) (thanh đo đa sắc theo 5 hạng mục đầu việc)
  *   - Hàng 4 (Toàn chiều rộng):
  *       SƠ ĐỒ QUY TRÌNH ĐIỀU HÀNH KHÉP KÍN:
- *       Soạn Lịch giảng → Quét trùng → Ký/Phê duyệt (chỉ Lịch giảng PTK) → Xem Biểu mẫu chuẩn
+ *       ① Soạn Lịch giảng → ② Quét trùng → ③ Ký/Phê duyệt → ④ Xem Biểu mẫu chuẩn
  *
- * Quy tắc phân quyền & tự động ghi nhận giờ tự nhập:
- *   - Trưởng Khoa (GV01) xem tổng hợp Toàn Khoa; từng Giảng viên chỉ xem số liệu cá nhân.
- *   - Trưởng Khoa CHỈ phê duyệt Lịch giảng do Phó Trưởng khoa được phân quyền trình ký.
+ * Phân quyền & Quy trình phê duyệt chuẩn:
+ *   - Trưởng Khoa (GV01) xem tổng hợp Toàn Khoa (13 GV cơ hữu).
+ *   - Từng Giảng viên (kể cả Phó Trưởng khoa) chỉ thấy số liệu tổng hợp của chính mình.
+ *   - Trưởng Khoa CHỈ phê duyệt Lịch giảng của Phó Trưởng khoa được phân quyền.
  *   - Toàn bộ đầu việc Tự nhập giờ cá nhân được tự động ghi nhận ngay (không cần phê duyệt).
  * =========================================================================
  */
-// ... existing code ...
-    let monthViewMode = 'h1';   // 'h1' (T1-T6) | 'h2' (T7-T12) | 'year' (T1-T12)
-    let staffExpanded = false;  // Mặc định hiện 5 GV cho cân chiều cao, bấm mở rộng đủ 13 GV
-    let staffSortMode = 'total'; // 'total' | 'id'
-    let staffScopeMode = 'all';  // 'all' | 'approved' (chỉ áp dụng cho Lịch giảng; giờ tự nhập luôn được tính)
-    let upcomingPage = 0;        // Trang hiện tại của băng trượt Lịch giảng sắp tới
-    let upcomingTotalPages = 1;  // Tổng số trang băng trượt hiện có
+(function () {
+    'use strict';
+
+    // Mã 3 giảng viên kiêm giảng tách khỏi nhóm 13 GV cơ hữu Khoa XDĐ
+    const ADJUNCT_IDS = new Set(['GV14', 'GV15', 'GV16']);
+
+    // Bảng màu thống nhất theo nhận diện kem ngà — Đỏ cờ — Vàng đồng
+    const PALETTE = {
+        red: '#8B1A1A',
+        teal: '#0F9D9A',
+        tealDark: '#0B7A77',
+        amber: '#F59E0B',
+        coral: '#F26D5B',
+        purple: '#8B5CF6',
+        gold: '#C9A227',
+        green: '#059669',
+        blue: '#2563EB',
+        navy: '#0F172A',
+        muted: '#64748B'
+    };
+
+    // Phân nhóm đầu việc khớp 100% với ô chọn Hạng mục gốc trong index.html
+    const EXAM_GROUPS = new Set(['Chấm thi', 'Chấm Thu hoạch', 'Chấm thi TN', 'Chấm KLTN']);
+    const OTHER_CONVERT_GROUPS = new Set([
+        'Ra đề thi', 'Coi/Giám sát thi', 'Hướng dẫn NCTT', 'Hướng dẫn KL',
+        'UVHĐ chấm TN', 'UVHĐ chấm KL', 'Chủ nhiệm Lớp'
+    ]);
+
+    // Văn bản phụ đề chuẩn trang Tổng quan & số thẻ mỗi trang trượt
+    const OVERVIEW_SUBTITLE_TEXT = 'Tự động thống kê theo Lịch giảng và tự nhập của giảng viên';
+    const UPCOMING_PER_PAGE = 2;
+
+    // Biến trạng thái nội bộ
+    let isInitialized = false;
+    let initAttempts = 0;
+    let isDemoMode = false;
+    let isRendering = false;
+    let renderDebounce = null;
+    let monthViewMode = 'h1';     // 'h1' (T1-T6) | 'h2' (T7-T12) | 'year' (T1-T12)
+    let staffExpanded = false;    // Mặc định hiện 5 GV đầu, bấm mở rộng đủ 13 GV
+    let staffSortMode = 'total';  // 'total' | 'id'
+    let staffScopeMode = 'all';   // 'all' | 'approved' (chỉ áp dụng cho Lịch giảng; giờ tự nhập luôn tính)
+    let upcomingPage = 0;         // Trang hiện tại của băng trượt Lịch giảng sắp tới
+    let upcomingTotalPages = 1;   // Tổng số trang băng trượt
     let isAutoApprovingLogs = false;
+    let isPatchingBell = false;
     let tooltipEl = null;
 
-    // Văn bản phụ đề trang Tổng quan theo đúng yêu cầu
-    const OVERVIEW_SUBTITLE_TEXT = 'Tự động thống kê theo Lịch giảng và tự nhập của giảng viên';
-    const UPCOMING_PER_PAGE = 2; // 2 thẻ gọn đẹp mỗi lượt trượt (máy tính ngang, điện thoại dọc)
+    // =========================================================================
+    // 1. NẠP CSS PHONG CÁCH KEM NGÀ & BỐ CỤC 4 HÀNG (DESKTOP, TABLET, MOBILE)
+    // =========================================================================
+    function injectDashboardStyles() {
+        if (document.getElementById('addon-dashboard-css')) return;
+        const style = document.createElement('style');
+        style.id = 'addon-dashboard-css';
+        style.textContent = `
+            /* Nền kem ngà sang trọng riêng cho trang TỔNG QUAN */
+            #shell-scroll.dash-cream-bg {
+                background: #FAF6EE !important;
+            }
+            #tab-overview.active {
+                background: #FAF6EE;
+            }
+            #tab-overview .section-head {
+                margin-bottom: 13px;
+            }
+            #tab-overview .section-title {
+                font-size: 21px;
+                color: #1E1B18;
+                letter-spacing: 0.25px;
+            }
+            #tab-overview .section-sub {
+                color: #6B6258;
+            }
 
-    // =========================================================================
-    // 1. NẠP CSS PHONG CÁCH KEM NGÀ & BỐ CỤC 4 HÀNG (MÁY TÍNH, TABLET, MOBILE)
-    // =========================================================================
-// ... existing code ...
+            /* Ẩn giao diện phẳng cũ nhưng giữ nguyên trong DOM để đọc định mức gốc */
+            #tab-overview > .kpi-strip,
+            #tab-overview > .grid-2 {
+                display: none !important;
+            }
+
+            /* Dải nhắc khi đang bật chế độ Xem thử số liệu mẫu */
+            .d2-demo-banner {
+                display: none;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                padding: 8px 14px;
+                margin-bottom: 13px;
+                border-radius: 10px;
+                background: #FFFBEB;
+                border: 1.5px solid #F59E0B;
+                color: #92400E;
+                font-size: 12px;
+                font-weight: 600;
+            }
+            .d2-demo-banner.show { display: flex; }
+
             /* -------------------------------------------------
                HÀNG 1: 4 Ô KPI KÈM VÒNG TRÒN TIẾN ĐỘ MINI
                ------------------------------------------------- */
@@ -90,7 +172,7 @@
                 margin-bottom: 8px;
                 min-height: 18px;
                 display: flex;
-                align-items: flex-start;
+                align-items: center;
             }
             .d2-kpi-mid {
                 display: flex;
@@ -143,6 +225,14 @@
                 font-size: 10.5px;
                 font-weight: 700;
             }
+            .d2-dot {
+                display: inline-block;
+                width: 8px;
+                height: 8px;
+                border-radius: 50%;
+                flex-shrink: 0;
+            }
+
             /* 2 trường tách bạch bên trong ô TỔNG GIỜ GIẢNG DẠY */
             .d3-teaching-split {
                 display: grid;
@@ -180,9 +270,213 @@
             }
 
             /* -------------------------------------------------
+               THẺ PANEL CHUNG
+               ------------------------------------------------- */
+            .d2-card {
+                background: #FFFFFF;
+                border: 1px solid #ECE5D8;
+                border-radius: 14px;
+                padding: 14px 16px;
+                box-shadow: 0 3px 14px rgba(80, 55, 25, 0.055);
+                min-width: 0;
+                display: flex;
+                flex-direction: column;
+            }
+            .d2-card-head {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                margin-bottom: 12px;
+            }
+            .d2-card-title {
+                font-size: 12.5px;
+                font-weight: 800;
+                color: #1E293B;
+                text-transform: uppercase;
+                letter-spacing: 0.35px;
+                display: inline-flex;
+                align-items: center;
+                gap: 4px;
+            }
+            .d2-card-link {
+                border: 1px solid #E5DCCB;
+                background: #FAF6EE;
+                color: #8B1A1A;
+                border-radius: 999px;
+                padding: 3px 10px;
+                font-size: 11px;
+                font-weight: 700;
+                cursor: pointer;
+                white-space: nowrap;
+                transition: background 0.14s ease, border-color 0.14s ease;
+            }
+            .d2-card-link:hover {
+                background: #FEF2F2;
+                border-color: #8B1A1A;
+            }
+
+            /* Nhóm nút chuyển đoạn nhỏ gọn */
+            .d2-seg {
+                display: inline-flex;
+                background: #F4EFE6;
+                border: 1px solid #E6DEC8;
+                border-radius: 8px;
+                padding: 2px;
+                gap: 2px;
+            }
+            .d2-seg-btn {
+                border: none;
+                background: transparent;
+                color: #475569;
+                font-size: 10.5px;
+                font-weight: 700;
+                padding: 3px 7px;
+                border-radius: 6px;
+                cursor: pointer;
+                white-space: nowrap;
+                transition: background 0.14s ease, color 0.14s ease;
+            }
+            .d2-seg-btn.active {
+                background: #8B1A1A;
+                color: #FFFFFF;
+                box-shadow: 0 1px 3px rgba(139, 26, 26, 0.25);
+            }
+
+            /* -------------------------------------------------
                HÀNG 2: 3 BIỂU ĐỒ (TIẾN ĐỘ | DONUT | XU HƯỚNG)
                ------------------------------------------------- */
-// ... existing code ...
+            .d2-row-2 {
+                display: grid;
+                grid-template-columns: 1.05fr 1fr 1.25fr;
+                gap: 14px;
+                margin-bottom: 14px;
+                align-items: stretch;
+            }
+
+            /* Thanh tiến độ 4 đầu việc */
+            .d2-prog-list {
+                display: flex;
+                flex-direction: column;
+                justify-content: space-between;
+                gap: 13px;
+                flex: 1;
+            }
+            .d2-prog-item {
+                cursor: pointer;
+                padding: 3px 4px;
+                border-radius: 8px;
+                transition: background 0.14s ease;
+            }
+            .d2-prog-item:hover { background: #FAF6EE; }
+            .d2-prog-top {
+                display: flex;
+                align-items: baseline;
+                justify-content: space-between;
+                gap: 8px;
+                margin-bottom: 6px;
+            }
+            .d2-prog-lbl {
+                font-size: 12px;
+                font-weight: 700;
+                color: #1E293B;
+                min-width: 0;
+            }
+            .d2-prog-val {
+                font-size: 11.5px;
+                font-weight: 700;
+                color: #475569;
+                white-space: nowrap;
+                flex-shrink: 0;
+            }
+            .d2-prog-val strong { color: #0F172A; }
+            .d2-prog-track {
+                height: 11px;
+                background: #EFEAE0;
+                border-radius: 999px;
+                overflow: hidden;
+            }
+            .d2-prog-fill {
+                height: 100%;
+                border-radius: 999px;
+                transition: width 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+            }
+
+            /* Biểu đồ Donut */
+            .d2-donut-wrap {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                flex: 1;
+            }
+            .d2-donut-svg {
+                width: 100%;
+                max-width: 390px;
+                height: auto;
+                display: block;
+                overflow: visible;
+            }
+            .d2-donut-slice {
+                cursor: pointer;
+                transition: opacity 0.18s ease, stroke-width 0.18s ease;
+            }
+            .d2-donut-slice:hover {
+                opacity: 0.9;
+                stroke-width: 30;
+            }
+            .d2-donut-legend-mobile {
+                display: none;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 6px 10px;
+                width: 100%;
+                margin-top: 8px;
+                font-size: 11.5px;
+            }
+            .d2-donut-leg-item {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                color: #334155;
+                font-weight: 600;
+                min-width: 0;
+            }
+
+            /* Biểu đồ cột chồng + đường xu hướng tháng */
+            .d2-trend-wrap {
+                flex: 1;
+                display: flex;
+                flex-direction: column;
+                justify-content: space-between;
+            }
+            .d2-trend-scroll {
+                width: 100%;
+                overflow-x: auto;
+                -webkit-overflow-scrolling: touch;
+            }
+            .d2-trend-legend {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: center;
+                gap: 6px 12px;
+                margin-top: 6px;
+                font-size: 11px;
+                font-weight: 600;
+                color: #475569;
+            }
+            .d2-trend-legend span {
+                display: inline-flex;
+                align-items: center;
+                gap: 5px;
+            }
+            .d2-bar-hit {
+                cursor: pointer;
+                transition: opacity 0.14s ease;
+            }
+            .d2-bar-hit:hover { opacity: 0.85; }
+
             /* -------------------------------------------------
                HÀNG 3: 2 KHỐI ĐỘC LẬP CHIỀU CAO (LỊCH SẮP TỚI | THỐNG KÊ ĐA SẮC)
                ------------------------------------------------- */
@@ -274,7 +568,7 @@
                 background: #8B1A1A;
             }
 
-            /* Thẻ rút gọn lịch giảng sắp tới (cân đối, gọn gàng, chiều cao cố định) */
+            /* Thẻ rút gọn lịch giảng sắp tới */
             .d2-up-card {
                 border-radius: 11px;
                 padding: 11px 12px;
@@ -340,7 +634,7 @@
                 font-size: 10px;
                 font-weight: 700;
                 color: #64748B;
-                background: rgba(255, 255, 255, 0.72);
+                background: rgba(255, 255, 255, 0.78);
                 border: 1px solid rgba(15, 23, 42, 0.08);
                 padding: 1.5px 6px;
                 border-radius: 5px;
@@ -360,7 +654,7 @@
             .d2-up-badge.st-pending { background: #FEF3C7; color: #B45309; }
             .d2-up-badge.st-draft { background: #E2E8F0; color: #475569; }
 
-            /* Thống kê chi tiết — Thanh đo đa sắc các hạng mục đầu việc */
+            /* Thống kê chi tiết — Thanh đo đa sắc 5 hạng mục đầu việc */
             .d3-stack-legend {
                 display: flex;
                 flex-wrap: wrap;
@@ -384,10 +678,10 @@
             .d2-rank-list {
                 display: flex;
                 flex-direction: column;
-                gap: 9px;
+                gap: 8px;
             }
             .d3-stack-row {
-                padding: 6px 8px;
+                padding: 7px 9px;
                 border-radius: 9px;
                 border: 1px solid #F3ECE0;
                 background: #FFFFFF;
@@ -447,7 +741,7 @@
             }
             .d3-stack-track {
                 width: 100%;
-                height: 11px;
+                height: 10px;
                 border-radius: 999px;
                 background: #EFEAE0;
                 overflow: hidden;
@@ -460,6 +754,40 @@
             }
             .d3-stack-seg:first-child { border-top-left-radius: 999px; border-bottom-left-radius: 999px; }
             .d3-stack-seg:last-child { border-top-right-radius: 999px; border-bottom-right-radius: 999px; }
+
+            /* Cặp thanh đo phụ siêu gọn cho NCTT (ngày) và DG/TG (lần) */
+            .d3-subbar-grid {
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 8px;
+                margin-top: 5px;
+            }
+            .d3-subbar-item {
+                display: flex;
+                align-items: center;
+                gap: 5px;
+                min-width: 0;
+            }
+            .d3-subbar-lbl {
+                font-size: 9.5px;
+                font-weight: 700;
+                color: #64748B;
+                white-space: nowrap;
+                flex-shrink: 0;
+            }
+            .d3-subbar-track {
+                flex: 1;
+                height: 4.5px;
+                background: #EFEAE0;
+                border-radius: 999px;
+                overflow: hidden;
+                min-width: 24px;
+            }
+            .d3-subbar-fill {
+                height: 100%;
+                border-radius: 999px;
+                transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+            }
 
             /* Thanh đo 5 màu riêng cho chế độ Cá nhân */
             .d3-pbar-row {
@@ -526,7 +854,123 @@
             /* -------------------------------------------------
                HÀNG 4: SƠ ĐỒ QUY TRÌNH ĐIỀU HÀNH KHÉP KÍN
                ------------------------------------------------- */
-// ... existing code ...
+            .d2-flow-grid {
+                display: grid;
+                grid-template-columns: 1fr auto 1fr auto 1fr auto 1fr;
+                align-items: center;
+                gap: 9px;
+            }
+            .d2-step {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                padding: 11px 12px;
+                border-radius: 12px;
+                border: 1px solid #ECE5D8;
+                background: #FCFBF7;
+                cursor: pointer;
+                text-align: left;
+                width: 100%;
+                min-width: 0;
+                transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+            }
+            .d2-step:hover {
+                transform: translateY(-2px);
+                border-color: #D4AF37;
+                background: #FFFFFF;
+                box-shadow: 0 6px 16px rgba(80, 55, 25, 0.08);
+            }
+            .d2-step-num {
+                width: 28px;
+                height: 28px;
+                border-radius: 50%;
+                background: #8B1A1A;
+                color: #FFFFFF;
+                font-size: 12.5px;
+                font-weight: 800;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                flex-shrink: 0;
+            }
+            .d2-step.s-teal .d2-step-num { background: #0F9D9A; }
+            .d2-step.s-warn .d2-step-num { background: #DC2626; }
+            .d2-step.s-amber .d2-step-num { background: #D97706; }
+            .d2-step.s-green .d2-step-num { background: #059669; }
+            .d2-step-info { min-width: 0; flex: 1; }
+            .d2-step-name {
+                font-size: 12.5px;
+                font-weight: 800;
+                color: #0F172A;
+                line-height: 1.25;
+            }
+            .d2-step-sub {
+                font-size: 11px;
+                color: #64748B;
+                margin-top: 2px;
+                line-height: 1.3;
+            }
+            .d2-step-pill {
+                padding: 2.5px 8px;
+                border-radius: 999px;
+                font-size: 10.5px;
+                font-weight: 800;
+                background: #F1F5F9;
+                color: #334155;
+                white-space: nowrap;
+                flex-shrink: 0;
+            }
+            .d2-step-pill.hot { background: #FEE2E2; color: #991B1B; }
+            .d2-step-pill.amber { background: #FEF3C7; color: #B45309; }
+            .d2-step-pill.ok { background: #D1FAE5; color: #047857; }
+            .d2-flow-arrow {
+                color: #C9A227;
+                font-size: 20px;
+                font-weight: 900;
+                text-align: center;
+                user-select: none;
+            }
+
+            /* Trạng thái trống thân thiện */
+            .d2-empty {
+                border: 1.5px dashed #E2D9C8;
+                border-radius: 10px;
+                background: #FCFBF7;
+                color: #6B6258;
+                padding: 18px 12px;
+                text-align: center;
+                font-size: 12px;
+                line-height: 1.5;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                gap: 4px;
+            }
+
+            /* Tooltip nổi khi rê chuột / chạm */
+            .d2-tooltip {
+                position: fixed;
+                z-index: 10090;
+                pointer-events: none;
+                background: rgba(15, 23, 42, 0.96);
+                color: #F8FAFC;
+                border: 1px solid #D4AF37;
+                border-radius: 9px;
+                padding: 8px 11px;
+                font-size: 11.5px;
+                line-height: 1.48;
+                box-shadow: 0 12px 28px rgba(0, 0, 0, 0.3);
+                max-width: 270px;
+                opacity: 0;
+                transform: translateY(4px);
+                transition: opacity 0.12s ease, transform 0.12s ease;
+            }
+            .d2-tooltip.show {
+                opacity: 1;
+                transform: translateY(0);
+            }
+
             /* -------------------------------------------------
                RESPONSIVE: TABLET & ĐIỆN THOẠI
                ------------------------------------------------- */
@@ -562,19 +1006,222 @@
                 .d2-up-card { min-height: 98px; }
                 .d2-donut-label-group { display: none; }
                 .d2-donut-legend-mobile { display: grid; }
-                .d2-donut-svg { max-width: 210px; }
+                .d2-donut-svg { max-width: 220px; }
                 .d3-stack-top { flex-wrap: wrap; gap: 4px; }
             }
 
             @media print {
-// ... existing code ...
-        // Hỗ trợ nền kem ngà cho trình duyệt cũ không hỗ trợ :has()
+                .d2-demo-banner,
+                .d2-tooltip,
+                .d3-car-controls,
+                .d3-car-dots { display: none !important; }
+                #dash-visual-root { break-inside: avoid; }
+            }
+        `;
+        document.head.appendChild(style);
+    }
+
+    // =========================================================================
+    // 2. HÀM TIỆN ÍCH (ĐỊNH DẠNG, NHẬN DIỆN TÊN & PHÂN QUYỀN TỔNG QUAN)
+    // =========================================================================
+    function fmtNum(val, maxDec) {
+        const n = Number(val);
+        if (!isFinite(n)) return '0';
+        const d = maxDec !== undefined ? maxDec : 1;
+        const factor = Math.pow(10, d);
+        const rounded = Math.round(n * factor) / factor;
+        return rounded.toLocaleString('vi-VN', { minimumFractionDigits: 0, maximumFractionDigits: d });
+    }
+
+    function extractPureName(name) {
+        return String(name || '')
+            .replace(/^\d+\.\s*/, '')
+            .replace(/\b(PGS|GS|TS|ThS|CN|GVC|GV)\b\.?\s*/gi, '')
+            .replace(/đ\/c\.?\s*/gi, '')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .toLowerCase();
+    }
+
+    function formatDisplayLecturer(gv, withHeadSuffix) {
+        if (!gv) return '';
+        let raw = String(gv.name || '').trim();
+        if (!gv.isHead && !/\b(GVC|GV)\b/i.test(raw)) {
+            const rankStr = String(gv.rank || '');
+            const tag = /\bGVC\b/i.test(rankStr) ? 'GVC' : (/\bGV\b/i.test(rankStr) ? 'GV' : '');
+            if (tag) {
+                const m = raw.match(/^((?:PGS\.\s*)?(?:TS\.|ThS\.|CN\.))\s*(.+)$/i);
+                raw = m ? `${m[1]} ${tag} ${m[2]}` : `${tag} ${raw}`;
+            }
+        }
+        if (withHeadSuffix && gv.isHead && !/trưởng khoa/i.test(raw)) {
+            raw += ' (Trưởng khoa)';
+        }
+        return raw;
+    }
+
+    function getMonthFromISO(isoStr) {
+        if (!isoStr) return -1;
+        const s = String(isoStr).trim();
+        const m1 = s.match(/^\d{4}-(\d{1,2})-\d{1,2}/);
+        if (m1) return Math.max(0, Math.min(11, Number(m1[1]) - 1));
+        const m2 = s.match(/^\d{1,2}\/(\d{1,2})\/\d{4}/);
+        if (m2) return Math.max(0, Math.min(11, Number(m2[1]) - 1));
+        return -1;
+    }
+
+    function fmtWeekdayShortDate(isoStr) {
+        if (!isoStr) return '';
+        const m = String(isoStr).match(/^(\d{4})-(\d{2})-(\d{2})/);
+        if (!m) return String(isoStr);
+        const dt = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0);
+        const days = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+        return `${days[dt.getDay()]} ${m[3]}/${m[2]}`;
+    }
+
+    function getLogHours(lg) {
+        if (!lg) return 0;
+        if (lg.qdCalc && isFinite(Number(lg.qdCalc.personalHours))) {
+            return Number(lg.qdCalc.personalHours);
+        }
+        const v = Number(lg.qty !== undefined ? lg.qty : (lg.hours !== undefined ? lg.hours : (lg.amount || 0)));
+        return isFinite(v) ? v : 0;
+    }
+
+    function getNcttDays(lg) {
+        if (!lg) return 0;
+        const direct = Number(lg.days !== undefined ? lg.days : lg.qty);
+        if (isFinite(direct) && direct > 0) return direct;
+        if (lg.fromDate && lg.toDate) {
+            const d1 = new Date(lg.fromDate);
+            const d2 = new Date(lg.toDate);
+            if (!isNaN(d1.getTime()) && !isNaN(d2.getTime()) && d2 >= d1) {
+                return Math.round((d2 - d1) / 86400000) + 1;
+            }
+        }
+        return 0;
+    }
+
+    function parseVNNumber(raw) {
+        if (!raw) return 0;
+        let s = String(raw).trim().replace(/[^\d.,]/g, '');
+        if (!s) return 0;
+        if (s.includes(',') && s.includes('.')) {
+            if (s.lastIndexOf(',') > s.lastIndexOf('.')) {
+                s = s.replace(/\./g, '').replace(',', '.');
+            } else {
+                s = s.replace(/,/g, '');
+            }
+        } else if (s.includes(',')) {
+            const parts = s.split(',');
+            if (parts.length === 2 && parts[1].length <= 2) {
+                s = parts[0] + '.' + parts[1];
+            } else {
+                s = s.replace(/,/g, '');
+            }
+        } else if (s.includes('.')) {
+            const parts = s.split('.');
+            if (parts.length === 2 && parts[1].length === 3 && Number(parts[0]) >= 1) {
+                s = parts.join('');
+            }
+        }
+        const n = Number(s);
+        return isFinite(n) ? n : 0;
+    }
+
+    function isHeadOverviewScope(APP, u) {
+        if (!u) return false;
+        if (u.isHead || u.id === 'GV01') return true;
+        return !!(APP && typeof APP.isAdminOrTechSupport === 'function' && APP.isAdminOrTechSupport(u));
+    }
+
+    // =========================================================================
+    // 3. TOOLTIP NỔI TƯƠNG TÁC (RÊ CHUỘT / CHẠM)
+    // =========================================================================
+    function ensureTooltip() {
+        if (tooltipEl) return tooltipEl;
+        tooltipEl = document.createElement('div');
+        tooltipEl.id = 'd2-tooltip';
+        tooltipEl.className = 'd2-tooltip no-print';
+        document.body.appendChild(tooltipEl);
+        return tooltipEl;
+    }
+
+    function showTooltip(html, clientX, clientY) {
+        if (!html) return;
+        const tip = ensureTooltip();
+        tip.innerHTML = html;
+        tip.classList.add('show');
+        moveTooltip(clientX, clientY);
+    }
+
+    function moveTooltip(clientX, clientY) {
+        if (!tooltipEl || !tooltipEl.classList.contains('show')) return;
+        const rect = tooltipEl.getBoundingClientRect();
+        const pad = 12;
+        let x = clientX + 14;
+        let y = clientY - rect.height - 12;
+        if (x + rect.width > window.innerWidth - pad) {
+            x = window.innerWidth - rect.width - pad;
+        }
+        if (x < pad) x = pad;
+        if (y < pad) y = clientY + 18;
+        if (y + rect.height > window.innerHeight - pad) {
+            y = window.innerHeight - rect.height - pad;
+        }
+        tooltipEl.style.left = x + 'px';
+        tooltipEl.style.top = y + 'px';
+    }
+
+    function hideTooltip() {
+        if (tooltipEl) tooltipEl.classList.remove('show');
+    }
+
+    // =========================================================================
+    // 4. DỰNG KHUNG DOM TỔNG QUAN & CẬP NHẬT TỰ ĐỘNG GHI NHẬN GIỜ TỰ NHẬP
+    // =========================================================================
+    function ensureDashboardDOM() {
+        const tab = document.getElementById('tab-overview');
+        if (!tab) return false;
+
+        // Nút bật/tắt chế độ Xem thử mẫu (tiện trình chiếu báo cáo Sếp)
+        const toolbar = tab.querySelector('.section-head .toolbar');
+        if (toolbar && !document.getElementById('btn-dash-demo-toggle')) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.id = 'btn-dash-demo-toggle';
+            btn.className = 'btn btn-amber';
+            btn.textContent = '👁️ Xem thử mẫu';
+            btn.onclick = dashToggleDemo;
+            toolbar.insertBefore(btn, toolbar.firstChild);
+        }
+
+        const anchor = tab.querySelector('.kpi-strip');
+        if (!document.getElementById('dash-demo-banner')) {
+            const banner = document.createElement('div');
+            banner.id = 'dash-demo-banner';
+            banner.className = 'd2-demo-banner no-print';
+            banner.innerHTML = `
+                <span>👁️ <strong>Đang xem thử số liệu mẫu minh họa</strong> (không ghi đè, không ảnh hưởng dữ liệu thật trên Google Sheets).</span>
+                <button type="button" class="btn btn-sm btn-primary" onclick="dashToggleDemo()">Quay về số liệu thật</button>
+            `;
+            if (anchor) tab.insertBefore(banner, anchor);
+            else tab.appendChild(banner);
+        }
+
+        if (!document.getElementById('dash-visual-root')) {
+            const root = document.createElement('div');
+            root.id = 'dash-visual-root';
+            if (anchor) tab.insertBefore(root, anchor);
+            else tab.appendChild(root);
+        }
+
         const scrollWrap = document.getElementById('shell-scroll');
         if (scrollWrap) {
             scrollWrap.classList.toggle('dash-cream-bg', tab.classList.contains('active'));
         }
 
-        // Cập nhật đúng dòng phụ đề trang Tổng quan
+        // Luôn đặt đúng câu phụ đề người dùng chốt
         const ovSub = document.getElementById('ov-subtitle');
         if (ovSub && ovSub.textContent !== OVERVIEW_SUBTITLE_TEXT) {
             ovSub.textContent = OVERVIEW_SUBTITLE_TEXT;
@@ -583,18 +1230,9 @@
         return true;
     }
 
-    // =========================================================================
-    // 4. ĐỌC ĐỊNH MỨC CHUẨN TỪ #ov-progress-list & GOM SỐ LIỆU THỰC TẾ
-    // =========================================================================
-    function isHeadOverviewScope(APP, u) {
-        if (!u) return false;
-        if (u.isHead || u.id === 'GV01') return true;
-        return !!(APP && typeof APP.isAdminOrTechSupport === 'function' && APP.isAdminOrTechSupport(u));
-    }
-
     /**
      * Tự động ghi nhận toàn bộ công việc Tự nhập giờ cá nhân (state.logs)
-     * Trưởng Khoa không cần phê duyệt giờ tự nhập nữa — chỉ phê duyệt Lịch giảng của PTK
+     * Trưởng Khoa chỉ phê duyệt Lịch giảng của Phó Trưởng khoa được phân quyền
      */
     function autoApproveAllPersonalLogs(APP, doSave) {
         if (isAutoApprovingLogs || !APP || typeof APP.getState !== 'function') return false;
@@ -621,7 +1259,7 @@
     }
 
     /**
-     * Cập nhật nhãn hiển thị ở Tab Tự nhập giờ cá nhân (không còn yêu cầu Trưởng Khoa duyệt)
+     * Cập nhật nhãn ở Tab Tự nhập giờ cá nhân ("Đã ghi nhận") và ẩn nút duyệt giờ tự nhập
      */
     function patchLogsNoApprovalUI() {
         const logsTab = document.getElementById('tab-logs');
@@ -639,13 +1277,11 @@
         tbody.querySelectorAll('tr').forEach(tr => {
             const tds = tr.querySelectorAll('td');
             if (tds.length < 8) return;
-            // Đổi nhãn trạng thái "Đã duyệt" / "Chờ duyệt" -> "Đã ghi nhận"
             const statusBadge = tds[6].querySelector('.badge');
             if (statusBadge && /đã duyệt|chờ duyệt/i.test(statusBadge.textContent || '')) {
                 statusBadge.className = 'badge badge-green';
                 statusBadge.textContent = 'Đã ghi nhận';
             }
-            // Ẩn nút Duyệt / Hủy duyệt trên từng dòng tự nhập (chỉ giữ Sửa & Xóa)
             tds[7].querySelectorAll('button').forEach(btn => {
                 const oc = btn.getAttribute('onclick') || '';
                 const title = btn.getAttribute('title') || '';
@@ -656,8 +1292,100 @@
         });
     }
 
-    function readRealProgressQuotas() {
-// ... existing code ...
+    /**
+     * Ẩn mục "Đầu việc tự nhập chờ duyệt" trong Chuông thông báo 🔔
+     * (chỉ giữ Lịch giảng trình ký, cảnh báo trùng lịch và yêu cầu Quên mật khẩu)
+     */
+    function patchHeadNotifNoPersonalLogs() {
+        if (isPatchingBell) return;
+        const listEl = document.getElementById('head-notif-list');
+        const badge = document.getElementById('head-notif-badge');
+        if (!listEl || !badge) return;
+
+        isPatchingBell = true;
+        try {
+            let hideCurrentGroup = false;
+            let removedCount = 0;
+
+            Array.from(listEl.children).forEach(node => {
+                if (node.classList.contains('auth-reset-notif-node')) {
+                    hideCurrentGroup = false;
+                    return;
+                }
+                if (node.classList.contains('notif-group-hdr')) {
+                    const txt = (node.textContent || '').toLowerCase();
+                    hideCurrentGroup = /tự nhập.*chờ duyệt|đầu việc.*chờ duyệt|kê khai.*chờ duyệt/.test(txt);
+                    if (hideCurrentGroup) {
+                        node.style.display = 'none';
+                    }
+                    return;
+                }
+                if (node.classList.contains('notif-item')) {
+                    const oc = node.getAttribute('onclick') || '';
+                    const inner = node.innerHTML || '';
+                    if (hideCurrentGroup || /quickApproveLog/i.test(oc) || /quickApproveLog/i.test(inner)) {
+                        node.style.display = 'none';
+                        removedCount++;
+                    }
+                }
+            });
+
+            if (removedCount > 0) {
+                const visibleItems = Array.from(listEl.querySelectorAll('.notif-item')).filter(el => el.style.display !== 'none').length;
+                badge.textContent = visibleItems > 99 ? '99+' : String(visibleItems);
+                badge.classList.toggle('show', visibleItems > 0);
+                if (visibleItems === 0 && !listEl.querySelector('.notif-empty')) {
+                    const emp = document.createElement('div');
+                    emp.className = 'notif-empty';
+                    emp.textContent = 'Không có lịch giảng chờ duyệt hoặc cảnh báo mới.';
+                    listEl.appendChild(emp);
+                }
+            }
+        } finally {
+            isPatchingBell = false;
+        }
+    }
+
+    // =========================================================================
+    // 5. ĐỌC ĐỊNH MỨC CHUẨN & TỔNG HỢP SỐ LIỆU THỰC TẾ / MẪU MINH HỌA
+    // =========================================================================
+    function readRealProgressQuotas(isHeadScope) {
+        const defaults = isHeadScope
+            ? [
+                { done: 0, quota: 2262, unit: 'giờ' },
+                { done: 0, quota: 1220, unit: 'giờ' },
+                { done: 0, quota: 185, unit: 'ngày' },
+                { done: 0, quota: 35, unit: 'lần' }
+            ]
+            : [
+                { done: 0, quota: 270, unit: 'giờ' },
+                { done: 0, quota: 230, unit: 'giờ' },
+                { done: 0, quota: 15, unit: 'ngày' },
+                { done: 0, quota: 4, unit: 'lần' }
+            ];
+
+        const list = document.getElementById('ov-progress-list');
+        if (!list) return defaults;
+        const items = list.querySelectorAll('.progress-item');
+        if (items.length < 4) return defaults;
+
+        for (let i = 0; i < 4; i++) {
+            const topEl = items[i].querySelector('.progress-top');
+            if (!topEl) continue;
+            const txt = topEl.textContent || '';
+            const m = txt.match(/([\d.,]+)\s*\/\s*([\d.,]+)/);
+            if (m) {
+                const parsedDone = parseVNNumber(m[1]);
+                const parsedQuota = parseVNNumber(m[2]);
+                if (parsedQuota > 0) {
+                    defaults[i].done = parsedDone;
+                    defaults[i].quota = parsedQuota;
+                }
+            }
+        }
+        return defaults;
+    }
+
     function buildDemoMetrics(isHeadScope, curUser) {
         const demoStaff = [
             { id: 'GV01', name: 'TS. Lê Văn Minh (Trưởng khoa)', direct: 112, convert: 28, nckh: 45, nctt: 10, dgtg: 2 },
@@ -718,7 +1446,7 @@
             }
         ];
 
-        // Giả lập cá nhân cho giảng viên thường (bám sát yêu cầu phân tách quyền xem)
+        // Giả lập góc nhìn cá nhân cho tài khoản giảng viên thường
         if (!isHeadScope) {
             const selfName = curUser ? formatDisplayLecturer(curUser, false) : 'ThS. GV Nguyễn Đình Cơ';
             const selfUpcoming = allDemoUpcoming.slice(0, 4).map(it => ({ ...it, lecturer: selfName }));
@@ -803,7 +1531,9 @@
                 dgtg:    [6,  8,  10, 8,  10, 12,  6,  8,  10, 8,  6,  4]
             },
             upcoming: allDemoUpcoming,
-            staffRows: demoStaff,
+            staffRows: staffSortMode === 'id'
+                ? demoStaff.slice().sort((a, b) => a.id.localeCompare(b.id))
+                : demoStaff.slice().sort((a, b) => b.total - a.total || a.id.localeCompare(b.id)),
             personalRows: [],
             schedCounts: { total: 16, draft: 2, pending: 1, approved: 13, conflicts: 0 },
             pendingSchedulesCount: 1,
@@ -817,7 +1547,9 @@
         const u = APP.getCurrentUser();
         const isHeadScope = isHeadOverviewScope(APP, u);
 
-        const coreLecturers = (st.lecturers || []).filter(l => l && !ADJUNCT_IDS.has(l.id) && !/kiêm giảng/i.test(String(l.role || '')));
+        const coreLecturers = (Array.isArray(st.lecturers) ? st.lecturers : [])
+            .filter(l => l && !ADJUNCT_IDS.has(l.id) && !/kiêm giảng/i.test(String(l.role || '')));
+
         const coreById = {};
         const coreByPureName = {};
         coreLecturers.forEach(l => {
@@ -862,13 +1594,13 @@
         let directHours = 0;
         let directSessions = 0;
 
-        // 1. Quét toàn bộ lịch giảng (Trưởng Khoa: Toàn Khoa; Giảng viên: chỉ của cá nhân mình)
+        // 1. Quét toàn bộ lịch giảng (Trưởng Khoa: Toàn Khoa; Giảng viên: chỉ buổi của mình)
         (Array.isArray(st.schedules) ? st.schedules : []).forEach(sc => {
             if (!sc) return;
             const sessions = Array.isArray(sc.sessions) ? sc.sessions : [];
             const involvesMe = isHeadScope || sessions.some(s => {
                 const gv = matchCoreGv(s && s.lecturer);
-                return gv && u && gv.id === u.id;
+                return !!(gv && u && gv.id === u.id);
             });
 
             if (involvesMe) {
@@ -893,14 +1625,13 @@
                 const gvObj = matchCoreGv(s.lecturer);
                 const isMine = !!(gvObj && u && gvObj.id === u.id);
 
-                // Buổi giảng sắp tới (Trưởng Khoa thấy toàn Khoa, Giảng viên chỉ thấy buổi của mình)
+                // Thu thập buổi giảng sắp tới
                 if (isHeadScope || isMine) {
                     const isSelf = /tự nghiên cứu/i.test(String(s.content || s.lecturer || ''));
                     if (!isSelf && s.date) {
-                        const stKey = (s.date === todayISO || (sc.fromDate <= todayISO && sc.toDate >= todayISO && sc.status === 'Đã duyệt'))
-                            ? 'live'
-                            : (sc.status === 'Đã duyệt' ? 'approved' : (sc.status === 'Chờ duyệt' ? 'pending' : 'draft'));
-                        const stLabel = stKey === 'live' ? 'Đang giảng' : (sc.status || 'Nháp');
+                        const isLive = (s.date === todayISO) || (sc.fromDate <= todayISO && sc.toDate >= todayISO && sc.status === 'Đã duyệt');
+                        const stKey = isLive ? 'live' : (sc.status === 'Đã duyệt' ? 'approved' : (sc.status === 'Chờ duyệt' ? 'pending' : 'draft'));
+                        const stLabel = isLive ? 'Đang giảng' : (sc.status || 'Nháp');
                         const shortClass = String(sc.className || '').replace(/Trung cấp Lý luận chính trị/i, 'TCLLCT').trim();
                         const csTag = sc.campus === 'LTT' ? 'CS1' : 'CS2';
                         upcomingPool.push({
@@ -917,7 +1648,7 @@
                     }
                 }
 
-                // Thống kê giờ chỉ tính 13 GV cơ hữu Khoa XDĐ
+                // Thống kê giờ đứng lớp chỉ tính 13 GV cơ hữu Khoa XDĐ
                 if (!gvObj) return;
                 if (!isHeadScope && !isMine) return;
 
@@ -933,7 +1664,6 @@
             });
         });
 
-        // Sắp xếp và lấy tối đa 16 buổi sắp tới để băng trượt ◀ ▶ xem tiếp mượt mà
         upcomingPool.sort((a, b) => a.date.localeCompare(b.date) || (a.sessionOrder - b.sessionOrder));
         const futureOnly = upcomingPool.filter(x => x.date >= todayISO);
         const upcoming = (futureOnly.length ? futureOnly : upcomingPool.slice(-8)).slice(0, 16);
@@ -980,8 +1710,8 @@
             }
         });
 
-        // 3. Đọc định mức gốc từ #ov-progress-list để đảm bảo 100% chuẩn theo thiết lập Nhân sự
-        const q = readRealProgressQuotas();
+        // 3. Đọc định mức chuẩn từ #ov-progress-list
+        const q = readRealProgressQuotas(isHeadScope);
         const gdQuotaTotal = Math.max(1, q[0].quota);
         const nckhQuota = Math.max(1, q[1].quota);
         const ncttQuota = Math.max(1, q[2].quota);
@@ -1086,11 +1816,27 @@
     }
 
     // =========================================================================
-    // 5. DỰNG SVG TỪNG THÀNH PHẦN (HÀNG 1 → HÀNG 4)
+    // 6. CÁC HÀM VẼ SVG & HTML CHO TỪNG HÀNG (HÀNG 1 → HÀNG 4)
     // =========================================================================
-// ... existing code ...
+    function renderMiniRingSVG(pct, color) {
+        const clamped = Math.max(0, Math.min(100, Number(pct) || 0));
+        const r = 21;
+        const c = 2 * Math.PI * r;
+        const offset = c * (1 - clamped / 100);
+        const label = clamped >= 100 ? '100%' : `${fmtNum(clamped, clamped < 10 ? 1 : 0)}%`;
+        return `
+            <svg class="d2-kpi-ring" viewBox="0 0 54 54" aria-hidden="true">
+                <circle cx="27" cy="27" r="${r}" fill="none" stroke="#F0EAE0" stroke-width="5.5"></circle>
+                <circle class="d2-kpi-ring-arc" cx="27" cy="27" r="${r}" fill="none" stroke="${color}" stroke-width="5.5"
+                    stroke-linecap="round" stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="${offset.toFixed(2)}"
+                    transform="rotate(-90 27 27)"></circle>
+                <text x="27" y="30.5" text-anchor="middle" font-size="11" font-weight="800" fill="${color}">${label}</text>
+            </svg>
+        `;
+    }
+
     /**
-     * HÀNG 1: 4 Ô KPI (Gộp Giờ đứng lớp & Giờ quy đổi vào TỔNG GIỜ GIẢNG DẠY)
+     * HÀNG 1: 4 Ô TỔNG QUAN (gộp Giờ đứng lớp & Giờ quy đổi vào TỔNG GIỜ GIẢNG DẠY)
      */
     function renderRow1HTML(m, esc) {
         const totalTeachingHrs = Math.round((m.directHours + m.convertHours) * 10) / 10;
@@ -1110,7 +1856,7 @@
                     <div class="d3-teaching-split">
                         <div class="d3-teach-field">
                             <span class="d3-teach-lbl"><i class="d2-dot" style="background:${PALETTE.teal}; width:7px; height:7px;"></i>Giờ đứng lớp</span>
-                            <span class="d3-teach-val" style="color:${PALETTE.teal};">${fmtNum(m.directHours, 1)}h</span>
+                            <span class="d3-teach-val" style="color:${PALETTE.tealDark};">${fmtNum(m.directHours, 1)}h</span>
                         </div>
                         <div class="d3-teach-field">
                             <span class="d3-teach-lbl"><i class="d2-dot" style="background:${PALETTE.amber}; width:7px; height:7px;"></i>Giờ quy đổi</span>
@@ -1128,7 +1874,7 @@
                 pct: nckhPct,
                 color: PALETTE.coral,
                 foot: `<span class="d2-pill-soft" style="background:#FFF1EE; color:#C2410C;">${m.nckhCount} đề tài, bài viết ghi nhận</span>`,
-                tip: `<strong>TỔNG GIỜ NCKH (QĐ 988)</strong><br>Thực hiện: <strong>${fmtNum(m.nckhHours, 1)}h</strong> / ${fmtNum(m.nckhQuota, 1)}h<br>Tự động ghi nhận ngay khi giảng viên nhập<br>Bấm để mở Biểu mẫu NCKH`,
+                tip: `<strong>TỔNG GIỜ NCKH (QĐ 988)</strong><br>Thực hiện: <strong>${fmtNum(m.nckhHours, 1)}h</strong> / ${fmtNum(m.nckhQuota, 0)}h<br>Tự động ghi nhận ngay khi giảng viên nhập<br>Bấm để mở Biểu mẫu NCKH`,
                 click: `switchTab('forms'); if(typeof selectForm==='function') selectForm('nckh');`
             },
             {
@@ -1148,7 +1894,7 @@
                 pct: dgtgPct,
                 color: PALETTE.gold,
                 foot: `<span class="d2-pill-soft" style="background:#FEF7E0; color:#8A6808;">DG: ${m.dgCount} • TG: ${m.tgCount}</span>`,
-                tip: `<strong>TỔNG DỰ GIỜ & THAO GIẢNG</strong><br>Dự giờ: <strong>${m.dgCount} lần</strong> • Thao giảng: <strong>${m.tgCount} lần</strong><br>Định mức: ${fmtNum(m.dgtgQuota, 0)} lần<br>Bấm để mở Biểu mẫu DG/TG`,
+                tip: `<strong>TỔNG DỰ GIỜ &amp; THAO GIẢNG</strong><br>Dự giờ: <strong>${m.dgCount} lần</strong> • Thao giảng: <strong>${m.tgCount} lần</strong><br>Định mức: ${fmtNum(m.dgtgQuota, 0)} lần<br>Bấm để mở Biểu mẫu DG/TG`,
                 click: `switchTab('forms'); if(typeof selectForm==='function') selectForm('thaogiang');`
             }
         ];
@@ -1175,22 +1921,311 @@
     /**
      * HÀNG 2.1: TIẾN ĐỘ 4 ĐẦU VIỆC (QĐ988)
      */
-// ... existing code ...
+    function renderProgress4CardHTML(m, esc) {
+        return `
+            <div class="d2-card">
+                <div class="d2-card-head">
+                    <div class="d2-card-title">TIẾN ĐỘ 4 ĐẦU VIỆC (QĐ988)</div>
+                    <button type="button" class="d2-card-link" onclick="switchTab('forms')">Biểu mẫu A4</button>
+                </div>
+                <div class="d2-prog-list">
+                    ${m.progress4.map(p => {
+                        const pctBar = Math.max(0, Math.min(100, Number(p.pct) || 0));
+                        const tip = `<strong>${esc(p.label)}</strong><br>Đã đạt: <strong>${fmtNum(p.done, 1)} / ${fmtNum(p.quota, 0)} ${esc(p.unit)}</strong> (${fmtNum(p.pct, 1)}%)<br>Bấm để mở Biểu mẫu A4`;
+                        return `
+                            <div class="d2-prog-item" data-tip="${esc(tip)}" onclick="switchTab('forms'); if(typeof selectForm==='function') selectForm('${p.targetForm}');">
+                                <div class="d2-prog-top">
+                                    <span class="d2-prog-lbl">${esc(p.label)}</span>
+                                    <span class="d2-prog-val"><strong>${fmtNum(p.done, 1)}</strong> / ${fmtNum(p.quota, 0)} ${esc(p.unit)} (${fmtNum(p.pct, 1)}%)</span>
+                                </div>
+                                <div class="d2-prog-track">
+                                    <div class="d2-prog-fill" style="width:${pctBar.toFixed(1)}%; background:${p.color};"></div>
+                                </div>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            </div>
+        `;
+    }
+
+    /**
+     * HÀNG 2.2: TỶ LỆ ĐẦU VIỆC TOÀN KHOA / CÁ NHÂN (Biểu đồ Donut SVG chống chồng nhãn)
+     */
+    function polarToXY(cx, cy, radius, angleRad) {
+        return {
+            x: cx + radius * Math.cos(angleRad),
+            y: cy + radius * Math.sin(angleRad)
+        };
+    }
+
     function renderDonutCardHTML(m, esc) {
         const titleTxt = m.isHeadScope ? 'TỶ LỆ ĐẦU VIỆC TOÀN KHOA' : 'TỶ LỆ ĐẦU VIỆC CÁ NHÂN';
         const totalStdHours = Math.round((m.directHours + m.convertHours + m.nckhHours) * 10) / 10;
 
-        // Gom 5 nhóm đầu việc (NCTT/DGTG hiển thị đúng đơn vị gốc trong chú giải và tooltip)
         const rawSlices = [
-            { key: 'direct', label: 'Giờ đứng lớp', val: m.directHours, unitLabel: `${fmtNum(m.directHours, 1)}h`, color: PALETTE.teal },
-            { key: 'nckh', label: 'NCKH', val: m.nckhHours, unitLabel: `${fmtNum(m.nckhHours, 1)}h`, color: PALETTE.coral },
-            { key: 'convert', label: 'Giờ quy đổi', val: m.convertHours, unitLabel: `${fmtNum(m.convertHours, 1)}h`, color: PALETTE.amber },
-            { key: 'nctt', label: 'NCTT', val: m.ncttDays, unitLabel: `${fmtNum(m.ncttDays, 0)} ngày`, color: PALETTE.purple },
-            { key: 'dgtg', label: 'Dự giờ & TG', val: m.dgtgCount, unitLabel: `${fmtNum(m.dgtgCount, 0)} lần`, color: PALETTE.gold }
+            { key: 'direct', label: 'Giờ đứng lớp', val: Math.max(0, m.directHours), unitLabel: `${fmtNum(m.directHours, 1)}h`, color: PALETTE.teal },
+            { key: 'nckh', label: 'NCKH', val: Math.max(0, m.nckhHours), unitLabel: `${fmtNum(m.nckhHours, 1)}h`, color: PALETTE.coral },
+            { key: 'convert', label: 'Giờ quy đổi', val: Math.max(0, m.convertHours), unitLabel: `${fmtNum(m.convertHours, 1)}h`, color: PALETTE.amber },
+            { key: 'nctt', label: 'NCTT', val: Math.max(0, m.ncttDays), unitLabel: `${fmtNum(m.ncttDays, 0)} ngày`, color: PALETTE.purple },
+            { key: 'dgtg', label: 'Dự giờ & TG', val: Math.max(0, m.dgtgCount), unitLabel: `${fmtNum(m.dgtgCount, 0)} lần`, color: PALETTE.gold }
         ];
-// ... existing code ...
+
+        const activeSlices = rawSlices.filter(s => s.val > 0);
+        const totalWeight = activeSlices.reduce((acc, s) => acc + s.val, 0);
+
+        const cx = 210, cy = 112, R = 64, strokeW = 24;
+        let slicesSVG = '';
+        let labelsSVG = '';
+        let mobileLegHTML = '';
+
+        if (totalWeight <= 0) {
+            slicesSVG = `<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="#EFEAE0" stroke-width="${strokeW}" stroke-dasharray="6 5"></circle>`;
+            mobileLegHTML = `<div style="grid-column:1/-1; text-align:center; color:#64748B;">Chưa có dữ liệu phát sinh</div>`;
+        } else {
+            let curAngle = -Math.PI / 2;
+            const leftLabels = [];
+            const rightLabels = [];
+
+            activeSlices.forEach(s => {
+                const frac = s.val / totalWeight;
+                const pct = Math.round(frac * 1000) / 10;
+                const sweep = frac * 2 * Math.PI;
+                const startA = curAngle;
+                const endA = curAngle + sweep;
+                const midA = startA + sweep / 2;
+                curAngle = endA;
+
+                const tip = `<strong>${esc(s.label)}</strong><br>Thực hiện: <strong>${esc(s.unitLabel)}</strong><br>Tỷ trọng cơ cấu: <strong>${fmtNum(pct, 1)}%</strong>`;
+                if (activeSlices.length === 1) {
+                    slicesSVG += `<circle class="d2-donut-slice" cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="${s.color}" stroke-width="${strokeW}" data-cval="${esc(s.unitLabel)}" data-clbl="${esc(s.label)}" data-tip="${esc(tip)}"></circle>`;
+                } else {
+                    const p1 = polarToXY(cx, cy, R, startA);
+                    const p2 = polarToXY(cx, cy, R, endA);
+                    const largeArc = sweep > Math.PI ? 1 : 0;
+                    const d = `M ${p1.x.toFixed(2)} ${p1.y.toFixed(2)} A ${R} ${R} 0 ${largeArc} 1 ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`;
+                    slicesSVG += `<path class="d2-donut-slice" d="${d}" fill="none" stroke="${s.color}" stroke-width="${strokeW}" data-cval="${esc(s.unitLabel)}" data-clbl="${esc(s.label)}" data-tip="${esc(tip)}"></path>`;
+                }
+
+                // Tách nhãn sang trái/phải để sắp xếp chống chồng chữ
+                const anchor = polarToXY(cx, cy, R + strokeW / 2 + 2, midA);
+                const elbow = polarToXY(cx, cy, R + strokeW / 2 + 13, midA);
+                const isRight = Math.cos(midA) >= 0;
+                const info = {
+                    label: s.label,
+                    pctText: `${fmtNum(pct, pct < 10 ? 1 : 0)}%`,
+                    unitLabel: s.unitLabel,
+                    color: s.color,
+                    ax: anchor.x,
+                    ay: anchor.y,
+                    ex: elbow.x,
+                    ey: elbow.y,
+                    y: elbow.y,
+                    isRight
+                };
+                if (isRight) rightLabels.push(info);
+                else leftLabels.push(info);
+
+                mobileLegHTML += `
+                    <div class="d2-donut-leg-item">
+                        <i class="d2-dot" style="background:${s.color};"></i>
+                        <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(s.label)}: <strong>${esc(s.unitLabel)}</strong></span>
+                    </div>
+                `;
+            });
+
+            // Thuật toán tách khoảng cách tối thiểu theo trục Y (không bao giờ đè nhau)
+            const layoutSide = (arr) => {
+                if (!arr.length) return;
+                arr.sort((a, b) => a.y - b.y);
+                const MIN_GAP = 34;
+                for (let i = 1; i < arr.length; i++) {
+                    if (arr[i].y - arr[i - 1].y < MIN_GAP) {
+                        arr[i].y = arr[i - 1].y + MIN_GAP;
+                    }
+                }
+                const maxY = 198;
+                if (arr[arr.length - 1].y > maxY) {
+                    const shift = arr[arr.length - 1].y - maxY;
+                    arr.forEach(item => { item.y -= shift; });
+                }
+                const minY = 26;
+                if (arr[0].y < minY) {
+                    arr[0].y = minY;
+                    for (let i = 1; i < arr.length; i++) {
+                        if (arr[i].y - arr[i - 1].y < MIN_GAP) arr[i].y = arr[i - 1].y + MIN_GAP;
+                    }
+                }
+            };
+            layoutSide(leftLabels);
+            layoutSide(rightLabels);
+
+            const drawCallouts = (arr) => arr.map(it => {
+                const lx = it.isRight ? 310 : 110;
+                const tx = it.isRight ? 315 : 105;
+                const align = it.isRight ? 'start' : 'end';
+                return `
+                    <polyline points="${it.ax.toFixed(1)},${it.ay.toFixed(1)} ${it.ex.toFixed(1)},${it.y.toFixed(1)} ${lx},${it.y.toFixed(1)}"
+                        fill="none" stroke="${it.color}" stroke-width="1.4" opacity="0.85"></polyline>
+                    <circle cx="${it.ax.toFixed(1)}" cy="${it.ay.toFixed(1)}" r="2.5" fill="${it.color}"></circle>
+                    <text x="${tx}" y="${(it.y - 2).toFixed(1)}" text-anchor="${align}" font-size="10.5" font-weight="700" fill="#1E293B">${esc(it.label)}</text>
+                    <text x="${tx}" y="${(it.y + 10.5).toFixed(1)}" text-anchor="${align}" font-size="10" font-weight="700" fill="${it.color}">${esc(it.pctText)} • ${esc(it.unitLabel)}</text>
+                `;
+            }).join('');
+
+            labelsSVG = `<g class="d2-donut-label-group">${drawCallouts(leftLabels)}${drawCallouts(rightLabels)}</g>`;
+        }
+
+        const defVal = fmtNum(totalStdHours, 0);
+        return `
+            <div class="d2-card">
+                <div class="d2-card-head">
+                    <div class="d2-card-title">${esc(titleTxt)}</div>
+                    <span class="d2-pill-soft" style="background:#FAF6EE; color:#6B6258; border:1px solid #E6DEC8;">5 đầu việc</span>
+                </div>
+                <div class="d2-donut-wrap">
+                    <svg class="d2-donut-svg" viewBox="0 0 420 224" role="img" aria-label="${esc(titleTxt)}">
+                        ${slicesSVG}
+                        ${labelsSVG}
+                        <text class="d2-donut-center-val" data-def="${esc(defVal)}" x="${cx}" y="${cy + 3}" text-anchor="middle" font-size="22" font-weight="800" fill="#0F172A">${esc(defVal)}</text>
+                        <text class="d2-donut-center-lbl" data-def="GIỜ CHUẨN" x="${cx}" y="${cy + 19}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#64748B" letter-spacing="0.4">GIỜ CHUẨN</text>
+                    </svg>
+                    <div class="d2-donut-legend-mobile">${mobileLegHTML}</div>
+                </div>
+            </div>
+        `;
+    }
+
+    /**
+     * HÀNG 2.3: XU HƯỚNG GIỜ CHUẨN THEO THÁNG (2027) — Cột chồng + Đường xu hướng vàng
+     */
+    function buildSmoothPath(points) {
+        if (!points.length) return '';
+        if (points.length === 1) return `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
+        let d = `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
+        for (let i = 0; i < points.length - 1; i++) {
+            const p0 = points[i];
+            const p1 = points[i + 1];
+            const mx = (p0.x + p1.x) / 2;
+            d += ` C ${mx.toFixed(1)} ${p0.y.toFixed(1)}, ${mx.toFixed(1)} ${p1.y.toFixed(1)}, ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`;
+        }
+        return d;
+    }
+
+    function computeNiceYMax(rawMax) {
+        if (rawMax <= 10) return 10;
+        if (rawMax <= 20) return 20;
+        if (rawMax <= 40) return 40;
+        if (rawMax <= 80) return 80;
+        if (rawMax <= 120) return 120;
+        if (rawMax <= 200) return Math.ceil(rawMax / 50) * 50;
+        return Math.ceil(rawMax / 100) * 100;
+    }
+
+    function renderMonthlyTrendCardHTML(m, esc) {
+        const indices = monthViewMode === 'h2'
+            ? [6, 7, 8, 9, 10, 11]
+            : (monthViewMode === 'year' ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] : [0, 1, 2, 3, 4, 5]);
+
+        const isYear = monthViewMode === 'year';
+        const svgW = isYear ? 560 : 410;
+        const svgH = 208;
+        const padL = 38, padR = 14, padT = 18, padB = 30;
+        const plotW = svgW - padL - padR;
+        const plotH = svgH - padT - padB;
+        const baseY = padT + plotH;
+
+        const totals = indices.map(i => (m.monthly.direct[i] || 0) + (m.monthly.nckh[i] || 0) + (m.monthly.convert[i] || 0));
+        const yMax = computeNiceYMax(Math.max(10, ...totals));
+        const slotW = plotW / indices.length;
+        const barW = Math.min(isYear ? 24 : 34, slotW * 0.56);
+
+        let gridSVG = '';
+        for (let g = 0; g <= 4; g++) {
+            const val = (yMax / 4) * g;
+            const gy = baseY - (plotH * g) / 4;
+            gridSVG += `
+                <line x1="${padL}" y1="${gy.toFixed(1)}" x2="${svgW - padR}" y2="${gy.toFixed(1)}"
+                    stroke="${g === 0 ? '#CBD5E1' : '#EFEAE0'}" stroke-dasharray="${g === 0 ? '' : '3 3'}"></line>
+                <text x="${padL - 6}" y="${(gy + 3.5).toFixed(1)}" text-anchor="end" font-size="9.5" font-weight="600" fill="#64748B">${Math.round(val)}</text>
+            `;
+        }
+
+        const trendPts = [];
+        let barsSVG = '';
+        indices.forEach((mIdx, pos) => {
+            const dH = Number(m.monthly.direct[mIdx]) || 0;
+            const nH = Number(m.monthly.nckh[mIdx]) || 0;
+            const cH = Number(m.monthly.convert[mIdx]) || 0;
+            const nt = Number(m.monthly.nctt[mIdx]) || 0;
+            const dg = Number(m.monthly.dgtg[mIdx]) || 0;
+            const pureHrs = Math.round((dH + nH + cH) * 10) / 10;
+
+            const cxBar = padL + slotW * pos + slotW / 2;
+            const bx = cxBar - barW / 2;
+
+            const hDirect = (dH / yMax) * plotH;
+            const hNckh = (nH / yMax) * plotH;
+            const hConv = (cH / yMax) * plotH;
+
+            let yCursor = baseY;
+            let segs = '';
+            if (hDirect > 0) {
+                yCursor -= hDirect;
+                segs += `<rect x="${bx.toFixed(1)}" y="${yCursor.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(1, hDirect - 0.8).toFixed(1)}" rx="2" fill="${PALETTE.teal}"></rect>`;
+            }
+            if (hNckh > 0) {
+                yCursor -= hNckh;
+                segs += `<rect x="${bx.toFixed(1)}" y="${yCursor.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(1, hNckh - 0.8).toFixed(1)}" rx="2" fill="${PALETTE.coral}"></rect>`;
+            }
+            if (hConv > 0) {
+                yCursor -= hConv;
+                segs += `<rect x="${bx.toFixed(1)}" y="${yCursor.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(1, hConv - 0.8).toFixed(1)}" rx="2" fill="${PALETTE.amber}"></rect>`;
+            }
+
+            // Vạch đánh dấu nhỏ cho tháng có NCTT (tím) hoặc DG/TG (vàng đồng)
+            let markerDots = '';
+            if (nt > 0) markerDots += `<circle cx="${(cxBar - (dg > 0 ? 4.5 : 0)).toFixed(1)}" cy="${(baseY + 23).toFixed(1)}" r="2.7" fill="${PALETTE.purple}"></circle>`;
+            if (dg > 0) markerDots += `<circle cx="${(cxBar + (nt > 0 ? 4.5 : 0)).toFixed(1)}" cy="${(baseY + 23).toFixed(1)}" r="2.7" fill="${PALETTE.gold}"></circle>`;
+
+            trendPts.push({ x: cxBar, y: Math.max(padT, yCursor) });
+            const lbl = isYear ? `T${mIdx + 1}` : `Tháng ${mIdx + 1}`;
             const tip = `<strong>Tháng ${mIdx + 1}/2027</strong><br>Giờ đứng lớp: <strong>${fmtNum(dH, 1)}h</strong><br>NCKH: <strong>${fmtNum(nH, 1)}h</strong><br>Giờ quy đổi: <strong>${fmtNum(cH, 1)}h</strong><br>Tổng giờ chuẩn: <strong>${fmtNum(pureHrs, 1)}h</strong>${nt ? `<br>NCTT: ${fmtNum(nt, 0)} ngày` : ''}${dg ? `<br>DG/TG: ${fmtNum(dg, 0)} lần` : ''}`;
-// ... existing code ...
+
+            barsSVG += `
+                <g class="d2-bar-hit" data-tip="${esc(tip)}">
+                    <rect x="${(cxBar - slotW / 2).toFixed(1)}" y="${padT}" width="${slotW.toFixed(1)}" height="${plotH + 26}" fill="transparent"></rect>
+                    ${segs}
+                    <text x="${cxBar.toFixed(1)}" y="${(baseY + 14).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#475569">${lbl}</text>
+                    ${markerDots}
+                </g>
+            `;
+        });
+
+        const pathD = buildSmoothPath(trendPts);
+        const lineSVG = `
+            <path d="${pathD}" fill="none" stroke="${PALETTE.gold}" stroke-width="2.4" stroke-linecap="round" pointer-events="none"></path>
+            ${trendPts.map(pt => `<circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="3.4" fill="#FFFFFF" stroke="${PALETTE.gold}" stroke-width="2" pointer-events="none"></circle>`).join('')}
+        `;
+
+        return `
+            <div class="d2-card">
+                <div class="d2-card-head">
+                    <div class="d2-card-title">XU HƯỚNG GIỜ CHUẨN THEO THÁNG (2027)</div>
+                    <div class="d2-seg">
+                        <button type="button" class="d2-seg-btn ${monthViewMode === 'h1' ? 'active' : ''}" onclick="dashSetMonthView('h1')">T1–T6</button>
+                        <button type="button" class="d2-seg-btn ${monthViewMode === 'h2' ? 'active' : ''}" onclick="dashSetMonthView('h2')">T7–T12</button>
+                        <button type="button" class="d2-seg-btn ${monthViewMode === 'year' ? 'active' : ''}" onclick="dashSetMonthView('year')">12T</button>
+                    </div>
+                </div>
+                <div class="d2-trend-wrap">
+                    <div class="d2-trend-scroll">
+                        <svg viewBox="0 0 ${svgW} ${svgH}" style="width:100%; min-width:${isYear ? '460px' : '300px'}; height:auto; display:block;">
+                            ${gridSVG}
+                            ${barsSVG}
+                            ${lineSVG}
+                        </svg>
+                    </div>
                     <div class="d2-trend-legend">
                         <span><i class="d2-dot" style="background:${PALETTE.teal};"></i>Đứng lớp</span>
                         <span><i class="d2-dot" style="background:${PALETTE.coral};"></i>NCKH</span>
@@ -1204,7 +2239,7 @@
     }
 
     /**
-     * HÀNG 3.1: LỊCH GIẢNG SẮP TỚI — Băng trượt ngang có nút bấm (◀ ▶) đẩy qua xem tiếp
+     * HÀNG 3.1: LỊCH GIẢNG SẮP TỚI — Băng trượt ngang có nút (◀ ▶) đẩy qua xem tiếp
      */
     function renderUpcomingCardHTML(m, esc) {
         const list = m.upcoming || [];
@@ -1215,11 +2250,13 @@
 
         let bodyHTML = '';
         if (!list.length) {
-            bodyHTML = `<div class="d2-empty">
-                <div style="font-size:20px;">📅</div>
-                <div>Chưa có lịch giảng sắp tới.</div>
-                <div style="font-size:11px;">Vào <strong>LỊCH GIẢNG</strong> để tạo hoặc xem lịch đã ban hành.</div>
-            </div>`;
+            bodyHTML = `
+                <div class="d2-empty">
+                    <div style="font-size:20px;">📅</div>
+                    <div>Chưa có lịch giảng sắp tới.</div>
+                    <div style="font-size:11px;">Vào <strong>LỊCH GIẢNG</strong> để tạo hoặc xem lịch đã ban hành.</div>
+                </div>
+            `;
         } else {
             const slides = [];
             for (let p = 0; p < totalPages; p++) {
@@ -1231,8 +2268,9 @@
                             const click = u.schedId
                                 ? `if(typeof selectSchedule==='function') selectSchedule('${esc(u.schedId)}'); switchTab('schedule');`
                                 : `switchTab('schedule');`;
+                            const tip = `<strong>${esc(u.dateLabel)}</strong>${u.classTag ? ' • ' + esc(u.classTag) : ''}<br>${esc(u.title)}<br>Giảng viên: <strong>${esc(u.lecturer)}</strong>`;
                             return `
-                                <div class="d2-up-card ${cls}" data-tip="${esc(u.dateLabel)}${u.classTag ? ' • ' + esc(u.classTag) : ''}<br><strong>${esc(u.title)}</strong><br>${esc(u.lecturer)}" onclick="${click}">
+                                <div class="d2-up-card ${cls}" data-tip="${esc(tip)}" onclick="${click}">
                                     <div class="d3-up-top">
                                         <span class="d2-up-date">${esc(u.dateLabel)}</span>
                                         <span class="d2-up-badge ${cls}">${esc(u.statusLabel)}</span>
@@ -1291,7 +2329,7 @@
 
     /**
      * HÀNG 3.2: THỐNG KÊ CHI TIẾT — Thanh đo đa sắc các hạng mục đầu việc
-     * (Trưởng Khoa: Toàn Khoa 13 GV; Giảng viên: Chỉ số liệu cá nhân)
+     * (Trưởng Khoa: Toàn Khoa 13 GV; Giảng viên: Chỉ xem số liệu cá nhân)
      */
     function renderRankingCardHTML(m, esc) {
         if (!m.isHeadScope) {
@@ -1325,14 +2363,22 @@
 
         const list = staffExpanded ? m.staffRows : m.staffRows.slice(0, 5);
         const maxHrs = Math.max(10, ...m.staffRows.map(r => r.total));
+        const maxNctt = Math.max(1, ...m.staffRows.map(r => r.nctt));
+        const maxDgtg = Math.max(1, ...m.staffRows.map(r => r.dgtg));
 
         return `
             <div class="d2-card">
                 <div class="d2-card-head">
                     <div class="d2-card-title">THỐNG KÊ CHI TIẾT (TOÀN KHOA)</div>
-                    <div class="d2-seg" title="Giờ tự nhập luôn được ghi nhận ngay; bộ lọc này chỉ áp dụng cho Lịch giảng">
-                        <button type="button" class="d2-seg-btn ${staffScopeMode === 'all' ? 'active' : ''}" onclick="dashSetStaffScope('all')">Tất cả</button>
-                        <button type="button" class="d2-seg-btn ${staffScopeMode === 'approved' ? 'active' : ''}" onclick="dashSetStaffScope('approved')">Lịch đã duyệt</button>
+                    <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                        <div class="d2-seg" title="Sắp xếp danh sách giảng viên">
+                            <button type="button" class="d2-seg-btn ${staffSortMode === 'total' ? 'active' : ''}" onclick="dashSetStaffSort('total')">Giờ ↓</button>
+                            <button type="button" class="d2-seg-btn ${staffSortMode === 'id' ? 'active' : ''}" onclick="dashSetStaffSort('id')">GV01–13</button>
+                        </div>
+                        <div class="d2-seg" title="Giờ tự nhập luôn được ghi nhận ngay; bộ lọc này chỉ áp dụng cho Lịch giảng">
+                            <button type="button" class="d2-seg-btn ${staffScopeMode === 'all' ? 'active' : ''}" onclick="dashSetStaffScope('all')">Tất cả</button>
+                            <button type="button" class="d2-seg-btn ${staffScopeMode === 'approved' ? 'active' : ''}" onclick="dashSetStaffScope('approved')">Đã duyệt</button>
+                        </div>
                     </div>
                 </div>
                 <div class="d3-stack-legend">
@@ -1347,21 +2393,37 @@
                         const wDirect = (r.direct / maxHrs) * 100;
                         const wConvert = (r.convert / maxHrs) * 100;
                         const wNckh = (r.nckh / maxHrs) * 100;
-                        const tip = `<strong>${esc(r.name)}</strong><br>🟦 Giờ đứng lớp: <strong>${fmtNum(r.direct, 1)}h</strong><br>🟨 Giờ quy đổi: <strong>${fmtNum(r.convert, 1)}h</strong><br>🟧 NCKH: <strong>${fmtNum(r.nckh, 1)}h</strong><br>🟪 NCTT: <strong>${fmtNum(r.nctt, 0)} ngày</strong><br>🏅 Dự giờ &amp; TG: <strong>${fmtNum(r.dgtg, 0)} lần</strong><br><em>Tổng giờ chuẩn: ${fmtNum(r.total, 1)}h</em>`;
+                        const wNctt = Math.min(100, (r.nctt / maxNctt) * 100);
+                        const wDgtg = Math.min(100, (r.dgtg / maxDgtg) * 100);
+                        const tip = `<strong>${esc(r.name)}</strong><br>• Giờ đứng lớp: <strong>${fmtNum(r.direct, 1)}h</strong><br>• Giờ quy đổi: <strong>${fmtNum(r.convert, 1)}h</strong><br>• NCKH: <strong>${fmtNum(r.nckh, 1)}h</strong><br>• NCTT: <strong>${fmtNum(r.nctt, 0)} ngày</strong><br>• Dự giờ &amp; TG: <strong>${fmtNum(r.dgtg, 0)} lần</strong><br><em>Tổng giờ chuẩn: ${fmtNum(r.total, 1)}h</em>`;
                         return `
                             <div class="d3-stack-row" data-tip="${esc(tip)}" onclick="switchTab('staff')">
                                 <div class="d3-stack-top">
                                     <div class="d2-rank-name">${esc(r.name)}</div>
                                     <div class="d3-stack-metrics">
                                         <span class="d3-mini-pill is-nctt" title="NCTT">${fmtNum(r.nctt, 0)}n</span>
-                                        <span class="d3-mini-pill is-dgtg" title="Dự giờ & Thao giảng">${fmtNum(r.dgtg, 0)}l</span>
+                                        <span class="d3-mini-pill is-dgtg" title="Dự giờ &amp; Thao giảng">${fmtNum(r.dgtg, 0)}l</span>
                                         <span class="d2-rank-hours">${fmtNum(r.total, 0)}h</span>
                                     </div>
                                 </div>
-                                <div class="d3-stack-track">
+                                <div class="d3-stack-track" title="Thanh giờ chuẩn: Đứng lớp + Quy đổi + NCKH">
                                     ${wDirect > 0 ? `<div class="d3-stack-seg" style="width:${wDirect.toFixed(2)}%; background:${PALETTE.teal};"></div>` : ''}
                                     ${wConvert > 0 ? `<div class="d3-stack-seg" style="width:${wConvert.toFixed(2)}%; background:${PALETTE.amber};"></div>` : ''}
                                     ${wNckh > 0 ? `<div class="d3-stack-seg" style="width:${wNckh.toFixed(2)}%; background:${PALETTE.coral};"></div>` : ''}
+                                </div>
+                                <div class="d3-subbar-grid">
+                                    <div class="d3-subbar-item">
+                                        <span class="d3-subbar-lbl" style="color:#6D28D9;">NCTT</span>
+                                        <div class="d3-subbar-track">
+                                            <div class="d3-subbar-fill" style="width:${wNctt.toFixed(1)}%; background:${PALETTE.purple};"></div>
+                                        </div>
+                                    </div>
+                                    <div class="d3-subbar-item">
+                                        <span class="d3-subbar-lbl" style="color:#8A6808;">DG/TG</span>
+                                        <div class="d3-subbar-track">
+                                            <div class="d3-subbar-fill" style="width:${wDgtg.toFixed(1)}%; background:${PALETTE.gold};"></div>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         `;
@@ -1379,12 +2441,15 @@
     }
 
     /**
-     * HÀNG 4: SƠ ĐỒ QUY TRÌNH ĐIỀU HÀNH KHÉP KÍN (4 bước chuẩn theo yêu cầu)
-     * Chỉ phê duyệt Lịch giảng của Phó Trưởng khoa; giờ tự nhập ghi nhận tự động
+     * HÀNG 4: SƠ ĐỒ QUY TRÌNH ĐIỀU HÀNH KHÉP KÍN
+     * (Soạn Lịch giảng → Quét trùng → Ký/Phê duyệt → Xem Biểu mẫu chuẩn)
      */
     function renderRow4WorkflowHTML(m, esc) {
         const conflictCnt = m.schedCounts.conflicts;
         const pendSchedCnt = m.pendingSchedulesCount;
+        const step3Click = m.isHeadScope
+            ? `event.stopPropagation(); if(typeof toggleHeadNotif==='function') toggleHeadNotif(event);`
+            : `switchTab('schedule');`;
 
         return `
             <div class="d2-card">
@@ -1415,7 +2480,7 @@
 
                     <div class="d2-flow-arrow">›</div>
 
-                    <button type="button" class="d2-step ${pendSchedCnt > 0 ? 's-amber' : 's-green'}" onclick="if(typeof toggleHeadNotif==='function') toggleHeadNotif(event);">
+                    <button type="button" class="d2-step ${pendSchedCnt > 0 ? 's-amber' : 's-green'}" onclick="${step3Click}">
                         <span class="d2-step-num">3</span>
                         <div class="d2-step-info">
                             <div class="d2-step-name">Ký/Phê duyệt</div>
@@ -1440,7 +2505,7 @@
     }
 
     // =========================================================================
-    // 6. KẾT NỐI TƯƠNG TÁC (TOOLTIP, DONUT & VUỐT TRƯỢT LỊCH GIẢNG SẮP TỚI)
+    // 7. KẾT NỐI TƯƠNG TÁC (TOOLTIP, DONUT HOVER & BĂNG TRƯỢT VUỐT NGANG)
     // =========================================================================
     function applyUpcomingCarouselTransform() {
         const track = document.getElementById('d3-up-track');
@@ -1464,8 +2529,7 @@
     }
 
     function dashUpcomingGo(pageIdx) {
-        const next = Math.max(0, Math.min(upcomingTotalPages - 1, Number(pageIdx) || 0));
-        upcomingPage = next;
+        upcomingPage = Math.max(0, Math.min(upcomingTotalPages - 1, Number(pageIdx) || 0));
         applyUpcomingCarouselTransform();
     }
 
@@ -1487,7 +2551,34 @@
     }
 
     function bindInteractions() {
-// ... existing code ...
+        const root = document.getElementById('dash-visual-root');
+        if (!root) return;
+
+        // Tooltip chung cho mọi phần tử có thuộc tính data-tip
+        root.querySelectorAll('[data-tip]').forEach(el => {
+            el.addEventListener('mouseenter', (ev) => {
+                const html = el.getAttribute('data-tip');
+                if (html) showTooltip(html, ev.clientX, ev.clientY);
+            });
+            el.addEventListener('mousemove', (ev) => {
+                moveTooltip(ev.clientX, ev.clientY);
+            });
+            el.addEventListener('mouseleave', hideTooltip);
+        });
+
+        // Hiệu ứng cập nhật số ở tâm biểu đồ Donut khi rê chuột vào từng miếng màu
+        const cVal = root.querySelector('.d2-donut-center-val');
+        const cLbl = root.querySelector('.d2-donut-center-lbl');
+        const defVal = cVal ? (cVal.getAttribute('data-def') || '0') : '0';
+        const defLbl = cLbl ? (cLbl.getAttribute('data-def') || 'GIỜ CHUẨN') : 'GIỜ CHUẨN';
+
+        root.querySelectorAll('.d2-donut-slice').forEach(el => {
+            el.addEventListener('mouseenter', () => {
+                if (cVal && cLbl) {
+                    cVal.textContent = el.getAttribute('data-cval') || defVal;
+                    cLbl.textContent = (el.getAttribute('data-clbl') || defLbl).toUpperCase();
+                }
+            });
             el.addEventListener('mouseleave', () => {
                 if (cVal && cLbl) {
                     cVal.textContent = defVal;
@@ -1500,7 +2591,7 @@
     }
 
     // =========================================================================
-    // 7. VẼ TOÀN BỘ 4 HÀNG DASHBOARD & CÁC HÀM ĐIỀU KHIỂN
+    // 8. VẼ TOÀN BỘ 4 HÀNG DASHBOARD & CÁC HÀM ĐIỀU KHIỂN
     // =========================================================================
     function renderDashboard() {
         const APP = window.KHOA_APP;
@@ -1509,21 +2600,20 @@
 
         isRendering = true;
         try {
-            // Đảm bảo mọi đầu việc tự nhập cá nhân luôn được ghi nhận tự động
+            // Đảm bảo toàn bộ đầu việc tự nhập cá nhân luôn ở trạng thái đã ghi nhận
             autoApproveAllPersonalLogs(APP, false);
             patchLogsNoApprovalUI();
+            patchHeadNotifNoPersonalLogs();
 
             const esc = APP.esc;
             const curUser = APP.getCurrentUser();
             const isHeadScope = isHeadOverviewScope(APP, curUser);
 
-            // Luôn giữ đúng câu phụ đề người dùng chốt
             const ovSub = document.getElementById('ov-subtitle');
             if (ovSub && ovSub.textContent !== OVERVIEW_SUBTITLE_TEXT) {
                 ovSub.textContent = OVERVIEW_SUBTITLE_TEXT;
             }
 
-            // Đồng bộ nút & dải cảnh báo Xem thử mẫu
             const btnDemo = document.getElementById('btn-dash-demo-toggle');
             const demoBanner = document.getElementById('dash-demo-banner');
             if (btnDemo) {
@@ -1576,24 +2666,77 @@
                 : '📊 Đã quay về hiển thị số liệu thật của Khoa.');
         }
     }
-// ... existing code ...
+
+    function dashSetMonthView(mode) {
+        if (mode !== 'h1' && mode !== 'h2' && mode !== 'year') return;
+        monthViewMode = mode;
+        hideTooltip();
+        renderDashboard();
+    }
+
+    function dashSetStaffScope(mode) {
+        if (mode !== 'all' && mode !== 'approved') return;
+        staffScopeMode = mode;
+        hideTooltip();
+        renderDashboard();
+    }
+
+    function dashSetStaffSort(mode) {
+        if (mode !== 'total' && mode !== 'id') return;
+        staffSortMode = mode;
+        hideTooltip();
+        renderDashboard();
+    }
+
+    function dashToggleStaffExpand() {
+        staffExpanded = !staffExpanded;
+        hideTooltip();
+        renderDashboard();
+    }
+
+    // =========================================================================
+    // 9. KHỞI CHẠY & GẮN WRAPPER AN TOÀN VÀO window.KHOA_APP
+    // =========================================================================
+    function initDashboardAddon() {
+        if (isInitialized) return;
+        const APP = window.KHOA_APP;
+        if (!APP || typeof APP.getState !== 'function' || !APP.getState()) {
+            initAttempts++;
+            if (initAttempts <= 40) {
+                setTimeout(initDashboardAddon, 200);
+            } else {
+                console.warn('[addon-dashboard.js v3] Chưa tìm thấy KHOA_APP sau 8 giây chờ.');
+            }
+            return;
+        }
+        isInitialized = true;
+
+        injectDashboardStyles();
+        ensureDashboardDOM();
+
         Object.assign(window, {
             dashToggleDemo,
             dashSetMonthView,
             dashSetStaffScope,
+            dashSetStaffSort,
             dashToggleStaffExpand,
             dashUpcomingMove,
             dashUpcomingGo,
             renderDashboard
         });
 
-        // Chặn luồng yêu cầu phê duyệt cho công việc tự nhập cá nhân (tự động ghi nhận ngay)
+        // Chặn yêu cầu phê duyệt đối với công việc tự nhập cá nhân (tự động ghi nhận ngay)
         if (typeof window.saveLog === 'function' && !window.saveLog.__wrappedNoApproveV3) {
             const origSaveLog = window.saveLog;
             const wrappedSaveLog = function () {
                 const res = origSaveLog.apply(this, arguments);
-                autoApproveAllPersonalLogs(APP, true);
+                const changed = autoApproveAllPersonalLogs(APP, false);
+                if (changed && typeof APP.saveState === 'function') {
+                    isAutoApprovingLogs = true;
+                    try { APP.saveState(); } finally { isAutoApprovingLogs = false; }
+                }
                 patchLogsNoApprovalUI();
+                patchHeadNotifNoPersonalLogs();
                 scheduleRender(45);
                 return res;
             };
@@ -1606,6 +2749,7 @@
                 const wrappedNoOp = function () {
                     autoApproveAllPersonalLogs(APP, true);
                     patchLogsNoApprovalUI();
+                    patchHeadNotifNoPersonalLogs();
                     scheduleRender(45);
                     if (APP && APP.showToast) {
                         APP.showToast('✅ Công việc tự nhập cá nhân được tự động ghi nhận, không cần Trưởng Khoa phê duyệt.');
@@ -1616,7 +2760,19 @@
             }
         });
 
-        // Làm mới biểu đồ mỗi khi chuyển tab hoặc thao tác dữ liệu
+        // Bọc toggleHeadNotif để ẩn các dòng duyệt giờ tự nhập mỗi khi mở chuông
+        if (typeof window.toggleHeadNotif === 'function' && !window.toggleHeadNotif.__wrappedDashV3) {
+            const origToggleNotif = window.toggleHeadNotif;
+            const wrappedToggleNotif = function () {
+                const res = origToggleNotif.apply(this, arguments);
+                setTimeout(patchHeadNotifNoPersonalLogs, 15);
+                return res;
+            };
+            wrappedToggleNotif.__wrappedDashV3 = true;
+            window.toggleHeadNotif = wrappedToggleNotif;
+        }
+
+        // Làm mới Dashboard mỗi khi chuyển tab hoặc thay đổi dữ liệu/tài khoản
         ['renderAll', 'renderLogs', 'switchTab', 'deleteLog', 'setScheduleStatus', 'authDoLogin', 'authLogout', 'approvePasswordReset', 'techImpersonateUser'].forEach(fnName => {
             const orig = window[fnName];
             if (typeof orig === 'function' && !orig.__wrappedDashV3) {
@@ -1627,12 +2783,15 @@
                     if (scrollWrap && tab) {
                         scrollWrap.classList.toggle('dash-cream-bg', tab.classList.contains('active'));
                     }
-                    if (fnName === 'authDoLogin' || fnName === 'techImpersonateUser') {
+                    if (fnName === 'authDoLogin' || fnName === 'techImpersonateUser' || fnName === 'authLogout') {
                         upcomingPage = 0;
                         staffExpanded = false;
                     }
                     if (fnName === 'renderLogs' || fnName === 'switchTab' || fnName === 'renderAll') {
-                        setTimeout(patchLogsNoApprovalUI, 25);
+                        setTimeout(() => {
+                            patchLogsNoApprovalUI();
+                            patchHeadNotifNoPersonalLogs();
+                        }, 25);
                     }
                     scheduleRender(45);
                     return res;
@@ -1642,7 +2801,7 @@
             }
         });
 
-        // Tự cập nhật ngay khi dữ liệu thật từ Google Sheets vừa nạp xong
+        // Tự cập nhật ngay khi #ov-progress-list vừa nhận số liệu thật từ Google Sheets
         const progList = document.getElementById('ov-progress-list');
         if (progList && typeof MutationObserver !== 'undefined') {
             const obs = new MutationObserver(() => {
@@ -1660,15 +2819,25 @@
             obsLogs.observe(logsBody, { childList: true });
         }
 
+        // Theo dõi Chuông thông báo để luôn ẩn mục duyệt giờ tự nhập (giữ nguyên Quên mật khẩu & Lịch giảng)
+        const notifList = document.getElementById('head-notif-list');
+        if (notifList && typeof MutationObserver !== 'undefined') {
+            const obsNotif = new MutationObserver(() => {
+                if (!isPatchingBell) setTimeout(patchHeadNotifNoPersonalLogs, 20);
+            });
+            obsNotif.observe(notifList, { childList: true });
+        }
+
         const scrollWrap = document.getElementById('shell-scroll');
         if (scrollWrap) scrollWrap.addEventListener('scroll', hideTooltip, { passive: true });
         window.addEventListener('scroll', hideTooltip, { passive: true });
 
-        // Đồng bộ trạng thái đã ghi nhận cho các log cũ đang "Chờ duyệt" nếu có (1 lần khi mở)
+        // Đồng bộ trạng thái đã ghi nhận cho các log cũ đang "Chờ duyệt" (nếu có) 1 lần khi mở trang
         if (autoApproveAllPersonalLogs(APP, true)) {
             if (typeof window.renderAll === 'function') window.renderAll();
         }
         patchLogsNoApprovalUI();
+        patchHeadNotifNoPersonalLogs();
         scheduleRender(80);
     }
 
