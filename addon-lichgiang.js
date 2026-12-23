@@ -43,16 +43,16 @@
  *     patchScheduleCardsBadges() bị cắt dở; xóa đoạn obsUser.observe() thừa cuối
  *     installCore13Wrappers(); xóa khối CSS thừa sau @keyframes lgCloudSpin và
  *     tách @media (max-width: 395px) ra ngoài để tên GV không bị cắt trên máy nhỏ.
+ * 17. (v6.6) Vá dứt điểm lỗi ReferenceError do thiếu 8 biến trạng thái đầu tệp
+ *     (isInitialized, initAttempts, isDraggingSplit, selectedSessionIdxs,
+ *     lastCheckedSessionIdx, dragSessionIdxs, autoKeepDatesOnMove, autoDragLessonGroup)
+ *     khiến trình duyệt dừng chạy ngay khi vừa vào initCore13Addon().
  * =========================================================================
  */
 (function () {
     'use strict';
 
-    const VERSION_TAG = '6.5';
-    const PDFJS_CDN_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
-    const PDFJS_WORKER_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-
-    const SUBTITLE_PERM_TEXT = 'Chỉ GV được phân quyền mới chỉnh sửa được Lịch';
+    const VERSION_TAG = '6.6';
     const EDITOR_PANEL_TITLE = 'KHÔNG GIAN SOẠN LỊCH GIẢNG';
     const PDF_BTN_TEXT = '📄 Nhập lịch có sẵn - PDF';
     const PDF_SHORT_LABEL = 'Lịch có sẵn (PDF)';
@@ -76,6 +76,16 @@
     let myWeekMondayISO = '';
     let mySchedDisplayMode = 'week'; // 'week' | 'list'
     let a4ColObserver = null;
+
+    // Trạng thái khởi tạo, kéo khung A4 & chọn/kéo thả cụm buổi giảng (vá ReferenceError v6.6)
+    let isInitialized = false;
+    let initAttempts = 0;
+    let isDraggingSplit = false;
+    let selectedSessionIdxs = new Set();
+    let lastCheckedSessionIdx = null;
+    let dragSessionIdxs = [];
+    let autoKeepDatesOnMove = true;
+    let autoDragLessonGroup = true;
 
     // Khôi phục tỷ lệ chia 2 khung Soạn ↔ A4 đã lưu
     try {
