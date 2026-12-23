@@ -1,14 +1,14 @@
 /**
  * =========================================================================
- * GÓI MỞ RỘNG: TRANG TỔNG QUAN TRỰC QUAN — DASHBOARD 2027 (addon-dashboard.js — v3.2)
+ * GÓI MỞ RỘNG: TRANG TỔNG QUAN TRỰC QUAN — DASHBOARD 2027 (addon-dashboard.js — v3.3)
  * Khoa Xây dựng Đảng — Trường Chính trị tỉnh Gia Lai (Năm công tác 2027)
  * =========================================================================
- * Bản cập nhật v3.2:
- *   - Dọn sạch toàn bộ hàm trùng lặp & hàm biểu đồ Donut dư từ bản cũ.
- *   - Bổ sung bộ icon SVG trang trí & hiệu ứng nền nhẹ tinh tế cho 4 ô KPI.
- *   - Sắp xếp lại thành lưới 2 cột cân đối chiều cao (đỉnh & đáy thẳng hàng):
- *       + Hàng trên cùng: 4 ô KPI tổng hợp giờ (Giờ đứng lớp | Giờ quy đổi trong ô GD).
- *       + Cột trái (3 khối xếp dọc):
+ * Bản vá v3.3:
+ *   - Khôi phục đầy đủ Phần 5 & Phần 6 bị thiếu ở v3.2:
+ *       renderMiniRingSVG, autoApproveAllPersonalLogs, patchLogsNoApprovalUI,
+ *       patchHeadNotifNoPersonalLogs, computeRealMetrics, buildDemoMetrics.
+ *   - Chốt an toàn chống trắng màn hình: chỉ ẩn giao diện cũ (.dash-ready)
+ *     SAU KHI Dashboard mới đã vẽ xong không có lỗi.
  *           1. LỊCH GIẢNG SẮP TỚI (băng trượt ◀ ▶, 3 thẻ gọn/trang + thống kê kho lịch)
  *           2. TIẾN ĐỘ 4 ĐẦU VIỆC (QĐ988) (kèm thanh hoàn thành trung bình)
  *           3. XU HƯỚNG GIỜ CHUẨN THEO THÁNG (2027) (cột chồng + số trên cột + đường cong)
@@ -104,9 +104,9 @@
                 color: #6B6258;
             }
 
-            /* Ẩn giao diện phẳng cũ nhưng giữ nguyên trong DOM để đọc định mức gốc */
-            #tab-overview > .kpi-strip,
-            #tab-overview > .grid-2 {
+            /* Ẩn giao diện phẳng cũ CHỈ KHI Dashboard mới đã vẽ xong (tránh trắng màn hình) */
+            #tab-overview.dash-ready > .kpi-strip,
+            #tab-overview.dash-ready > .grid-2 {
                 display: none !important;
             }
 
@@ -2378,6 +2378,646 @@
     }
 
     // =========================================================================
+    // 5. VÒNG TRÒN TIẾN ĐỘ MINI & TỰ ĐỘNG GHI NHẬN GIỜ TỰ NHẬP (KHÔNG CHỜ DUYỆT)
+    // =========================================================================
+    /**
+     * Vẽ vòng tròn tiến độ SVG 54x54 kèm tỷ lệ % ở tâm
+     */
+    function renderMiniRingSVG(pct, color) {
+        const raw = Number(pct);
+        const safePct = isFinite(raw) ? Math.max(0, raw) : 0;
+        const clamped = Math.min(100, safePct);
+        const r = 21;
+        const circ = 2 * Math.PI * r;
+        const offset = circ * (1 - clamped / 100);
+        const label = safePct >= 100 ? `${Math.round(safePct)}%` : `${fmtNum(safePct, 1)}%`;
+        const fontSize = label.length >= 5 ? 9.5 : 10.5;
+        return `
+            <svg class="d2-kpi-ring" viewBox="0 0 54 54" aria-hidden="true">
+                <circle cx="27" cy="27" r="${r}" fill="none" stroke="#EFEAE0" stroke-width="5.2"></circle>
+                <circle class="d2-kpi-ring-arc" cx="27" cy="27" r="${r}" fill="none"
+                    stroke="${color || PALETTE.teal}" stroke-width="5.2" stroke-linecap="round"
+                    stroke-dasharray="${circ.toFixed(2)}"
+                    stroke-dashoffset="${offset.toFixed(2)}"
+                    transform="rotate(-90 27 27)"></circle>
+                <text x="27" y="30.5" text-anchor="middle" font-size="${fontSize}" font-weight="800" fill="${color || '#0F172A'}">${label}</text>
+            </svg>
+        `;
+    }
+
+    /**
+     * Tự động chuyển toàn bộ bản ghi Tự nhập giờ cá nhân sang "Đã duyệt" (Đã ghi nhận)
+     * để Trưởng Khoa CHỈ phê duyệt Lịch giảng của Phó Trưởng khoa được phân quyền.
+     */
+    function autoApproveAllPersonalLogs(APP, persist) {
+        if (isAutoApprovingLogs || !APP || typeof APP.getState !== 'function') return false;
+        const st = APP.getState();
+        if (!st || !Array.isArray(st.logs)) return false;
+
+        let changed = false;
+        st.logs.forEach(lg => {
+            if (lg && lg.status !== 'Đã duyệt') {
+                lg.status = 'Đã duyệt';
+                lg.autoApproved = true;
+                changed = true;
+            }
+        });
+
+        if (changed && persist && typeof APP.saveState === 'function') {
+            isAutoApprovingLogs = true;
+            try {
+                APP.saveState();
+            } catch (err) {
+                console.warn('[addon-dashboard.js v3.3] Không lưu được trạng thái tự ghi nhận:', err);
+            } finally {
+                isAutoApprovingLogs = false;
+            }
+        }
+        return changed;
+    }
+
+    /**
+     * Cập nhật bảng Tự nhập giờ cá nhân: hiển thị "Đã ghi nhận" & ẩn nút phê duyệt cũ
+     */
+    function patchLogsNoApprovalUI() {
+        const tbody = document.getElementById('logs-table-body');
+        if (!tbody) return;
+
+        tbody.querySelectorAll('tr').forEach(tr => {
+            // Đổi nhãn trạng thái "Chờ duyệt" / "Đã duyệt" sang "Đã ghi nhận"
+            tr.querySelectorAll('.badge').forEach(b => {
+                const txt = (b.textContent || '').trim();
+                if (/^(chờ duyệt|đã duyệt)$/i.test(txt)) {
+                    b.textContent = 'Đã ghi nhận';
+                    b.className = 'badge badge-green';
+                    b.style.cursor = 'default';
+                    b.removeAttribute('onclick');
+                }
+            });
+
+            // Ẩn nút duyệt giờ tự nhập (giữ nguyên nút Sửa và Xóa)
+            tr.querySelectorAll('button').forEach(btn => {
+                const oc = btn.getAttribute('onclick') || '';
+                const tt = btn.getAttribute('title') || '';
+                if (/toggleLogStatus|quickApproveLog/i.test(oc) || /phê duyệt|duyệt nhanh|chuyển trạng thái/i.test(tt)) {
+                    btn.style.display = 'none';
+                }
+            });
+        });
+    }
+
+    /**
+     * Ẩn các dòng phê duyệt giờ tự nhập trên Chuông thông báo 🔔
+     * (giữ nguyên hoàn toàn Lịch giảng trình ký, cảnh báo trùng & Yêu cầu Quên mật khẩu)
+     */
+    function patchHeadNotifNoPersonalLogs() {
+        if (isPatchingBell) return;
+        const listEl = document.getElementById('head-notif-list');
+        const badge = document.getElementById('head-notif-badge');
+        if (!listEl || !badge) return;
+
+        isPatchingBell = true;
+        try {
+            const isPersonalLogText = (str) => {
+                const t = String(str || '');
+                if (/mật khẩu|lịch giảng|trùng|giáo án|slide/i.test(t)) return false;
+                return /tự nhập|nhật ký|đầu việc|chờ duyệt giờ|quickApproveLog|toggleLogStatus|switchTab\(['"]logs['"]\)/i.test(t);
+            };
+
+            // Ẩn các mục duyệt giờ tự nhập cá nhân
+            listEl.querySelectorAll('.notif-item').forEach(item => {
+                if (item.closest('.auth-reset-notif-node')) return;
+                const oc = item.getAttribute('onclick') || '';
+                const inner = item.innerHTML || '';
+                const txt = item.textContent || '';
+                if (isPersonalLogText(oc) || isPersonalLogText(inner) || isPersonalLogText(txt)) {
+                    item.style.display = 'none';
+                }
+            });
+
+            // Ẩn tiêu đề nhóm duyệt giờ tự nhập cá nhân
+            listEl.querySelectorAll('.notif-group-hdr').forEach(hdr => {
+                if (hdr.closest('.auth-reset-notif-node')) return;
+                if (isPersonalLogText(hdr.textContent || '')) {
+                    hdr.style.display = 'none';
+                }
+            });
+
+            // Tính lại số thông báo thực tế đang hiển thị
+            let baseVisible = 0;
+            let resetVisible = 0;
+            listEl.querySelectorAll('.notif-item').forEach(item => {
+                if (item.style.display === 'none') return;
+                if (item.closest('.auth-reset-notif-node')) resetVisible++;
+                else baseVisible++;
+            });
+
+            const total = baseVisible + resetVisible;
+            badge.setAttribute('data-base-cnt', String(baseVisible));
+            badge.textContent = total > 99 ? '99+' : String(total);
+            badge.classList.toggle('show', total > 0);
+
+            const emptyNode = listEl.querySelector('.notif-empty');
+            if (total === 0) {
+                if (!emptyNode) {
+                    const div = document.createElement('div');
+                    div.className = 'notif-empty';
+                    div.textContent = 'Không có thông báo mới. Giờ tự nhập cá nhân đã được tự động ghi nhận.';
+                    listEl.appendChild(div);
+                }
+            } else if (emptyNode) {
+                emptyNode.remove();
+            }
+        } finally {
+            isPatchingBell = false;
+        }
+    }
+
+    // =========================================================================
+    // 6. TÍNH TOÁN SỐ LIỆU THẬT TỪ KHOA_APP & SỐ LIỆU MẪU MINH HỌA
+    // =========================================================================
+    /**
+     * Đọc định mức tham chiếu từ khung #ov-progress-list gốc của index.html (nếu có)
+     */
+    function parseDomProgressQuotas() {
+        const res = { gd: 0, nckh: 0, nctt: 0, dgtg: 0 };
+        const wrap = document.getElementById('ov-progress-list');
+        if (!wrap) return res;
+        wrap.querySelectorAll('.progress-item .progress-top').forEach(top => {
+            const text = (top.textContent || '').trim();
+            const m = text.match(/([\d.,]+)\s*\/\s*([\d.,]+)/);
+            if (!m) return;
+            const qVal = parseVNNumber(m[2]);
+            if (qVal <= 0) return;
+            if (/giảng dạy|giờ giảng/i.test(text)) res.gd = qVal;
+            else if (/nckh|nghiên cứu khoa học/i.test(text)) res.nckh = qVal;
+            else if (/nctt|thực tế/i.test(text)) res.nctt = qVal;
+            else if (/dự giờ|thao giảng/i.test(text)) res.dgtg = qVal;
+        });
+        return res;
+    }
+
+    /**
+     * Lấy định mức năm của từng giảng viên (tương thích mọi cấu trúc field của index.html)
+     */
+    function getLecturerQuotas(gv) {
+        const isGvc = /\bGVC\b/i.test(String((gv && gv.rank) || '')) || /\bGVC\b/i.test(String((gv && gv.name) || ''));
+        const isHead = !!(gv && gv.isHead);
+        const isVice = !!(gv && /phó trưởng khoa/i.test(String(gv.role || '')));
+        const ratioRaw = Number(gv && (gv.ratio !== undefined ? gv.ratio : gv.rate));
+        const ratio = (isFinite(ratioRaw) && ratioRaw > 0)
+            ? (ratioRaw > 2 ? ratioRaw / 100 : ratioRaw)
+            : (isHead ? 0.75 : (isVice ? 0.85 : 1));
+
+        const qObj = (gv && typeof gv.quota === 'object' && gv.quota)
+            ? gv.quota
+            : ((gv && typeof gv.quotas === 'object' && gv.quotas) ? gv.quotas : {});
+
+        const pickNum = (vals, fallback) => {
+            for (let i = 0; i < vals.length; i++) {
+                const n = Number(vals[i]);
+                if (isFinite(n) && n > 0) return n;
+            }
+            return fallback;
+        };
+
+        const gdDef = Math.round((isGvc ? 290 : 270) * ratio * 10) / 10;
+        const nckhDef = Math.round((isGvc ? 290 : 200) * ratio * 10) / 10;
+        const ncttDef = isGvc ? 12 : 15;
+        const dgtgDef = isHead ? 2 : 3;
+
+        const gd = pickNum([gv && gv.directQuota, gv && gv.quotaGD, gv && gv.quotaTeaching, gv && gv.gdQuota, qObj.gd, qObj.direct, qObj.teaching], gdDef);
+        const nckh = pickNum([gv && gv.nckhQuota, gv && gv.quotaNCKH, qObj.nckh], nckhDef);
+        const nctt = pickNum([gv && gv.ncttQuota, gv && gv.quotaNCTT, qObj.nctt], ncttDef);
+        const dgPart = Number(gv && (gv.dgQuota !== undefined ? gv.dgQuota : qObj.dg));
+        const tgPart = Number(gv && (gv.tgQuota !== undefined ? gv.tgQuota : qObj.tg));
+        const dgtgSum = (isFinite(dgPart) ? dgPart : 0) + (isFinite(tgPart) ? tgPart : 0);
+        const dgtg = pickNum([gv && gv.dgtgQuota, gv && gv.quotaDGTG, dgtgSum > 0 ? dgtgSum : 0, qObj.dgtg], dgtgDef);
+
+        return { gd, nckh, nctt, dgtg };
+    }
+
+    /**
+     * Tổng hợp toàn bộ số liệu thật từ state của KHOA_APP
+     * - Trưởng Khoa (GV01): tổng hợp Toàn Khoa (13 GV cơ hữu)
+     * - Giảng viên thường / Phó Trưởng khoa: chỉ tổng hợp số liệu cá nhân của chính mình
+     */
+    function computeRealMetrics(APP) {
+        const st = APP.getState() || {};
+        const curUser = APP.getCurrentUser();
+        const isHeadScope = isHeadOverviewScope(APP, curUser);
+        const allLecturers = Array.isArray(st.lecturers) ? st.lecturers : [];
+        const coreLecturers = allLecturers.filter(l => l && !ADJUNCT_IDS.has(l.id) && !/kiêm giảng/i.test(String(l.role || '')));
+        const coreIds = new Set(coreLecturers.map(l => l.id));
+        const scopedLecturers = isHeadScope
+            ? coreLecturers
+            : (curUser ? [curUser] : []);
+        const scopedIds = new Set(scopedLecturers.map(l => l.id));
+
+        const pureNameToGv = {};
+        coreLecturers.forEach(l => {
+            const p = extractPureName(l.name);
+            if (p) pureNameToGv[p] = l;
+        });
+
+        const staffMap = {};
+        coreLecturers.forEach(l => {
+            staffMap[l.id] = {
+                id: l.id,
+                name: formatDisplayLecturer(l, true),
+                direct: 0,
+                convert: 0,
+                nckh: 0,
+                nctt: 0,
+                dgtg: 0,
+                total: 0
+            };
+        });
+
+        const monthly = {
+            direct: new Array(12).fill(0),
+            nckh: new Array(12).fill(0),
+            convert: new Array(12).fill(0),
+            nctt: new Array(12).fill(0),
+            dgtg: new Array(12).fill(0)
+        };
+
+        let directHours = 0;
+        let directSessions = 0;
+        let convertHours = 0;
+        let examHours = 0;
+        let otherConvertHours = 0;
+        let nckhHours = 0;
+        let nckhCount = 0;
+        let ncttDays = 0;
+        let ncttTrips = 0;
+        let dgCount = 0;
+        let tgCount = 0;
+
+        const todayISO = (typeof APP.formatDateLocalISO === 'function')
+            ? APP.formatDateLocalISO(new Date())
+            : new Date().toISOString().slice(0, 10);
+
+        const schedCounts = { total: 0, approved: 0, pending: 0, draft: 0, conflicts: 0 };
+        const upcomingPool = [];
+        const allSchedules = Array.isArray(st.schedules) ? st.schedules : [];
+
+        allSchedules.forEach(sc => {
+            if (!sc) return;
+            const sessions = Array.isArray(sc.sessions) ? sc.sessions : [];
+            const hasMySession = sessions.some(s => {
+                const gv = pureNameToGv[extractPureName(s && s.lecturer)];
+                return gv && scopedIds.has(gv.id);
+            });
+            const relevantToScope = isHeadScope || hasMySession;
+
+            if (relevantToScope) {
+                schedCounts.total++;
+                if (sc.status === 'Đã duyệt') schedCounts.approved++;
+                else if (sc.status === 'Chờ duyệt') schedCounts.pending++;
+                else schedCounts.draft++;
+
+                if (typeof APP.getScheduleConflictsSummary === 'function') {
+                    try {
+                        const cSum = APP.getScheduleConflictsSummary(sc);
+                        if (cSum && Array.isArray(cSum.red)) schedCounts.conflicts += cSum.red.length;
+                    } catch (e) {}
+                }
+            }
+
+            const isApproved = sc.status === 'Đã duyệt';
+            sessions.forEach(s => {
+                if (!s) return;
+                const hrs = Number(s.hours) || 0;
+                const gv = pureNameToGv[extractPureName(s.lecturer)];
+                const inScope = gv && scopedIds.has(gv.id);
+                const mIdx = getMonthFromISO(s.date);
+
+                // Thanh thống kê chi tiết 13 GV: tuân theo bộ lọc Tất cả / Đã duyệt riêng cho Lịch giảng
+                if (gv && staffMap[gv.id] && (staffScopeMode === 'all' || isApproved)) {
+                    staffMap[gv.id].direct += hrs;
+                }
+
+                // KPI & Biểu đồ tháng: chỉ cộng giờ giảng trực tiếp từ lịch Đã duyệt (chuẩn nghiệp vụ)
+                if (inScope && isApproved && hrs > 0) {
+                    directHours += hrs;
+                    directSessions++;
+                    if (mIdx >= 0 && mIdx < 12) monthly.direct[mIdx] += hrs;
+                }
+
+                // Thu thập danh sách Lịch giảng sắp tới
+                const contentTxt = String(s.content || '').trim();
+                const isSkip = !contentTxt || /^tự nghiên cứu$/i.test(contentTxt);
+                if (relevantToScope && !isSkip && s.date && (isHeadScope || inScope)) {
+                    const stKey = s.date === todayISO
+                        ? 'live'
+                        : (isApproved ? 'approved' : (sc.status === 'Chờ duyệt' ? 'pending' : 'draft'));
+                    const stLbl = stKey === 'live'
+                        ? 'Hôm nay'
+                        : (stKey === 'approved' ? 'Đã duyệt' : (stKey === 'pending' ? 'Chờ ký' : 'Bản nháp'));
+                    upcomingPool.push({
+                        rawDate: s.date,
+                        sessOrder: s.session === 'C' ? 1 : 0,
+                        schedId: sc.id || '',
+                        dateLabel: `${fmtWeekdayShortDate(s.date)} | ${s.session === 'C' ? 'Chiều' : 'Sáng'}`,
+                        statusLabel: stLbl,
+                        state: stKey,
+                        title: contentTxt,
+                        lecturer: gv ? formatDisplayLecturer(gv, false) : (s.lecturer || 'Chưa phân công'),
+                        classTag: `${sc.className || ''}${sc.hp ? ' • ' + (sc.hp === 'CT_CU' ? 'CT cũ' : sc.hp) : ''}`
+                    });
+                }
+            });
+        });
+
+        // Sắp xếp lịch giảng sắp tới: ưu tiên từ hôm nay trở đi, nếu không có thì lấy các buổi gần nhất
+        const futureOnly = upcomingPool.filter(u => u.rawDate >= todayISO);
+        let upcoming = [];
+        if (futureOnly.length > 0) {
+            futureOnly.sort((a, b) => a.rawDate !== b.rawDate ? a.rawDate.localeCompare(b.rawDate) : a.sessOrder - b.sessOrder);
+            upcoming = futureOnly.slice(0, 15);
+        } else {
+            upcomingPool.sort((a, b) => a.rawDate !== b.rawDate ? b.rawDate.localeCompare(a.rawDate) : a.sessOrder - b.sessOrder);
+            upcoming = upcomingPool.slice(0, 9);
+        }
+
+        // Cộng dồn toàn bộ giờ tự nhập cá nhân (tự động ghi nhận ngay, không cần chờ duyệt)
+        const allLogs = Array.isArray(st.logs) ? st.logs : [];
+        allLogs.forEach(lg => {
+            if (!lg || !coreIds.has(lg.gvId)) return;
+            const grp = String(lg.group || '');
+            const mIdx = getMonthFromISO(lg.date || lg.fromDate);
+            const inScope = scopedIds.has(lg.gvId);
+
+            if (EXAM_GROUPS.has(grp)) {
+                const h = getLogHours(lg);
+                if (staffMap[lg.gvId]) staffMap[lg.gvId].convert += h;
+                if (inScope) {
+                    convertHours += h;
+                    examHours += h;
+                    if (mIdx >= 0 && mIdx < 12) monthly.convert[mIdx] += h;
+                }
+            } else if (OTHER_CONVERT_GROUPS.has(grp)) {
+                const h = getLogHours(lg);
+                if (staffMap[lg.gvId]) staffMap[lg.gvId].convert += h;
+                if (inScope) {
+                    convertHours += h;
+                    otherConvertHours += h;
+                    if (mIdx >= 0 && mIdx < 12) monthly.convert[mIdx] += h;
+                }
+            } else if (grp === 'NCKH') {
+                const h = getLogHours(lg);
+                if (staffMap[lg.gvId]) staffMap[lg.gvId].nckh += h;
+                if (inScope) {
+                    nckhHours += h;
+                    nckhCount++;
+                    if (mIdx >= 0 && mIdx < 12) monthly.nckh[mIdx] += h;
+                }
+            } else if (grp === 'NCTT') {
+                const d = getNcttDays(lg);
+                if (staffMap[lg.gvId]) staffMap[lg.gvId].nctt += d;
+                if (inScope) {
+                    ncttDays += d;
+                    ncttTrips++;
+                    if (mIdx >= 0 && mIdx < 12) monthly.nctt[mIdx] += d;
+                }
+            } else if (grp === 'Dự giờ' || grp === 'Thao giảng') {
+                if (staffMap[lg.gvId]) staffMap[lg.gvId].dgtg += 1;
+                if (inScope) {
+                    if (grp === 'Dự giờ') dgCount++;
+                    else tgCount++;
+                    if (mIdx >= 0 && mIdx < 12) monthly.dgtg[mIdx] += 1;
+                }
+            }
+        });
+
+        // Tính định mức (kết hợp field giảng viên & DOM gốc để khớp 100% số liệu Khoa)
+        let directQuota = 0, nckhQuota = 0, ncttQuota = 0, dgtgQuota = 0;
+        scopedLecturers.forEach(l => {
+            const q = getLecturerQuotas(l);
+            directQuota += q.gd;
+            nckhQuota += q.nckh;
+            ncttQuota += q.nctt;
+            dgtgQuota += q.dgtg;
+        });
+
+        const domQ = parseDomProgressQuotas();
+        if (domQ.gd > 0) directQuota = domQ.gd;
+        if (domQ.nckh > 0) nckhQuota = domQ.nckh;
+        if (domQ.nctt > 0) ncttQuota = domQ.nctt;
+        if (domQ.dgtg > 0) dgtgQuota = domQ.dgtg;
+
+        const dgtgCount = dgCount + tgCount;
+        const totalTeaching = Math.round((directHours + convertHours) * 10) / 10;
+        const pctGD = directQuota > 0 ? Math.round((totalTeaching / directQuota) * 1000) / 10 : 0;
+        const pctNCKH = nckhQuota > 0 ? Math.round((nckhHours / nckhQuota) * 1000) / 10 : 0;
+        const pctNCTT = ncttQuota > 0 ? Math.round((ncttDays / ncttQuota) * 1000) / 10 : 0;
+        const pctDGTG = dgtgQuota > 0 ? Math.round((dgtgCount / dgtgQuota) * 1000) / 10 : 0;
+        const avgPct = Math.round(((Math.min(100, pctGD) + Math.min(100, pctNCKH) + Math.min(100, pctNCTT) + Math.min(100, pctDGTG)) / 4) * 10) / 10;
+
+        const progress4 = [
+            { label: 'Giờ chuẩn Giảng dạy (Đứng lớp + Quy đổi)', done: totalTeaching, quota: directQuota, pct: pctGD, unit: 'giờ', color: PALETTE.teal, targetForm: 'giogiang' },
+            { label: 'Nghiên cứu khoa học (QĐ 988)', done: Math.round(nckhHours * 10) / 10, quota: nckhQuota, pct: pctNCKH, unit: 'giờ', color: PALETTE.coral, targetForm: 'nckh' },
+            { label: 'Nghiên cứu thực tế (NCTT)', done: Math.round(ncttDays * 10) / 10, quota: ncttQuota, pct: pctNCTT, unit: 'ngày', color: PALETTE.purple, targetForm: 'nctt' },
+            { label: 'Dự giờ & Thao giảng', done: dgtgCount, quota: dgtgQuota, pct: pctDGTG, unit: 'lần', color: PALETTE.gold, targetForm: 'thaogiang' }
+        ];
+
+        const staffRows = Object.values(staffMap).map(r => ({
+            ...r,
+            direct: Math.round(r.direct * 10) / 10,
+            convert: Math.round(r.convert * 10) / 10,
+            nckh: Math.round(r.nckh * 10) / 10,
+            total: Math.round((r.direct + r.convert + r.nckh) * 10) / 10
+        }));
+
+        if (staffSortMode === 'total') {
+            staffRows.sort((a, b) => (b.total - a.total) || a.id.localeCompare(b.id));
+        } else {
+            staffRows.sort((a, b) => a.id.localeCompare(b.id));
+        }
+
+        const personalRows = [
+            { label: 'Giờ đứng lớp (Lịch đã duyệt)', value: Math.round(directHours * 10) / 10, quota: directQuota, unit: 'h', color: PALETTE.teal },
+            { label: 'Giờ quy đổi (Chấm thi & Khác)', value: Math.round(convertHours * 10) / 10, quota: Math.max(20, Math.round(directQuota * 0.25)), unit: 'h', color: PALETTE.amber },
+            { label: 'Nghiên cứu khoa học (NCKH)', value: Math.round(nckhHours * 10) / 10, quota: nckhQuota, unit: 'h', color: PALETTE.coral },
+            { label: 'Nghiên cứu thực tế (NCTT)', value: ncttDays, quota: ncttQuota, unit: ' ngày', color: PALETTE.purple },
+            { label: 'Dự giờ & Thao giảng', value: dgtgCount, quota: dgtgQuota, unit: ' lần', color: PALETTE.gold }
+        ];
+
+        return {
+            isHeadScope,
+            directHours: Math.round(directHours * 10) / 10,
+            convertHours: Math.round(convertHours * 10) / 10,
+            examHours: Math.round(examHours * 10) / 10,
+            otherConvertHours: Math.round(otherConvertHours * 10) / 10,
+            directSessions,
+            directQuota: Math.round(directQuota),
+            nckhHours: Math.round(nckhHours * 10) / 10,
+            nckhQuota: Math.round(nckhQuota),
+            nckhCount,
+            ncttDays,
+            ncttQuota: Math.round(ncttQuota),
+            ncttTrips,
+            dgtgCount,
+            dgCount,
+            tgCount,
+            dgtgQuota: Math.round(dgtgQuota),
+            avgPct,
+            progress4,
+            monthly,
+            upcoming,
+            schedCounts,
+            pendingSchedulesCount: schedCounts.pending,
+            staffRows,
+            personalRows
+        };
+    }
+
+    /**
+     * Dữ liệu mẫu minh họa khi bấm "👁️ Xem thử mẫu" (không ghi đè Google Sheets)
+     */
+    function buildDemoMetrics(isHeadScope, curUser) {
+        const APP = window.KHOA_APP;
+        const st = (APP && typeof APP.getState === 'function') ? APP.getState() : null;
+        const core = (st && Array.isArray(st.lecturers))
+            ? st.lecturers.filter(l => l && !ADJUNCT_IDS.has(l.id) && !/kiêm giảng/i.test(String(l.role || '')))
+            : [];
+
+        const sampleData = [
+            { d: 108, c: 22, n: 55, nt: 10, dg: 3 },
+            { d: 96,  c: 18, n: 62, nt: 8,  dg: 2 },
+            { d: 92,  c: 15, n: 48, nt: 9,  dg: 2 },
+            { d: 88,  c: 20, n: 40, nt: 6,  dg: 1 },
+            { d: 84,  c: 12, n: 52, nt: 8,  dg: 2 },
+            { d: 78,  c: 16, n: 44, nt: 7,  dg: 1 },
+            { d: 76,  c: 14, n: 38, nt: 6,  dg: 1 },
+            { d: 72,  c: 10, n: 46, nt: 9,  dg: 2 },
+            { d: 68,  c: 14, n: 32, nt: 5,  dg: 1 },
+            { d: 64,  c: 12, n: 30, nt: 6,  dg: 1 },
+            { d: 60,  c: 10, n: 36, nt: 4,  dg: 1 },
+            { d: 52,  c: 9,  n: 28, nt: 5,  dg: 0 },
+            { d: 42,  c: 8,  n: 24, nt: 4,  dg: 1 }
+        ];
+
+        const staffRows = sampleData.map((s, idx) => {
+            const gv = core[idx];
+            const id = gv ? gv.id : `GV${String(idx + 1).padStart(2, '0')}`;
+            const name = gv ? formatDisplayLecturer(gv, true) : `Giảng viên ${String(idx + 1).padStart(2, '0')}${idx === 0 ? ' (Trưởng khoa)' : ''}`;
+            return {
+                id,
+                name,
+                direct: s.d,
+                convert: s.c,
+                nckh: s.n,
+                nctt: s.nt,
+                dgtg: s.dg,
+                total: s.d + s.c + s.n
+            };
+        });
+
+        if (staffSortMode === 'total') {
+            staffRows.sort((a, b) => (b.total - a.total) || a.id.localeCompare(b.id));
+        } else {
+            staffRows.sort((a, b) => a.id.localeCompare(b.id));
+        }
+
+        const scale = isHeadScope ? 1 : (1 / 12);
+        const directHours = isHeadScope ? 980 : 88;
+        const convertHours = isHeadScope ? 180 : 16;
+        const examHours = isHeadScope ? 124 : 12;
+        const otherConvertHours = isHeadScope ? 56 : 4;
+        const directQuota = isHeadScope ? 2150 : 270;
+        const nckhHours = isHeadScope ? 535 : 54;
+        const nckhQuota = isHeadScope ? 1220 : 200;
+        const ncttDays = isHeadScope ? 90 : 8;
+        const ncttQuota = isHeadScope ? 168 : 15;
+        const dgCount = isHeadScope ? 12 : 1;
+        const tgCount = isHeadScope ? 6 : 1;
+        const dgtgCount = dgCount + tgCount;
+        const dgtgQuota = isHeadScope ? 35 : 3;
+
+        const totalTeaching = directHours + convertHours;
+        const pctGD = Math.round((totalTeaching / directQuota) * 1000) / 10;
+        const pctNCKH = Math.round((nckhHours / nckhQuota) * 1000) / 10;
+        const pctNCTT = Math.round((ncttDays / ncttQuota) * 1000) / 10;
+        const pctDGTG = Math.round((dgtgCount / dgtgQuota) * 1000) / 10;
+        const avgPct = Math.round(((Math.min(100, pctGD) + Math.min(100, pctNCKH) + Math.min(100, pctNCTT) + Math.min(100, pctDGTG)) / 4) * 10) / 10;
+
+        const progress4 = [
+            { label: 'Giờ chuẩn Giảng dạy (Đứng lớp + Quy đổi)', done: totalTeaching, quota: directQuota, pct: pctGD, unit: 'giờ', color: PALETTE.teal, targetForm: 'giogiang' },
+            { label: 'Nghiên cứu khoa học (QĐ 988)', done: nckhHours, quota: nckhQuota, pct: pctNCKH, unit: 'giờ', color: PALETTE.coral, targetForm: 'nckh' },
+            { label: 'Nghiên cứu thực tế (NCTT)', done: ncttDays, quota: ncttQuota, pct: pctNCTT, unit: 'ngày', color: PALETTE.purple, targetForm: 'nctt' },
+            { label: 'Dự giờ & Thao giảng', done: dgtgCount, quota: dgtgQuota, pct: pctDGTG, unit: 'lần', color: PALETTE.gold, targetForm: 'thaogiang' }
+        ];
+
+        const baseMonthly = {
+            direct:  [48, 72, 92, 68, 76, 102, 54, 80, 96, 84, 98, 110],
+            nckh:    [28, 36, 44, 34, 42, 54, 32, 46, 52, 48, 60, 59],
+            convert: [16, 22, 24, 18, 22, 32, 10, 14, 12, 6,  2,  2],
+            nctt:    [8,  10, 12, 6,  10, 14, 4,  8,  6,  8,  4,  0],
+            dgtg:    [2,  3,  2,  1,  2,  3,  1,  1,  2,  1,  0,  0]
+        };
+        const monthly = {
+            direct: baseMonthly.direct.map(v => Math.round(v * scale * 10) / 10),
+            nckh: baseMonthly.nckh.map(v => Math.round(v * scale * 10) / 10),
+            convert: baseMonthly.convert.map(v => Math.round(v * scale * 10) / 10),
+            nctt: baseMonthly.nctt.map(v => isHeadScope ? v : (v >= 8 ? 2 : (v >= 4 ? 1 : 0))),
+            dgtg: baseMonthly.dgtg.map(v => isHeadScope ? v : (v >= 3 ? 1 : 0))
+        };
+
+        const myName = curUser ? formatDisplayLecturer(curUser, false) : 'Giảng viên';
+        const gvName = idx => isHeadScope ? (staffRows[idx] ? staffRows[idx].name.replace(/\s*\(Trưởng khoa\)/i, '') : `GV ${idx + 1}`) : myName;
+
+        const upcoming = [
+            { schedId: '', dateLabel: 'Thứ Ba 05/01 | Sáng', statusLabel: 'Hôm nay', state: 'live', title: 'Bài 1: Tổ chức cơ sở đảng trong giai đoạn mới', lecturer: gvName(0), classTag: 'TCLLCT K6A • C.I' },
+            { schedId: '', dateLabel: 'Thứ Tư 06/01 | Chiều', statusLabel: 'Đã duyệt', state: 'approved', title: 'Bài 2: Công tác kiểm tra, giám sát và kỷ luật Đảng', lecturer: gvName(1), classTag: 'TCLLCT K6B • C.I' },
+            { schedId: '', dateLabel: 'Thứ Sáu 08/01 | Sáng', statusLabel: 'Chờ ký', state: 'pending', title: 'Bài 5: Chính sách dân tộc, tôn giáo ở Gia Lai', lecturer: gvName(2), classTag: 'TCLLCT K6A • E.I' },
+            { schedId: '', dateLabel: 'Thứ Hai 11/01 | Sáng', statusLabel: 'Đã duyệt', state: 'approved', title: 'Bài 3: Đường lối phát triển kinh tế - xã hội', lecturer: gvName(3), classTag: 'TCLLCT K7A • B.II' },
+            { schedId: '', dateLabel: 'Thứ Tư 13/01 | Chiều', statusLabel: 'Đã duyệt', state: 'approved', title: 'Bài 4: Công tác tư tưởng của Đảng ở cơ sở', lecturer: gvName(4), classTag: 'TCLLCT K6A • C.I' },
+            { schedId: '', dateLabel: 'Thứ Năm 14/01 | Sáng', statusLabel: 'Bản nháp', state: 'draft', title: 'Bài 6: MTTQ và các tổ chức chính trị - xã hội', lecturer: gvName(5), classTag: 'TCLLCT K6B • C.III' },
+            { schedId: '', dateLabel: 'Thứ Ba 19/01 | Sáng', statusLabel: 'Đã duyệt', state: 'approved', title: 'Bài 1: Đảng Cộng sản Việt Nam ra đời (1930)', lecturer: gvName(6), classTag: 'TCLLCT K7B • B.I' },
+            { schedId: '', dateLabel: 'Thứ Tư 20/01 | Chiều', statusLabel: 'Đã duyệt', state: 'approved', title: 'Bài 7: Công tác vận động quần chúng ở cơ sở', lecturer: gvName(7), classTag: 'TCLLCT K6A • C.III' },
+            { schedId: '', dateLabel: 'Thứ Sáu 22/01 | Sáng', statusLabel: 'Chờ ký', state: 'pending', title: 'Ôn tập & Thi hết học phần C.I (Lớp K6A)', lecturer: gvName(8), classTag: 'TCLLCT K6A • C.I' }
+        ];
+
+        const personalRows = [
+            { label: 'Giờ đứng lớp (Lịch đã duyệt)', value: directHours, quota: directQuota, unit: 'h', color: PALETTE.teal },
+            { label: 'Giờ quy đổi (Chấm thi & Khác)', value: convertHours, quota: 68, unit: 'h', color: PALETTE.amber },
+            { label: 'Nghiên cứu khoa học (NCKH)', value: nckhHours, quota: nckhQuota, unit: 'h', color: PALETTE.coral },
+            { label: 'Nghiên cứu thực tế (NCTT)', value: ncttDays, quota: ncttQuota, unit: ' ngày', color: PALETTE.purple },
+            { label: 'Dự giờ & Thao giảng', value: dgtgCount, quota: dgtgQuota, unit: ' lần', color: PALETTE.gold }
+        ];
+
+        return {
+            isHeadScope,
+            directHours,
+            convertHours,
+            examHours,
+            otherConvertHours,
+            directSessions: isHeadScope ? 128 : 22,
+            directQuota,
+            nckhHours,
+            nckhQuota,
+            nckhCount: isHeadScope ? 14 : 3,
+            ncttDays,
+            ncttQuota,
+            ncttTrips: isHeadScope ? 11 : 2,
+            dgtgCount,
+            dgCount,
+            tgCount,
+            dgtgQuota,
+            avgPct,
+            progress4,
+            monthly,
+            upcoming: isHeadScope ? upcoming : upcoming.slice(0, 6),
+            schedCounts: { total: isHeadScope ? 9 : 4, approved: isHeadScope ? 6 : 3, pending: isHeadScope ? 2 : 1, draft: isHeadScope ? 1 : 0, conflicts: 0 },
+            pendingSchedulesCount: isHeadScope ? 2 : 1,
+            staffRows,
+            personalRows
+        };
+    }
+
+    // =========================================================================
     // 7. KẾT NỐI TƯƠNG TÁC (TOOLTIP, DONUT HOVER & BĂNG TRƯỢT VUỐT NGANG)
     // =========================================================================
     function applyUpcomingCarouselTransform() {
@@ -2495,8 +3135,12 @@
             `;
 
             bindInteractions();
+            const tabOv = document.getElementById('tab-overview');
+            if (tabOv) tabOv.classList.add('dash-ready');
         } catch (err) {
-            console.warn('[addon-dashboard.js v3.2] Lỗi hiển thị:', err);
+            const tabOv = document.getElementById('tab-overview');
+            if (tabOv) tabOv.classList.remove('dash-ready');
+            console.warn('[addon-dashboard.js v3.3] Lỗi hiển thị:', err);
         } finally {
             isRendering = false;
         }
@@ -2678,11 +3322,15 @@
         window.addEventListener('scroll', hideTooltip, { passive: true });
 
         // Đồng bộ trạng thái đã ghi nhận cho các log cũ đang "Chờ duyệt" (nếu có) 1 lần khi mở trang
-        if (autoApproveAllPersonalLogs(APP, true)) {
-            if (typeof window.renderAll === 'function') window.renderAll();
+        try {
+            if (autoApproveAllPersonalLogs(APP, true)) {
+                if (typeof window.renderAll === 'function') window.renderAll();
+            }
+            patchLogsNoApprovalUI();
+            patchHeadNotifNoPersonalLogs();
+        } catch (err) {
+            console.warn('[addon-dashboard.js v3.3] Lỗi đồng bộ log cũ:', err);
         }
-        patchLogsNoApprovalUI();
-        patchHeadNotifNoPersonalLogs();
         scheduleRender(80);
     }
 
@@ -2695,6 +3343,6 @@
             });
         }
     } catch (err) {
-        console.error('[addon-dashboard.js v3.2] Lỗi khởi tạo:', err);
+        console.error('[addon-dashboard.js v3.3] Lỗi khởi tạo:', err);
     }
 })();
