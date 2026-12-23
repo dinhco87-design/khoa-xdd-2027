@@ -1,21 +1,20 @@
 /**
  * =========================================================================
- * GÓI MỞ RỘNG: TRANG TỔNG QUAN TRỰC QUAN — DASHBOARD 2027 (addon-dashboard.js — v3.4)
+ * GÓI MỞ RỘNG: TRANG TỔNG QUAN TRỰC QUAN — DASHBOARD 2027 (addon-dashboard.js — v3.5)
  * Khoa Xây dựng Đảng — Trường Chính trị tỉnh Gia Lai (Năm công tác 2027)
  * =========================================================================
- * Nâng cấp v3.4:
- *   1. Bố cục riêng cho 12 Giảng viên (cá nhân): đưa "XU HƯỚNG GIỜ CHUẨN THEO
- *      THÁNG (2027)" nằm ngay BÊN PHẢI "TIẾN ĐỘ 4 ĐẦU VIỆC (QĐ988)" trên máy tính,
- *      và trải ngang "THỐNG KÊ CHI TIẾT (CÁ NHÂN)" để không còn khoảng trống dài.
- *      Riêng Trưởng Khoa (GV01) giữ cột phải "THỐNG KÊ CHI TIẾT (TOÀN KHOA)" đủ 13 GV.
- *   2. 4 ô KPI đầu trang thiết kế đồ họa 3D nổi khối (viền đáy vát 3D, lớp bóng kính,
- *      icon hộp nổi, vòng tròn % phát sáng) với bảng màu trang trọng mạnh mẽ mới:
- *      Đỏ Ruby đậm (Giảng dạy) • Xanh Hoàng Gia (NCKH) • Lục Bảo (NCTT) • Tím Hoàng Gia (DG/TG).
- *   3. Đổi "LỊCH GIẢNG SẮP TỚI" thành "THEO DÕI LỊCH GIẢNG CỦA KHOA" hiển thị giống
- *      kiểu "Cả Khoa theo Tuần" trong mục LỊCH GIẢNG (Lớp TCLLCT-K6A, mã HP ngắn thay CT_CU,
- *      Bài 1...), thu gọn cỡ chữ & khóa chặt chống tràn trên cả máy tính lẫn điện thoại.
+ * Nâng cấp v3.5:
+ *   - Vá triệt để 4 lỗi trong v3.4: khôi phục (function () { 'use strict';,
+ *     khôi phục getKpiIconSVG(), khôi phục renderRow4WorkflowHTML() và dọn sạch
+ *     đoạn mã cũ bị lặp/ngoặc "}" thừa trong computeRealMetrics().
+ *   - Giữ nguyên trọn bộ v3.4: 4 ô KPI 3D nổi khối, bố cục ngang cho
+ *     12 Giảng viên, cột phải đủ 13 GV cho Trưởng Khoa & "THEO DÕI LỊCH GIẢNG
+ *     CỦA KHOA" kiểu Cả Khoa theo Tuần gọn chống tràn trên máy tính & điện thoại.
  * =========================================================================
  */
+(function () {
+    'use strict';
+
     // Bảng màu mạnh mẽ đồng bộ với 4 khối KPI 3D (Đỏ Ruby — Vàng Hổ Phách — Xanh Hoàng Gia — Lục Bảo — Tím Hoàng Gia)
     const PALETTE = {
         red: '#8B1A1A',
@@ -343,6 +342,10 @@
                 align-items: center;
                 justify-content: center;
                 flex-shrink: 0;
+            }
+            .d4-title-ico svg {
+                width: 14px;
+                height: 14px;
             }
             .d2-card-link {
                 border: 1px solid #E5DCCB;
@@ -2460,6 +2463,35 @@
     }
 
     /**
+     * Bộ icon SVG đồng bộ cho 4 khối KPI 3D và tiêu đề các khung
+     */
+    function getKpiIconSVG(name) {
+        const base = 'viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
+        switch (name) {
+            case 'teaching':
+                return `<svg ${base}><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>`;
+            case 'nckh':
+                return `<svg ${base}><path d="M9 18h6"></path><path d="M10 22h4"></path><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"></path></svg>`;
+            case 'nctt':
+                return `<svg ${base}><circle cx="12" cy="12" r="10"></circle><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon></svg>`;
+            case 'dgtg':
+                return `<svg ${base}><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><polyline points="16 11 18 13 22 9"></polyline></svg>`;
+            case 'calendar':
+                return `<svg ${base}><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>`;
+            case 'progress':
+                return `<svg ${base}><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="6"></circle><circle cx="12" cy="12" r="2"></circle></svg>`;
+            case 'trend':
+                return `<svg ${base}><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline><polyline points="17 6 23 6 23 12"></polyline></svg>`;
+            case 'staff':
+                return `<svg ${base}><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>`;
+            case 'workflow':
+                return `<svg ${base}><circle cx="18" cy="18" r="3"></circle><circle cx="6" cy="6" r="3"></circle><path d="M13 6h3a2 2 0 0 1 2 2v7"></path><line x1="6" y1="9" x2="6" y2="21"></line></svg>`;
+            default:
+                return `<svg ${base}><rect x="3" y="3" width="18" height="18" rx="2"></rect></svg>`;
+        }
+    }
+
+    /**
      * HÀNG 1: 4 Ô TỔNG QUAN 3D NỔI KHỐI (tông màu mạnh mẽ, gộp Giờ đứng lớp & Giờ quy đổi)
      */
     function renderRow1HTML(m, esc) {
@@ -3013,6 +3045,66 @@
     }
 
     /**
+     * HÀNG 4: SƠ ĐỒ QUY TRÌNH ĐIỀU HÀNH KHÉP KÍN (4 BƯỚC CHẠM NHANH)
+     */
+    function renderRow4WorkflowHTML(m, esc) {
+        const sc = m.schedCounts || { total: 0, approved: 0, pending: 0, draft: 0, conflicts: 0 };
+        const conflictPillCls = sc.conflicts > 0 ? 'hot' : 'ok';
+        const conflictPillTxt = sc.conflicts > 0 ? `${sc.conflicts} trùng` : 'An toàn';
+        const pendingPillCls = sc.pending > 0 ? 'amber' : 'ok';
+        const pendingPillTxt = sc.pending > 0 ? `${sc.pending} chờ ký` : 'Đã xong';
+
+        return `
+            <div class="d2-card">
+                <div class="d2-card-head">
+                    <div class="d2-card-title">
+                        <span class="d4-title-ico">${getKpiIconSVG('workflow')}</span>
+                        SƠ ĐỒ QUY TRÌNH ĐIỀU HÀNH KHÉP KÍN
+                    </div>
+                    <span style="font-size:11px; color:#64748B; font-weight:600;">Chạm từng bước để mở nhanh phân hệ</span>
+                </div>
+                <div class="d2-flow-grid">
+                    <button type="button" class="d2-step s-teal" onclick="switchTab('schedule'); if(typeof setSchedViewFromDropdown==='function') setSchedViewFromDropdown('list'); else if(typeof setSchedView==='function') setSchedView('list');">
+                        <span class="d2-step-num">1</span>
+                        <div class="d2-step-info">
+                            <div class="d2-step-name">Soạn Lịch giảng</div>
+                            <div class="d2-step-sub">Dàn lịch tự động QĐ 3305</div>
+                        </div>
+                        <span class="d2-step-pill">${esc(String(sc.total))} lịch</span>
+                    </button>
+                    <div class="d2-flow-arrow" aria-hidden="true">→</div>
+                    <button type="button" class="d2-step ${sc.conflicts > 0 ? 's-warn' : 's-teal'}" onclick="switchTab('schedule'); if(typeof setSchedViewFromDropdown==='function') setSchedViewFromDropdown('week'); else if(typeof setSchedView==='function') setSchedView('week');">
+                        <span class="d2-step-num">2</span>
+                        <div class="d2-step-info">
+                            <div class="d2-step-name">Quét trùng</div>
+                            <div class="d2-step-sub">Đối chiếu 2 cơ sở &amp; NCTT</div>
+                        </div>
+                        <span class="d2-step-pill ${conflictPillCls}">${esc(conflictPillTxt)}</span>
+                    </button>
+                    <div class="d2-flow-arrow" aria-hidden="true">→</div>
+                    <button type="button" class="d2-step ${sc.pending > 0 ? 's-amber' : 's-green'}" onclick="switchTab('schedule'); if(typeof setSchedViewFromDropdown==='function') setSchedViewFromDropdown('list'); else if(typeof setSchedView==='function') setSchedView('list');">
+                        <span class="d2-step-num">3</span>
+                        <div class="d2-step-info">
+                            <div class="d2-step-name">Ký/Phê duyệt</div>
+                            <div class="d2-step-sub">Trưởng Khoa duyệt Lịch giảng</div>
+                        </div>
+                        <span class="d2-step-pill ${pendingPillCls}">${esc(pendingPillTxt)}</span>
+                    </button>
+                    <div class="d2-flow-arrow" aria-hidden="true">→</div>
+                    <button type="button" class="d2-step s-green" onclick="switchTab('forms')">
+                        <span class="d2-step-num">4</span>
+                        <div class="d2-step-info">
+                            <div class="d2-step-name">Xem Biểu mẫu chuẩn</div>
+                            <div class="d2-step-sub">Tổng hợp A4, Word, Excel</div>
+                        </div>
+                        <span class="d2-step-pill ok">4 mẫu A4</span>
+                    </button>
+                </div>
+            </div>
+        `;
+    }
+
+    /**
      * Vẽ vòng tròn tiến độ SVG 54x54 kèm tỷ lệ % ở tâm (hỗ trợ nền tối 3D)
      */
     function renderMiniRingSVG(pct, color, isOn3D) {
@@ -3402,63 +3494,6 @@
                 const allDates = allWeekEntries.map(e => e.date).sort();
                 if (allDates.length) dashDefaultWeekISO = getMondayISO(allDates[allDates.length - 1]);
             }
-        }
-            }
-
-            const isApproved = sc.status === 'Đã duyệt';
-            sessions.forEach(s => {
-                if (!s) return;
-                const hrs = Number(s.hours) || 0;
-                const gv = pureNameToGv[extractPureName(s.lecturer)];
-                const inScope = gv && scopedIds.has(gv.id);
-                const mIdx = getMonthFromISO(s.date);
-
-                // Thanh thống kê chi tiết 13 GV: tuân theo bộ lọc Tất cả / Đã duyệt riêng cho Lịch giảng
-                if (gv && staffMap[gv.id] && (staffScopeMode === 'all' || isApproved)) {
-                    staffMap[gv.id].direct += hrs;
-                }
-
-                // KPI & Biểu đồ tháng: chỉ cộng giờ giảng trực tiếp từ lịch Đã duyệt (chuẩn nghiệp vụ)
-                if (inScope && isApproved && hrs > 0) {
-                    directHours += hrs;
-                    directSessions++;
-                    if (mIdx >= 0 && mIdx < 12) monthly.direct[mIdx] += hrs;
-                }
-
-                // Thu thập danh sách Lịch giảng sắp tới
-                const contentTxt = String(s.content || '').trim();
-                const isSkip = !contentTxt || /^tự nghiên cứu$/i.test(contentTxt);
-                if (relevantToScope && !isSkip && s.date && (isHeadScope || inScope)) {
-                    const stKey = s.date === todayISO
-                        ? 'live'
-                        : (isApproved ? 'approved' : (sc.status === 'Chờ duyệt' ? 'pending' : 'draft'));
-                    const stLbl = stKey === 'live'
-                        ? 'Hôm nay'
-                        : (stKey === 'approved' ? 'Đã duyệt' : (stKey === 'pending' ? 'Chờ ký' : 'Bản nháp'));
-                    upcomingPool.push({
-                        rawDate: s.date,
-                        sessOrder: s.session === 'C' ? 1 : 0,
-                        schedId: sc.id || '',
-                        dateLabel: `${fmtWeekdayShortDate(s.date)} | ${s.session === 'C' ? 'Chiều' : 'Sáng'}`,
-                        statusLabel: stLbl,
-                        state: stKey,
-                        title: contentTxt,
-                        lecturer: gv ? formatDisplayLecturer(gv, false) : (s.lecturer || 'Chưa phân công'),
-                        classTag: `${sc.className || ''}${sc.hp ? ' • ' + (sc.hp === 'CT_CU' ? 'CT cũ' : sc.hp) : ''}`
-                    });
-                }
-            });
-        });
-
-        // Sắp xếp lịch giảng sắp tới: ưu tiên từ hôm nay trở đi, nếu không có thì lấy các buổi gần nhất
-        const futureOnly = upcomingPool.filter(u => u.rawDate >= todayISO);
-        let upcoming = [];
-        if (futureOnly.length > 0) {
-            futureOnly.sort((a, b) => a.rawDate !== b.rawDate ? a.rawDate.localeCompare(b.rawDate) : a.sessOrder - b.sessOrder);
-            upcoming = futureOnly.slice(0, 15);
-        } else {
-            upcomingPool.sort((a, b) => a.rawDate !== b.rawDate ? b.rawDate.localeCompare(a.rawDate) : a.sessOrder - b.sessOrder);
-            upcoming = upcomingPool.slice(0, 9);
         }
 
         // Cộng dồn toàn bộ giờ tự nhập cá nhân (tự động ghi nhận ngay, không cần chờ duyệt)
