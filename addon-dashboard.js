@@ -1,15 +1,13 @@
 /**
  * =========================================================================
- * GÓI MỞ RỘNG: TRANG TỔNG QUAN TRỰC QUAN — DASHBOARD 2027 (addon-dashboard.js — v3.6)
+ * GÓI MỞ RỘNG: TRANG TỔNG QUAN TRỰC QUAN — DASHBOARD 2027 (addon-dashboard.js — v3.7)
  * Khoa Xây dựng Đảng — Trường Chính trị tỉnh Gia Lai (Năm công tác 2027)
  * =========================================================================
- * Nâng cấp v3.6:
- *   - Bổ sung hằng số ADJUNCT_IDS (GV14, GV15, GV16) bị sót ở đầu tệp —
- *     sửa dứt điểm lỗi ReferenceError khiến Dashboard tự gỡ .dash-ready và
- *     trả về giao diện Tổng quan gốc.
- *   - Giữ nguyên trọn bộ v3.4/v3.5: 4 ô KPI 3D nổi khối, bố cục ngang cho
- *     12 Giảng viên, cột phải đủ 13 GV cho Trưởng Khoa & "THEO DÕI LỊCH GIẢNG
- *     CỦA KHOA" kiểu Cả Khoa theo Tuần gọn chống tràn trên máy tính & điện thoại.
+ * Nâng cấp v3.7:
+ *   - Trong TỔNG QUAN: Trưởng Khoa xem "THEO DÕI LỊCH GIẢNG CỦA KHOA" (toàn Khoa);
+ *     tài khoản cá nhân tự đổi tiêu đề thành "THEO DÕI LỊCH GIẢNG CỦA CÁ NHÂN",
+ *     chỉ lọc các buổi giảng của riêng mình và trỏ nút "Xem chi tiết →" về Lịch cá nhân.
+ *   - Giữ nguyên trọn bộ v3.6 (ADJUNCT_IDS, 4 ô KPI 3D, bố cục 12 GV & 13 GV).
  * =========================================================================
  */
 (function () {
@@ -2780,17 +2778,22 @@
     }
 
     /**
-     * THEO DÕI LỊCH GIẢNG CỦA KHOA — hiển thị giống kiểu "Cả Khoa theo Tuần" trong LỊCH GIẢNG
+     * THEO DÕI LỊCH GIẢNG — Trưởng Khoa xem cả Khoa; Cá nhân xem riêng lịch cá nhân
      * (gọn chữ, khóa chặt khung ngang chống tràn trên cả máy tính lẫn điện thoại)
      */
     function renderWeeklyMonitorCardHTML(m, esc) {
+        const isHead = !!m.isHeadScope;
+        const cardTitle = isHead ? 'THEO DÕI LỊCH GIẢNG CỦA KHOA' : 'THEO DÕI LỊCH GIẢNG CỦA CÁ NHÂN';
+        const targetSchedView = isHead ? 'week' : 'my';
+
         const monISO = ensureDashWeekMonday(m);
         const sunISO = addDaysISO(monISO, 6);
         const friISO = addDaysISO(monISO, 4);
         const todayISO = m.todayISO || new Date().toISOString().slice(0, 10);
 
         const allEntries = Array.isArray(m.allWeekEntries) ? m.allWeekEntries : [];
-        const weekEntries = allEntries.filter(e => e && e.date >= monISO && e.date <= sunISO);
+        const scopedEntries = isHead ? allEntries : allEntries.filter(e => e && e.isMine);
+        const weekEntries = scopedEntries.filter(e => e && e.date >= monISO && e.date <= sunISO);
         const hasSat = weekEntries.some(e => e.date === addDaysISO(monISO, 5));
         const hasSun = weekEntries.some(e => e.date === sunISO);
         const dayCount = hasSun ? 7 : (hasSat ? 6 : 5);
@@ -2801,11 +2804,12 @@
         const renderSlotHTML = (e) => {
             const hp = e.hpMeta || getHpBadgeMeta(e.displayHp);
             const tip = `<strong>${esc(e.fullClassName || e.shortCls)}</strong> (${esc(e.displayHp)})<br>${esc(e.fullLesson)}<br>📍 ${esc(e.campusTag)}${e.room ? ' • ' + esc(e.room) : ''}${e.hours ? ' • <strong>' + e.hours + ' tiết</strong>' : ''}<br>GV: <strong>${esc(e.gvDisplay)}</strong> • <span style="color:#FDE68A;">${esc(e.status)}</span>${e.conflictText ? `<br><span style="color:#FCA5A5;">${esc(e.conflictText)}</span>` : ''}`;
-            const mineCls = e.isMine ? 'is-mine' : '';
-            const star = e.isMine ? '<span style="color:#B45309; font-weight:900;">★ </span>' : '';
+            const mineCls = (isHead && e.isMine) ? 'is-mine' : '';
+            const star = (isHead && e.isMine) ? '<span style="color:#B45309; font-weight:900;">★ </span>' : '';
+            const subLine = isHead ? e.gvDisplay : (e.room ? `${e.room} · ${e.status}` : e.status);
             const clickAttr = e.schedId
                 ? `onclick="dashOpenScheduleFromWeek('${esc(e.schedId)}')"`
-                : `onclick="switchTab('schedule'); if(typeof setSchedViewFromDropdown==='function') setSchedViewFromDropdown('week'); else if(typeof setSchedView==='function') setSchedView('week');"`;
+                : `onclick="switchTab('schedule'); if(typeof setSchedViewFromDropdown==='function') setSchedViewFromDropdown('${targetSchedView}'); else if(typeof setSchedView==='function') setSchedView('${targetSchedView}');"`;
             return `
                 <div class="d5-wk-slot ${mineCls}" style="border-left-color:${hp.border}; background:${hp.slotBg};" data-tip="${esc(tip)}" ${clickAttr}>
                     <div class="d5-wk-slot-top">
@@ -2814,7 +2818,7 @@
                     </div>
                     <div class="d5-wk-cls">${star}${esc(e.shortCls)}</div>
                     <div class="d5-wk-les">${esc(e.shortLesson)}</div>
-                    <div class="d5-wk-gv">${esc(e.gvDisplay)}</div>
+                    <div class="d5-wk-gv">${esc(subLine)}</div>
                     ${e.hasConflict ? `<span class="d5-wk-conflict">${esc(e.conflictText || '⚠ Trùng buổi')}</span>` : ''}
                 </div>
             `;
@@ -2881,13 +2885,13 @@
             { label: 'C.I', bg: '#FEE2E2', fg: '#991B1B' },
             { label: 'C.III', bg: '#EDE9FE', fg: '#6D28D9' },
             { label: 'E.I', bg: '#FEF3C7', fg: '#B45309' },
-            { label: 'PDF', bg: '#F3E8FF', fg: '#6B21A8' }
-        ].map(b => `<span class="d5-wk-hp-chip" style="background:${b.bg}; color:${b.fg};">${b.label}</span>`).join('');
-
-        const sc = m.khoaSchedCounts || m.schedCounts || { total: 0, approved: 0, pending: 0, draft: 0 };
+        const sc = isHead
+            ? (m.khoaSchedCounts || m.schedCounts || { total: 0, approved: 0, pending: 0, draft: 0 })
+            : (m.schedCounts || { total: 0, approved: 0, pending: 0, draft: 0 });
+        const summaryLabel = isHead ? `Kho lịch toàn Khoa (${sc.total}):` : `Lịch cá nhân của bạn (${sc.total}):`;
         const summaryHTML = `
             <div class="d3-up-summary">
-                <span>Kho lịch toàn Khoa (${sc.total}):</span>
+                <span>${esc(summaryLabel)}</span>
                 <div class="d3-up-sum-pills">
                     <span class="d2-pill-soft" style="background:#DBEAFE; color:#1D4ED8;">${sc.approved} đã duyệt</span>
                     ${sc.pending > 0 ? `<span class="d2-pill-soft" style="background:#FEF3C7; color:#B45309;">${sc.pending} chờ ký</span>` : ''}
@@ -2901,7 +2905,7 @@
                 <div class="d2-card-head" style="margin-bottom:8px;">
                     <div class="d2-card-title">
                         <span class="d4-title-ico">${getKpiIconSVG('calendar')}</span>
-                        THEO DÕI LỊCH GIẢNG CỦA KHOA
+                        ${esc(cardTitle)}
                     </div>
                     <div class="d5-wk-head-actions">
                         <div class="d5-wk-nav">
@@ -2910,13 +2914,13 @@
                             <button type="button" class="d5-wk-nav-btn" title="Tuần sau" onclick="dashShiftWeek(7)">▶</button>
                         </div>
                         <button type="button" class="d2-card-link" title="Về tuần có lịch gần nhất" onclick="dashJumpWeek()">Tuần có lịch</button>
-                        <button type="button" class="d2-card-link" onclick="switchTab('schedule'); if(typeof setSchedViewFromDropdown==='function') setSchedViewFromDropdown('week'); else if(typeof setSchedView==='function') setSchedView('week');">Xem chi tiết →</button>
+                        <button type="button" class="d2-card-link" onclick="switchTab('schedule'); if(typeof setSchedViewFromDropdown==='function') setSchedViewFromDropdown('${targetSchedView}'); else if(typeof setSchedView==='function') setSchedView('${targetSchedView}');">Xem chi tiết →</button>
                     </div>
                 </div>
                 <div class="d5-wk-legend">
                     ${legendBadges}
                     <span class="d2-pill-soft" style="background:#F4EFE6; color:#475569;">${weekEntries.length} buổi trong tuần</span>
-                    ${hasMineInWeek ? `<span class="d5-wk-mine-hint">★ Có lịch dạy của bạn</span>` : ''}
+                    ${isHead && hasMineInWeek ? `<span class="d5-wk-mine-hint">★ Có lịch dạy của bạn</span>` : ''}
                 </div>
                 ${desktopHTML}
                 ${mobileHTML}
@@ -3484,17 +3488,17 @@
                 }
             });
         });
-
-        // Xác định tuần mặc định hiển thị: ưu tiên tuần hiện tại nếu có lịch, else tuần gần nhất sắp tới
+        // Xác định tuần mặc định hiển thị theo đúng phạm vi (Trưởng Khoa: cả Khoa | Cá nhân: chỉ lịch cá nhân)
+        const scopeWeekEntries = isHeadScope ? allWeekEntries : allWeekEntries.filter(e => e.isMine);
         const todayMon = getMondayISO(todayISO);
         const todaySun = addDaysISO(todayMon, 6);
         let dashDefaultWeekISO = todayMon;
-        if (!allWeekEntries.some(e => e.date >= todayMon && e.date <= todaySun)) {
-            const futureDates = allWeekEntries.map(e => e.date).filter(d => d >= todayISO).sort();
+        if (!scopeWeekEntries.some(e => e.date >= todayMon && e.date <= todaySun)) {
+            const futureDates = scopeWeekEntries.map(e => e.date).filter(d => d >= todayISO).sort();
             if (futureDates.length) {
                 dashDefaultWeekISO = getMondayISO(futureDates[0]);
             } else {
-                const allDates = allWeekEntries.map(e => e.date).sort();
+                const allDates = scopeWeekEntries.map(e => e.date).sort();
                 if (allDates.length) dashDefaultWeekISO = getMondayISO(allDates[allDates.length - 1]);
             }
         }
