@@ -1,6 +1,6 @@
 /**
  * =========================================================================
- * GÓI MỞ RỘNG NÂNG CẤP TÍNH NĂNG LỊCH GIẢNG (addon-lichgiang.js — v6.2 FULL)
+ * GÓI MỞ RỘNG NÂNG CẤP TÍNH NĂNG LỊCH GIẢNG (addon-lichgiang.js — v6.3 FULL)
  * Khoa Xây dựng Đảng — Trường Chính trị tỉnh Gia Lai (Năm công tác 2027)
  * =========================================================================
  * Bản đầy đủ 100% — KHÔNG rút gọn, KHÔNG chứa dữ liệu cá nhân/SĐT cứng.
@@ -33,12 +33,14 @@
  *     dạng lưới tuần giống lịch cả Khoa nhưng hiện ĐẦY ĐỦ tên bài giảng.
  * 13. (v6.2) Khóa Banner App trên điện thoại (chống tràn ngang khi xem trên
  *     màn hình hẹp) và tối ưu Fit bản xem trước A4 vừa khít 100% khung mobile.
+ * 14. (v6.3) Khôi phục đầy đủ installCore13Wrappers(), APP.hook(), wrapWithCore13()
+ *     và dọn sạch dấu "}" thừa / khối hook trùng ở mục 3.9 (sửa lỗi trả về bản cũ).
  * =========================================================================
  */
 (function () {
     'use strict';
 
-    const VERSION_TAG = '6.2';
+    const VERSION_TAG = '6.3';
     const ADJUNCT_IDS = new Set(['GV14', 'GV15', 'GV16']);
     const SPLIT_RATIO_KEY = 'KHOA_XDD_SCHED_SPLIT_RATIO_V1';
     const DEFAULT_SPLIT_RATIO = 0.45;
@@ -4232,6 +4234,66 @@
 
         // ---------------------------------------------------------------------
         // 3.9. CÀI ĐẶT HOOK & BỌC CÁC HÀM LÕI TRÊN window
+        // ---------------------------------------------------------------------
+        function installCore13Wrappers() {
+            // Khôi phục trọn bộ cổng hook vào index.html (để kích hoạt bản v6.3)
+            if (typeof APP.hook === 'function') {
+                APP.hook({
+                    findLecturerByName: findLecturerExt,
+                    renderActiveScheduleEditor: renderActiveScheduleEditorExt,
+                    renderScheduleA4: renderScheduleA4Ext,
+                    openAddSessionModal: openAddSessionModalExt,
+                    saveAddSession: saveAddSessionExt,
+                    openMetaModal: openMetaModalExt,
+                    saveMetaModal: saveMetaModalExt,
+                    openNewScheduleModal: openNewScheduleModalExt,
+                    createNewSchedule: createNewScheduleExt
+                });
+            }
+
+            // Hàm bọc an toàn để chạy bổ sung sau các hàm lõi trên window
+            function wrapWithCore13(fnName, afterFn) {
+                const orig = window[fnName];
+                if (typeof orig !== 'function' || orig.__wrappedCore13) return;
+                const wrapped = function () {
+                    const res = orig.apply(this, arguments);
+                    try {
+                        afterFn();
+                    } catch (err) {
+                        console.warn(`[addon-lichgiang.js] Lỗi hook sau ${fnName}:`, err);
+                    }
+                    return res;
+                };
+                wrapped.__wrappedCore13 = true;
+                window[fnName] = wrapped;
+            }
+
+            wrapWithCore13('switchTab', () => {
+                trimSelectToCore13('log-filter-gv', true);
+                trimSelectToCore13('lec-filter-gv', false);
+                trimSelectToCore13('tech-target-gv', false);
+                postPatchCore13TextAndTitles();
+                setTimeout(() => {
+                    observeA4OuterResizes();
+                    applySplitLayout();
+                    fitA4PreviewExt();
+                    renderWeekMatrixExt();
+                    renderMyScheduleWeekExt();
+                }, 40);
+            });
+            wrapWithCore13('renderFormPreview', () => {
+                postPatchCore13TextAndTitles();
+                requestAnimationFrame(fitA4PreviewExt);
+            });
+            wrapWithCore13('selectForm', () => {
+                postPatchCore13TextAndTitles();
+                requestAnimationFrame(fitA4PreviewExt);
+            });
+            wrapWithCore13('renderAll', () => {
+                postPatchCore13TextAndTitles();
+                renderWeekMatrixExt();
+                renderMyScheduleWeekExt();
+            });
             wrapWithCore13('renderScheduleList', () => {
                 patchScheduleCardsBadges();
                 renderWeekMatrixExt();
@@ -4263,8 +4325,17 @@
                     fitA4PreviewExt();
                 }, 40);
             });
-            wrapWithCore13('setScheduleStatus', postPatchCore13TextAndTitles);
+            wrapWithCore13('setScheduleStatus', () => {
+                postPatchCore13TextAndTitles();
+                renderWeekMatrixExt();
+                renderMyScheduleWeekExt();
+            });
             wrapWithCore13('submitPhoneLogin', () => {
+                myWeekMondayISO = '';
+                postPatchCore13TextAndTitles();
+                renderMyScheduleWeekExt();
+            });
+            wrapWithCore13('authDoLogin', () => {
                 myWeekMondayISO = '';
                 postPatchCore13TextAndTitles();
                 renderMyScheduleWeekExt();
@@ -4276,7 +4347,7 @@
             });
             wrapWithCore13('toggleTechSupportMode', postPatchCore13TextAndTitles);
 
-            // Gắn lại điều hướng tuần cho "Cả Khoa theo Tuần" (đảm bảo dùng chuẩn v6.2)
+            // Gắn lại điều hướng tuần cho "Cả Khoa theo Tuần" (chuẩn v6.2/v6.3)
             window.shiftWeek = shiftWeekExt;
             window.jumpToActiveWeek = jumpToActiveWeekExt;
 
@@ -4294,55 +4365,6 @@
                     });
                 }
             });
-            }
-
-            wrapWithCore13('switchTab', () => {
-                trimSelectToCore13('log-filter-gv', true);
-                trimSelectToCore13('lec-filter-gv', false);
-                trimSelectToCore13('tech-target-gv', false);
-                postPatchCore13TextAndTitles();
-                setTimeout(() => {
-                    observeA4OuterResizes();
-                    applySplitLayout();
-                    fitA4PreviewExt();
-                }, 40);
-            });
-            wrapWithCore13('renderFormPreview', () => {
-                postPatchCore13TextAndTitles();
-                requestAnimationFrame(fitA4PreviewExt);
-            });
-            wrapWithCore13('selectForm', () => {
-                postPatchCore13TextAndTitles();
-                requestAnimationFrame(fitA4PreviewExt);
-            });
-            wrapWithCore13('renderAll', postPatchCore13TextAndTitles);
-            wrapWithCore13('renderScheduleList', patchScheduleCardsBadges);
-            wrapWithCore13('renderSchedule', () => {
-                ensureScheduleEditorDOM();
-                patchScheduleCardsBadges();
-                applySplitLayout();
-                observeA4OuterResizes();
-                setTimeout(fitA4PreviewExt, 35);
-            });
-            wrapWithCore13('setSchedView', () => {
-                patchScheduleCardsBadges();
-                patchScheduleStaticLabelsExt();
-                setTimeout(() => {
-                    applySplitLayout();
-                    fitA4PreviewExt();
-                }, 40);
-            });
-            wrapWithCore13('selectSchedule', () => {
-                patchScheduleCardsBadges();
-                setTimeout(() => {
-                    applySplitLayout();
-                    fitA4PreviewExt();
-                }, 40);
-            });
-            wrapWithCore13('setScheduleStatus', postPatchCore13TextAndTitles);
-            wrapWithCore13('submitPhoneLogin', postPatchCore13TextAndTitles);
-            wrapWithCore13('techImpersonateUser', postPatchCore13TextAndTitles);
-            wrapWithCore13('toggleTechSupportMode', postPatchCore13TextAndTitles);
 
             // Ghi nhận ngày gửi ký duyệt khi trình Trưởng khoa ký hoặc đổi trạng thái lịch
             const origHandleSign = window.handleSignAction;
@@ -4376,7 +4398,7 @@
                 window.setScheduleStatus = wrappedStatus;
             }
 
-            // Nâng cấp xuất Word A4 chuẩn dồn ô & ngày gửi ký duyệt
+            // Nâng cấp xuất Word A4 chuẩn dồn ô & ngày gửi ký duyệt + co giãn Fit mobile
             window.exportScheduleWord = exportScheduleWordExt;
             window.setA4Mode = setA4ModeExt;
             window.fitA4Preview = fitA4PreviewExt;
@@ -4397,8 +4419,13 @@
             const userBtn = document.getElementById('header-user-btn');
             if (userBtn && typeof MutationObserver !== 'undefined') {
                 const obsUser = new MutationObserver(() => {
+                    myWeekMondayISO = '';
                     updateExtPdfButtonVisibility();
                     patchScheduleStaticLabelsExt();
+                    const viewMy = document.getElementById('sched-view-my');
+                    if (viewMy && viewMy.style.display !== 'none') {
+                        renderMyScheduleWeekExt();
+                    }
                 });
                 obsUser.observe(userBtn, { childList: true, characterData: true, subtree: true });
             }
