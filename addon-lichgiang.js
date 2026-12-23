@@ -1,50 +1,109 @@
 /**
  * =========================================================================
- * GÓI MỞ RỘNG NÂNG CẤP TÍNH NĂNG LỊCH GIẢNG (addon-lichgiang.js — v6)
+ * GÓI MỞ RỘNG NÂNG CẤP TÍNH NĂNG LỊCH GIẢNG (addon-lichgiang.js — v6.1 FULL)
  * Khoa Xây dựng Đảng — Trường Chính trị tỉnh Gia Lai (Năm công tác 2027)
  * =========================================================================
- * Tính năng tích hợp (chạy song song, độc lập trên nền index.html):
+ * Bản đầy đủ 100% — KHÔNG rút gọn, KHÔNG chứa dữ liệu cá nhân/SĐT cứng.
+ * Chạy song song, độc lập trên nền index.html (cổng window.KHOA_APP).
+ *
+ * Tính năng tích hợp đầy đủ:
  *  1. Chuẩn hóa hiển thị đầy đủ chức danh/ngạch: ThS. GVC, ThS. GV, TS. GVC...
- *  2. Mời giảng viên ngoài: tự nhập Họ tên, Đơn vị công tác, SĐT & lưu danh bạ.
- *  3. Bổ sung trường Phòng học / Giảng đường (hiển thị chuẩn trên bản in A4).
- *  4. Chọn vùng (Shift + Click), chọn nhanh cả cụm bài (🧩) & di chuyển lên/xuống.
- *  5. Kéo thả chuột trực tiếp (⠿) cho 1 buổi hoặc nguyên cụm bài + tự nối ngày.
- *  6. Chuẩn hóa bản xem trước & xuất A4 theo mẫu Lịch giảng thực tế 2027:
- *     dồn ô (rowspan) cột Giảng viên thay chữ "Như trên" & tự điền ngày/tháng
- *     gửi ký duyệt vào dòng "Gia Lai, ngày ... tháng ... năm 2027".
- *  7. Lọc riêng 13 GV cơ hữu Khoa XDĐ; chuyển 11 đ/c kiêm giảng & mời giảng
- *     sang Danh bạ Mời giảng.
- *  8. "Nhập lịch có sẵn - PDF": chỉ hiển thị cho Trưởng Khoa, Kỹ thuật (GV13)
- *     & giảng viên được phân quyền soạn lịch (cùng Danh bạ Mời giảng & + Tạo lịch).
- *  9. Gom gọn 3 chế độ xem vào dropdown "Kiểu xem", nén 3 bộ lọc (Trạng thái,
- *     Cơ sở, Học phần) trên 1 hàng điện thoại, tô 2 màu nhạt xen kẽ theo ngày,
- *     đổi tên "KHÔNG GIAN SOẠN LỊCH GIẢNG", hỗ trợ kéo rộng/hẹp 2 khung Soạn ↔ A4
- *     & tối ưu Fit / 100% sắc nét trên điện thoại.
+ *  2. Tách riêng 13 GV cơ hữu Khoa XDĐ; chuyển 3 GV kiêm giảng (GV14–GV16)
+ *     cùng danh sách mời giảng sang "Danh bạ mời giảng" (lưu đám mây).
+ *  3. Mời giảng viên ngoài: tự nhập Họ tên, Đơn vị, SĐT & lưu danh bạ.
+ *  4. Bổ sung trường Phòng học / Giảng đường & Ngày gửi ký duyệt phiếu.
+ *  5. Chọn vùng (Shift + Click), chọn nguyên cụm bài (🧩), đổi GV cả cụm,
+ *     đưa cụm lên/xuống & kéo thả chuột trực tiếp (⠿) tự giữ khung ngày.
+ *  6. "Nhập lịch có sẵn - PDF": hỗ trợ quét tệp PDF text, rã cụm 4/8/12/16 tiết,
+ *     dán nhanh từ bảng; tự cộng giờ giảng, báo trùng chéo & hiện trên Chuông.
+ *  7. Phân quyền chuẩn: Chỉ Trưởng Khoa (GV01), Kỹ thuật (GV13) và GV được
+ *     phân quyền mới thấy "Danh bạ mời giảng", "Nhập lịch có sẵn - PDF" và
+ *     "+ Tạo lịch giảng mới".
+ *  8. Gom 3 chế độ xem vào hộp đổ xuống "Kiểu xem:" (Danh sách Lịch lớp /
+ *     Cả Khoa theo Tuần / Lịch của cá nhân); nén 3 bộ lọc (Trạng thái / Cơ sở /
+ *     Học phần) vừa khít trên 1 hàng duy nhất ở điện thoại.
+ *  9. Tô 2 màu nhạt xen kẽ theo từng ngày (#EFF6FF ↔ #FFFFFF) trong bảng soạn.
+ * 10. Bản xem trước & xuất Word A4: dồn ô (rowspan) cột Giảng viên thay chữ
+ *     "Như trên", tự điền "Gia Lai, ngày ... tháng ... năm ..." theo ngày gửi
+ *     ký duyệt; tối ưu co giãn "Vừa màn hình (Fit)" & "100% (Đọc rõ)" trên mobile.
+ * 11. Đổi tên "KHÔNG GIAN SOẠN LỊCH GIẢNG", "TOÀN BỘ LỊCH GIẢNG CỦA KHOA..." &
+ *     thêm thanh kéo rộng/hẹp (⋮) giữa 2 khung Soạn ↔ Xem trước A4 (nhớ tỷ lệ).
  * =========================================================================
  */
 (function () {
     'use strict';
 
-    // ... existing code ...
+    const VERSION_TAG = '6.1';
+    const ADJUNCT_IDS = new Set(['GV14', 'GV15', 'GV16']);
+    const SPLIT_RATIO_KEY = 'KHOA_XDD_SCHED_SPLIT_RATIO_V1';
+    const DEFAULT_SPLIT_RATIO = 0.45;
+    const PDFJS_CDN_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+    const PDFJS_WORKER_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+    const SUBTITLE_PERM_TEXT = 'Chỉ GV được phân quyền mới chỉnh sửa được Lịch';
+    const EDITOR_PANEL_TITLE = 'KHÔNG GIAN SOẠN LỊCH GIẢNG';
+    const PDF_BTN_TEXT = '📄 Nhập lịch có sẵn - PDF';
+    const PDF_SHORT_LABEL = 'Lịch có sẵn (PDF)';
+
+    // Trạng thái khởi tạo & thao tác kéo thả / chọn cụm
+    let isInitialized = false;
+    let initAttempts = 0;
+    let selectedSessionIdxs = new Set();
+    let lastCheckedSessionIdx = null;
+    let dragSessionIdxs = [];
+    let autoKeepDatesOnMove = true;
+    let autoDragLessonGroup = true;
+    let isDraggingSplit = false;
+    let a4IsFitMode = true;
+    let a4ResizeObserver = null;
+    let schedSplitRatio = DEFAULT_SPLIT_RATIO;
+
     // Bộ đệm tạm cho hộp thoại Nhập lịch có sẵn - PDF
     let extImportSessions = [];
     let extImportAllParsed = [];
     let extImportMode = 'pdf';
     let pdfJsLoadPromise = null;
 
-    // Trạng thái tỷ lệ kéo rộng/hẹp 2 khung Soạn ↔ Xem trước A4 & chế độ Fit
-    const SPLIT_RATIO_KEY = 'KHOA_XDD_SCHED_SPLIT_RATIO_V1';
-    const DEFAULT_SPLIT_RATIO = 0.45;
-    let schedSplitRatio = DEFAULT_SPLIT_RATIO;
-    let isDraggingSplit = false;
-    let a4IsFitMode = true;
+    // Khôi phục tỷ lệ chia 2 khung Soạn ↔ A4 đã lưu
     try {
         const savedRatio = Number(localStorage.getItem(SPLIT_RATIO_KEY));
         if (isFinite(savedRatio) && savedRatio >= 0.28 && savedRatio <= 0.68) {
             schedSplitRatio = savedRatio;
         }
-    } catch (e) {}
-    // ... existing code ...
+    } catch (e) {
+        // Bỏ qua nếu trình duyệt chặn localStorage
+    }
+
+    // =========================================================================
+    // 1. NẠP TOÀN BỘ CSS (BẢNG SOẠN, MỜI NGOÀI, PDF, KÉO THẢ, SPLIT & MOBILE)
+    // =========================================================================
+    function injectCore13Styles() {
+        let style = document.getElementById('addon-lichgiang-css');
+        if (!style) {
+            style = document.createElement('style');
+            style.id = 'addon-lichgiang-css';
+            document.head.appendChild(style);
+        }
+        style.textContent = `
+            /* Mở rộng modal khi nhập danh bạ hoặc PDF */
+            .modal-box.lg-modal-wide {
+                max-width: 860px !important;
+                width: min(860px, 100%);
+            }
+
+            /* Huy hiệu tím cho Lịch có sẵn (PDF) */
+            .badge-purple {
+                background: #F3E8FF;
+                color: #6B21A8;
+                border: 1px solid #D8B4FE;
+            }
+            .week-slot-card.hp-ct_cu,
+            .week-slot-card.hp-ext {
+                border-left-color: #7C3AED !important;
+                background: #FAF5FF !important;
+            }
+
+            /* Dải thông tin nguồn PDF gốc */
             .ext-source-banner {
                 display: flex;
                 flex-wrap: wrap;
@@ -60,7 +119,111 @@
                 font-size: 12.5px;
             }
 
-            /* === v6: Thanh tác vụ gọn gàng trên Desktop & Điện thoại === */
+            /* Thanh chọn cụm & tùy chọn kéo thả */
+            .sched-drag-opts {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 10px 14px;
+                padding: 7px 12px;
+                background: #F8FAFC;
+                border-bottom: 1px solid var(--border, #E2E8F0);
+                font-size: 11.5px;
+                color: var(--text-muted, #475569);
+            }
+            .sched-bulk-bar {
+                display: none;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                padding: 8px 12px;
+                background: #FEF3C7;
+                border-bottom: 1.5px solid #F59E0B;
+                font-size: 12px;
+            }
+            .sched-bulk-bar.show {
+                display: flex;
+            }
+
+            .drag-cell {
+                width: 52px;
+                text-align: center;
+                vertical-align: middle !important;
+                white-space: nowrap;
+                user-select: none;
+            }
+            .drag-handle {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                width: 22px;
+                height: 24px;
+                border-radius: 5px;
+                cursor: grab;
+                color: #64748B;
+                font-size: 15px;
+                font-weight: 800;
+                vertical-align: middle;
+                margin-right: 2px;
+            }
+            .drag-handle:hover {
+                background: #E2E8F0;
+                color: var(--red, #8B1A1A);
+            }
+            .drag-handle:active {
+                cursor: grabbing;
+            }
+
+            /* Vạch chỉ báo thả dòng khi kéo thả chuột */
+            tr.sched-row-dragging {
+                opacity: 0.45;
+            }
+            tr.sched-drop-above td {
+                border-top: 3px solid var(--red, #8B1A1A) !important;
+            }
+            tr.sched-drop-below td {
+                border-bottom: 3px solid var(--red, #8B1A1A) !important;
+            }
+
+            .guest-tag {
+                display: inline-flex;
+                align-items: center;
+                flex-wrap: wrap;
+                gap: 5px;
+                margin-top: 4px;
+                padding: 2px 7px;
+                border-radius: 6px;
+                background: #EFF6FF;
+                border: 1px solid #BFDBFE;
+                color: #1E40AF;
+                font-size: 11px;
+            }
+
+            /* Tab con trong modal Nhập lịch có sẵn - PDF */
+            .ext-mode-tabs {
+                display: grid;
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+                gap: 6px;
+                margin-bottom: 11px;
+            }
+            .ext-drop-zone {
+                border: 2px dashed #93C5FD;
+                background: #EFF6FF;
+                border-radius: 10px;
+                padding: 14px;
+                text-align: center;
+                margin-bottom: 10px;
+            }
+            .ext-staging-wrap {
+                max-height: 290px;
+                overflow-y: auto;
+                border: 1px solid var(--border, #E2E8F0);
+                border-radius: 8px;
+                margin-bottom: 10px;
+            }
+
+            /* === v6.1: Thanh tác vụ gọn gàng trên Desktop & Điện thoại === */
             #tab-schedule .section-head .toolbar.sched-top-actions {
                 display: flex;
                 flex-wrap: wrap;
@@ -98,8 +261,8 @@
             }
             #sched-view-select {
                 width: auto;
-                min-width: 185px;
-                padding: 6px 28px 6px 10px;
+                min-width: 188px;
+                padding: 6px 26px 6px 10px;
                 font-size: 12.5px;
                 font-weight: 700;
                 color: var(--red, #8B1A1A);
@@ -120,15 +283,15 @@
                 min-width: 108px;
             }
 
-            /* === v6: Tô 2 màu nhạt cách ngày trong bảng soạn lịch === */
+            /* === v6.1: Tô 2 màu nhạt xen kẽ theo từng ngày trong bảng soạn lịch === */
             #sched-items-body tr.day-band-tint td {
-                background-color: #EFF6FF;
+                background-color: #EFF6FF !important;
             }
             #sched-items-body tr.day-band-white td {
-                background-color: #FFFFFF;
+                background-color: #FFFFFF !important;
             }
             #sched-items-body tr.day-band-start td {
-                border-top: 2px solid #BFDBFE;
+                border-top: 2px solid #93C5FD !important;
             }
             #sched-items-body tr.sched-row-selected td {
                 background-color: #FEF3C7 !important;
@@ -137,7 +300,7 @@
                 background-color: #E2E8F0 !important;
             }
 
-            /* === v6: Kéo rộng / hẹp 2 không gian Soạn ↔ Xem trước A4 === */
+            /* === v6.1: Kéo rộng / hẹp 2 không gian Soạn ↔ Xem trước A4 === */
             .sched-split-bar {
                 display: none;
                 align-items: center;
@@ -155,13 +318,14 @@
                 display: inline-flex;
                 align-items: center;
                 gap: 5px;
+                flex-shrink: 0;
             }
             .sched-split-btn {
                 border: 1px solid #CBD5E1;
                 background: #FFFFFF;
                 color: #334155;
                 border-radius: 6px;
-                padding: 2px 8px;
+                padding: 2.5px 8px;
                 font-size: 11px;
                 font-weight: 700;
                 cursor: pointer;
@@ -183,7 +347,7 @@
                 }
                 .sched-grid.sched-resizable {
                     display: grid !important;
-                    grid-template-columns: minmax(320px, var(--sched-left-px, 46%)) 14px minmax(340px, 1fr) !important;
+                    grid-template-columns: minmax(280px, var(--sched-left-px, 45%)) 14px minmax(300px, 1fr) !important;
                     gap: 0 !important;
                     align-items: start;
                 }
@@ -195,7 +359,7 @@
                     user-select: none;
                     touch-action: none;
                     position: relative;
-                    min-height: 220px;
+                    min-height: 240px;
                     height: 100%;
                 }
                 .sched-split-resizer::before {
@@ -224,7 +388,7 @@
                     display: inline-flex;
                     align-items: center;
                     justify-content: center;
-                    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
+                    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
                     transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
                 }
                 .sched-split-resizer:hover::before,
@@ -240,7 +404,7 @@
                 }
             }
 
-            /* === v6: Chống cắt dòng gộp & tối ưu Fit / 100% trên Điện thoại === */
+            /* === v6.1: Chống cắt dòng gộp & tối ưu Fit / 100% trên Điện thoại === */
             .a4-table tr {
                 break-inside: avoid;
                 page-break-inside: avoid;
@@ -302,24 +466,27 @@
                     padding: 6px 22px 6px 9px !important;
                 }
 
-                /* Nén 3 bộ lọc Trạng thái / Cơ sở / Học phần trên ĐÚNG 1 HÀNG trên điện thoại */
+                /* Nén 3 bộ lọc Trạng thái / Cơ sở / Học phần trên ĐÚNG 1 HÀNG ở điện thoại */
                 #sched-repo-filters {
                     display: grid !important;
                     grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-                    gap: 5px !important;
+                    gap: 4px !important;
                     width: 100% !important;
                     flex-wrap: nowrap !important;
                 }
                 #sched-repo-filters .select {
                     width: 100% !important;
                     min-width: 0 !important;
-                    font-size: 11.5px !important;
-                    padding: 6px 4px !important;
+                    font-size: 11px !important;
+                    padding: 4px 16px 4px 5px !important;
                     height: 34px;
                     text-overflow: ellipsis;
                 }
 
-                /* Khung xem trước A4 gọn nét trên màn hình điện thoại */
+                .ext-mode-tabs {
+                    grid-template-columns: 1fr;
+                }
+
                 .a4-scale-outer {
                     padding: 8px !important;
                 }
@@ -341,366 +508,250 @@
                 }
             }
         `;
-        document.head.appendChild(style);
-    }
-    // ... existing code ...
-    /**
-     * Nâng cấp khung DOM bảng danh sách buổi giảng (chèn thanh chọn cụm, cột chọn,
-     * nút Danh bạ Mời giảng, nút Nhập lịch có sẵn - PDF, dropdown Kiểu xem,
-     * bộ lọc gọn 1 hàng mobile & thanh kéo rộng/hẹp 2 khung Soạn ↔ A4)
-     */
-    function ensureScheduleEditorDOM() {
-        const schedToolbar = document.querySelector('#tab-schedule .section-head .toolbar');
-        if (schedToolbar) {
-            schedToolbar.classList.add('sched-top-actions');
-            let btnPdf = document.getElementById('btn-open-ext-pdf');
-            if (!btnPdf) {
-                btnPdf = document.createElement('button');
-                btnPdf.type = 'button';
-                btnPdf.id = 'btn-open-ext-pdf';
-                btnPdf.className = 'btn btn-amber';
-                btnPdf.style.display = 'none'; // Mặc định ẩn, chỉ bật cho Trưởng Khoa, GV13 & GV được phân quyền
-                btnPdf.onclick = function () {
-                    if (typeof window.openExternalPdfModal === 'function') window.openExternalPdfModal();
-                };
-                schedToolbar.insertBefore(btnPdf, schedToolbar.firstChild);
-            }
-            btnPdf.textContent = '📄 Nhập lịch có sẵn - PDF';
-
-            if (!document.getElementById('btn-open-invited-sched')) {
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                btn.id = 'btn-open-invited-sched';
-                btn.className = 'btn btn-blue';
-                btn.style.display = 'none';
-                btn.textContent = '🏛️ Danh bạ mời giảng';
-                btn.onclick = function () {
-                    if (typeof window.openInvitedDirectoryModal === 'function') window.openInvitedDirectoryModal();
-                };
-                schedToolbar.insertBefore(btn, schedToolbar.firstChild);
-            }
-        }
-
-        // Gom 3 chế độ xem vào mục "Kiểu xem" dạng mũi tên đổ xuống
-        const viewBar = document.getElementById('sched-view-bar');
-        const filterBar = document.getElementById('sched-repo-filters');
-        if (viewBar && viewBar.parentNode) {
-            viewBar.parentNode.classList.add('sched-view-toolbar');
-            if (!document.getElementById('sched-view-select-wrap')) {
-                const wrap = document.createElement('div');
-                wrap.id = 'sched-view-select-wrap';
-                wrap.className = 'sched-view-select-wrap';
-                wrap.innerHTML = `
-                    <label for="sched-view-select">Kiểu xem:</label>
-                    <select id="sched-view-select" class="select">
-                        <option value="list">Danh sách Lịch lớp</option>
-                        <option value="week">Cả Khoa theo Tuần</option>
-                        <option value="my">Lịch của cá nhân</option>
-                    </select>
-                `;
-                viewBar.parentNode.insertBefore(wrap, viewBar);
-                const sel = wrap.querySelector('#sched-view-select');
-                if (sel) {
-                    sel.onchange = function () {
-                        if (typeof window.setSchedViewFromDropdown === 'function') {
-                            window.setSchedViewFromDropdown(sel.value);
-                        } else if (typeof window.setSchedView === 'function') {
-                            window.setSchedView(sel.value);
-                        }
-                    };
-                }
-            }
-        }
-
-        // Đổi tên ngắn gọn 3 thanh lọc & bổ sung nhãn Lịch có sẵn (PDF)
-        if (filterBar) {
-            const stAll = document.querySelector('#sched-filter-status option[value="ALL"]');
-            if (stAll) stAll.textContent = 'Trạng thái';
-            const cpAll = document.querySelector('#sched-filter-campus option[value="ALL"]');
-            if (cpAll) cpAll.textContent = 'Cơ sở';
-            const hpAll = document.querySelector('#sched-filter-hp option[value="ALL"]');
-            if (hpAll) hpAll.textContent = 'Học phần';
-        }
-        const hpFilter = document.getElementById('sched-filter-hp');
-        if (hpFilter) {
-            let optExt = hpFilter.querySelector('option[value="CT_CU"]');
-            if (!optExt) {
-                optExt = document.createElement('option');
-                optExt.value = 'CT_CU';
-                hpFilter.appendChild(optExt);
-            }
-            optExt.textContent = 'Lịch có sẵn (PDF)';
-        }
-
-        // Bổ sung huy hiệu màu cho Lịch có sẵn (PDF) trên Góc nhìn Tuần
-        const weekLegend = document.querySelector('#sched-view-week .panel-head .toolbar:last-child');
-        if (weekLegend) {
-            let sp = weekLegend.querySelector('.badge-purple');
-            if (!sp) {
-                sp = document.createElement('span');
-                sp.className = 'badge badge-purple';
-                weekLegend.appendChild(sp);
-            }
-            sp.textContent = 'PDF';
-        }
-
-        const staffToolbar = document.querySelector('#tab-staff .section-head .toolbar');
-        if (staffToolbar && !document.getElementById('btn-open-invited-staff')) {
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.id = 'btn-open-invited-staff';
-            btn.className = 'btn btn-blue';
-            btn.style.display = 'none';
-            btn.textContent = '🏛️ Danh bạ mời giảng (11 đ/c)';
-            btn.onclick = function () {
-                if (typeof window.openInvitedDirectoryModal === 'function') window.openInvitedDirectoryModal();
-            };
-            staffToolbar.insertBefore(btn, staffToolbar.firstChild);
-        }
-
-        // Đổi tiêu đề Kho lịch & dòng mô tả phân quyền (giữ nguyên #sched-repo-count ẩn để tránh lỗi index.html)
-        const permLabel = document.getElementById('sched-perm-label');
-        if (permLabel) {
-            permLabel.textContent = 'Chỉ GV được phân quyền mới chỉnh sửa được Lịch';
-        }
-        const repoGrid = document.getElementById('sched-repo-grid');
-        const repoPanel = repoGrid ? repoGrid.closest('.panel') : null;
-        if (repoPanel) {
-            const repoTitle = repoPanel.querySelector('.panel-title');
-            if (repoTitle && !repoTitle.getAttribute('data-v6-titled')) {
-                const cntEl = document.getElementById('sched-repo-count');
-                const cntText = cntEl ? cntEl.textContent : '0';
-                repoTitle.innerHTML = `TOÀN BỘ LỊCH GIẢNG CỦA KHOA <span style="font-weight:600; color:#475569;">(Click chọn 1 lịch để xem/soạn)</span><span id="sched-repo-count" style="display:none;">${cntText}</span>`;
-                repoTitle.setAttribute('data-v6-titled', '1');
-            }
-        }
-
-        // Đổi tên panel Soạn lịch tự động -> KHÔNG GIAN SOẠN LỊCH GIẢNG
-        const autoTitle = document.querySelector('#auto-sched-panel .panel-title');
-        if (autoTitle) {
-            autoTitle.textContent = 'KHÔNG GIAN SOẠN LỊCH GIẢNG';
-        }
-
-        // Gắn thanh chọn nhanh tỷ lệ & tay nắm kéo rộng/hẹp giữa 2 cột Soạn ↔ Xem trước A4
-        const viewList = document.getElementById('sched-view-list');
-        const schedGrid = viewList ? viewList.querySelector('.sched-grid') : null;
-        const editorCol = document.getElementById('sched-editor-col');
-        const a4Col = document.getElementById('sched-a4-col');
-        if (schedGrid && editorCol && a4Col) {
-            schedGrid.classList.add('sched-resizable');
-
-            if (!document.getElementById('sched-split-bar') && schedGrid.parentNode) {
-                const bar = document.createElement('div');
-                bar.id = 'sched-split-bar';
-                bar.className = 'sched-split-bar no-print';
-                bar.innerHTML = `
-                    <span>↔ Kéo thanh chia giữa 2 khung để mở rộng/thu hẹp không gian soạn &amp; mẫu A4 (nhấp đúp để đặt lại)</span>
-                    <div class="split-preset-group">
-                        <button type="button" class="sched-split-btn" data-ratio="0.36" title="Ưu tiên xem rộng bản A4">A4 rộng</button>
-                        <button type="button" class="sched-split-btn" data-ratio="0.45" title="Tỷ lệ mặc định cân đối">Mặc định</button>
-                        <button type="button" class="sched-split-btn" data-ratio="0.50" title="Chia đôi 50/50">50 / 50</button>
-                        <button type="button" class="sched-split-btn" data-ratio="0.60" title="Ưu tiên mở rộng nơi soạn">Soạn rộng</button>
-                    </div>
-                `;
-                schedGrid.parentNode.insertBefore(bar, schedGrid);
-                bar.querySelectorAll('.sched-split-btn').forEach(btn => {
-                    btn.onclick = function () {
-                        const r = Number(btn.getAttribute('data-ratio'));
-                        if (typeof window.setSplitRatioPreset === 'function') {
-                            window.setSplitRatioPreset(r);
-                        }
-                    };
-                });
-            }
-
-            if (!document.getElementById('sched-split-resizer')) {
-                const resizer = document.createElement('div');
-                resizer.id = 'sched-split-resizer';
-                resizer.className = 'sched-split-resizer no-print';
-                resizer.title = 'Giữ chuột kéo trái/phải để thay đổi độ rộng (Nhấp đúp đặt lại mặc định)';
-                schedGrid.insertBefore(resizer, a4Col);
-                if (typeof initSplitResizerEvents === 'function') {
-                    initSplitResizerEvents();
-                }
-            }
-        }
-
-        const tbody = document.getElementById('sched-items-body');
-        if (!tbody) return;
-        const table = tbody.closest('table');
-        const tableWrap = tbody.closest('.table-wrap');
-        const panel = tbody.closest('.panel');
-        if (!table || !tableWrap || !panel) return;
-
-        const titleEl = panel.querySelector('.panel-title');
-        if (titleEl) {
-            titleEl.textContent = 'Danh sách buổi giảng (Chọn cụm 🧩 / Kéo thả ⠿ / Mời ngoài)';
-        }
-
-        if (!document.getElementById('sched-drag-opts')) {
-            const optsDiv = document.createElement('div');
-            optsDiv.id = 'sched-drag-opts';
-            optsDiv.className = 'sched-drag-opts';
-            optsDiv.innerHTML = `
-                <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer; font-weight:700; color:var(--navy);">
-                    <input type="checkbox" id="chk-keep-dates" checked onchange="setMoveOptions()"> Tự giữ khung ngày/buổi khi kéo thả
-                </label>
-                <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer; font-weight:700; color:var(--red);">
-                    <input type="checkbox" id="chk-drag-cluster" checked onchange="setMoveOptions()"> Kéo 1 bài tự kéo kèm 'Tiếp theo'
-                </label>
-            `;
-            panel.insertBefore(optsDiv, tableWrap);
-        }
-
-        if (!document.getElementById('sched-bulk-bar')) {
-            const bulkDiv = document.createElement('div');
-            bulkDiv.id = 'sched-bulk-bar';
-            bulkDiv.className = 'sched-bulk-bar';
-            bulkDiv.innerHTML = `
-                <strong id="sched-bulk-count" style="color:#92400E;">Đang chọn 0 buổi</strong>
-                <div class="toolbar">
-                    <button type="button" class="btn btn-sm" onclick="moveSelectedSessions(-1)">⬆ Đưa cụm lên</button>
-                    <button type="button" class="btn btn-sm" onclick="moveSelectedSessions(1)">⬇ Đưa cụm xuống</button>
-                    <button type="button" class="btn btn-sm btn-blue" onclick="openBulkLecturerModal()">👤 Đổi GV cả cụm</button>
-                    <button type="button" class="btn btn-sm" onclick="clearSessionSelection()">✕ Bỏ chọn</button>
-                </div>
-            `;
-            panel.insertBefore(bulkDiv, tableWrap);
-        }
-
-        const theadRow = table.querySelector('thead tr');
-        if (theadRow && !document.getElementById('sched-th-select')) {
-            const th = document.createElement('th');
-            th.id = 'sched-th-select';
-            th.className = 'drag-cell';
-            th.innerHTML = `<input type="checkbox" id="chk-select-all-sess" title="Chọn tất cả buổi" onchange="toggleSelectAllSessions(this.checked)">`;
-            theadRow.insertBefore(th, theadRow.firstChild);
-        }
     }
 
-    /**
-     * Áp dụng tỷ lệ chia độ rộng 2 khung Soạn ↔ Xem trước A4 (chỉ trên Desktop > 1024px)
-     */
-    function applySplitLayout() {
-        const schedGrid = document.querySelector('#sched-view-list .sched-grid');
-        if (!schedGrid) return;
-        schedGrid.classList.add('sched-resizable');
+    // =========================================================================
+    // 2. HÀM TIỆN ÍCH NGÀY GIỜ, ĐỊNH DẠNG CHỨC DANH & TÁCH TÊN
+    // =========================================================================
+    function getNextWorkDayISO(isoStr, skipWknd) {
+        const parts = String(isoStr || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+        const d = parts
+            ? new Date(Number(parts[1]), Number(parts[2]) - 1, Number(parts[3]), 12, 0, 0)
+            : new Date();
+        d.setDate(d.getDate() + 1);
+        if (skipWknd) {
+            while (d.getDay() === 0 || d.getDay() === 6) {
+                d.setDate(d.getDate() + 1);
+            }
+        }
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+    }
 
-        // Cập nhật trạng thái nổi bật cho các nút chọn nhanh tỷ lệ
-        document.querySelectorAll('#sched-split-bar .sched-split-btn').forEach(btn => {
-            const r = Number(btn.getAttribute('data-ratio'));
-            btn.classList.toggle('active', Math.abs(r - schedSplitRatio) < 0.015);
-        });
+    function getNextSessionSlot(dateIso, sessionCode, skipWknd) {
+        if (sessionCode === 'S') {
+            return { date: dateIso, session: 'C' };
+        }
+        return { date: getNextWorkDayISO(dateIso, skipWknd), session: 'S' };
+    }
 
-        if (window.innerWidth <= 1024) {
-            schedGrid.style.removeProperty('--sched-left-px');
+    function stripRankTag(name) {
+        return String(name || '')
+            .replace(/^\d+\.\s*/, '')
+            .replace(/đ\/c\.?\s*/gi, '')
+            .replace(/\b(GVC|GV)\b\.?\s*/gi, '')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .toLowerCase();
+    }
+
+    function extractPersonCoreName(name) {
+        return String(name || '')
+            .replace(/^\d+\.\s*/, '')
+            .replace(/đ\/c\.?\s*/gi, '')
+            .replace(/\b(PGS|GS|TS|ThS|CN|GVC|GV)\b\.?\s*/gi, '')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .toLowerCase();
+    }
+
+    function isSameLecturerName(a, b) {
+        if (!a || !b) return false;
+        return stripRankTag(a) === stripRankTag(b) || extractPersonCoreName(a) === extractPersonCoreName(b);
+    }
+
+    function formatPhoneDots(phone) {
+        const d = String(phone || '').replace(/\D/g, '');
+        if (d.length === 10) return `${d.slice(0, 4)}.${d.slice(4, 7)}.${d.slice(7)}`;
+        if (d.length === 9) return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6)}`;
+        return String(phone || '').trim();
+    }
+
+    function fmtDayWordVN(iso) {
+        if (!iso) return '';
+        const m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})/);
+        if (!m) return '';
+        const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0);
+        const days = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+        return days[d.getDay()] || '';
+    }
+
+    function getLessonClusterIndices(sessions, anyIdx) {
+        if (!Array.isArray(sessions) || anyIdx < 0 || anyIdx >= sessions.length) return [];
+        const isCont = (s) => /^tiếp theo$/i.test(String((s && s.content) || '').trim());
+        let start = anyIdx;
+        while (start > 0 && isCont(sessions[start])) {
+            start--;
+        }
+        const list = [start];
+        let end = start + 1;
+        while (end < sessions.length && isCont(sessions[end])) {
+            list.push(end);
+            end++;
+        }
+        return list;
+    }
+
+    function formatDocDateLine(sc) {
+        const raw = sc && (sc.submittedAt || (sc.status === 'Đã duyệt' ? sc.approvedAt : ''));
+        if (!raw) return 'Gia Lai, ngày.....tháng.....năm 2027';
+        const m = String(raw).match(/^(\d{4})-(\d{2})-(\d{2})/);
+        let dObj = null;
+        if (m) {
+            dObj = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0);
+        } else {
+            const parsed = new Date(raw);
+            if (!isNaN(parsed.getTime())) dObj = parsed;
+        }
+        if (!dObj || isNaN(dObj.getTime())) return 'Gia Lai, ngày.....tháng.....năm 2027';
+        const dd = String(dObj.getDate()).padStart(2, '0');
+        const monthNum = dObj.getMonth() + 1;
+        const mm = monthNum <= 2 ? String(monthNum).padStart(2, '0') : String(monthNum);
+        const yyyy = dObj.getFullYear();
+        return `Gia Lai, ngày ${dd} tháng ${mm} năm ${yyyy}`;
+    }
+
+    // =========================================================================
+    // 3. KHỞI TẠO & KẾT NỐI AN TOÀN VÀO window.KHOA_APP
+    // =========================================================================
+    function initCore13Addon() {
+        if (isInitialized) return;
+        const APP = window.KHOA_APP;
+        if (!APP || typeof APP.getState !== 'function' || !APP.getState()) {
+            initAttempts++;
+            if (initAttempts <= 45) {
+                setTimeout(initCore13Addon, 180);
+            } else {
+                console.warn('[addon-lichgiang.js] Chưa tìm thấy window.KHOA_APP sau thời gian chờ.');
+            }
             return;
         }
-        const totalW = schedGrid.getBoundingClientRect().width;
-        if (totalW > 200) {
-            const minLeft = 320;
-            const maxLeft = Math.max(minLeft, totalW - 354);
-            const px = Math.round(Math.max(minLeft, Math.min(maxLeft, totalW * schedSplitRatio)));
-            schedGrid.style.setProperty('--sched-left-px', px + 'px');
-        } else {
-            schedGrid.style.setProperty('--sched-left-px', Math.round(schedSplitRatio * 100) + '%');
-        }
-    }
+        isInitialized = true;
 
-    function setSplitRatioPreset(ratio) {
-        const num = Number(ratio);
-        if (!isFinite(num)) return;
-        schedSplitRatio = Math.max(0.28, Math.min(0.68, num));
-        try { localStorage.setItem(SPLIT_RATIO_KEY, String(schedSplitRatio)); } catch (e) {}
-        applySplitLayout();
-        if (typeof window.fitA4PreviewExt === 'function') {
-            requestAnimationFrame(window.fitA4PreviewExt);
-        } else if (typeof window.fitA4Preview === 'function') {
-            requestAnimationFrame(window.fitA4Preview);
-        }
-    }
+        const {
+            getState, saveState, openModal, closeModal, showToast, esc, normalizePhone,
+            campusLabel, formatDateLocalISO, fmtDateVN, fmtShortDateVN,
+            getCurrentUser, isAdminOrTechSupport, canEditSchedule, getActiveSchedule,
+            checkLecturerConflicts, getScheduleConflictsSummary,
+            renderAll, renderSchedule, renderScheduleList, renderNotificationsBell,
+            HP_META, ALL_HPS
+        } = APP;
 
-    function initSplitResizerEvents() {
-        const resizer = document.getElementById('sched-split-resizer');
-        if (!resizer || resizer.__splitBound) return;
-        resizer.__splitBound = true;
+        // Giữ tham chiếu hàm gốc để tránh gọi đệ quy khi hook
+        const origCheckConflicts = checkLecturerConflicts;
+        const origFindLecturer = APP.findLecturerByName;
 
-        resizer.addEventListener('dblclick', function () {
-            setSplitRatioPreset(DEFAULT_SPLIT_RATIO);
-            if (window.KHOA_APP && window.KHOA_APP.showToast) {
-                window.KHOA_APP.showToast('Đã đặt lại tỷ lệ 2 khung Soạn ↔ A4 về mặc định.');
-            }
-        });
-
-        resizer.addEventListener('pointerdown', function (ev) {
-            if (window.innerWidth <= 1024) return;
-            const schedGrid = document.querySelector('#sched-view-list .sched-grid');
-            if (!schedGrid) return;
-            ev.preventDefault();
-            isDraggingSplit = true;
-            resizer.classList.add('dragging');
-            document.body.style.userSelect = 'none';
-            document.body.style.cursor = 'col-resize';
-            if (resizer.setPointerCapture) {
-                try { resizer.setPointerCapture(ev.pointerId); } catch (e) {}
-            }
-
-            const onMove = (moveEv) => {
-                if (!isDraggingSplit) return;
-                const rect = schedGrid.getBoundingClientRect();
-                if (rect.width <= 200) return;
-                const rawLeft = moveEv.clientX - rect.left - 7;
-                const minLeft = 320;
-                const maxLeft = Math.max(minLeft, rect.width - 354);
-                const clampedPx = Math.max(minLeft, Math.min(maxLeft, rawLeft));
-                schedSplitRatio = Math.max(0.28, Math.min(0.68, clampedPx / rect.width));
-                schedGrid.style.setProperty('--sched-left-px', Math.round(clampedPx) + 'px');
-                document.querySelectorAll('#sched-split-bar .sched-split-btn').forEach(btn => {
-                    const r = Number(btn.getAttribute('data-ratio'));
-                    btn.classList.toggle('active', Math.abs(r - schedSplitRatio) < 0.015);
-                });
-                if (typeof window.fitA4PreviewExt === 'function') {
-                    window.fitA4PreviewExt();
-                }
-            };
-
-            const onUp = () => {
-                if (!isDraggingSplit) return;
-                isDraggingSplit = false;
-                resizer.classList.remove('dragging');
-                document.body.style.userSelect = '';
-                document.body.style.cursor = '';
-                try { localStorage.setItem(SPLIT_RATIO_KEY, String(Math.round(schedSplitRatio * 1000) / 1000)); } catch (e) {}
-                document.removeEventListener('pointermove', onMove);
-                document.removeEventListener('pointerup', onUp);
-                document.removeEventListener('pointercancel', onUp);
-                if (typeof window.fitA4PreviewExt === 'function') {
-                    setTimeout(window.fitA4PreviewExt, 25);
-                }
-            };
-
-            document.addEventListener('pointermove', onMove);
-            document.addEventListener('pointerup', onUp);
-            document.addEventListener('pointercancel', onUp);
-        });
-    }
-    // ... existing code ...
-        // Đăng ký mã học phần mở rộng CT_CU (Lịch có sẵn - PDF)
-        if (APP.HP_META && !APP.HP_META['CT_CU']) {
-            APP.HP_META['CT_CU'] = {
+        // Đăng ký mã học phần mở rộng CT_CU cho Lịch có sẵn (PDF)
+        if (HP_META && !HP_META['CT_CU']) {
+            HP_META['CT_CU'] = {
                 block: 'Lịch giảng có sẵn (do Trường / Bộ phận khác ban hành)',
                 name: 'Lịch có sẵn tích hợp từ PDF',
                 totalLessons: 0
             };
         }
-    // ... existing code ...
-        // =========================================================
-        // 1. NHÓM HÀM PHÂN QUYỀN, LỌC 13 GV CƠ HỮU & DANH BẠ MỜI GIẢNG
-        // =========================================================
-        /**
-         * Chỉ Trưởng Khoa (GV01), Kỹ thuật (GV13) và các Giảng viên được phân quyền soạn lịch
-         * mới thấy và thao tác: "Danh bạ mời giảng", "Nhập lịch có sẵn - PDF" và "+ Tạo lịch giảng mới"
-         */
+
+        injectCore13Styles();
+
+        const tabSchedEl = document.getElementById('tab-schedule');
+        if (tabSchedEl) {
+            tabSchedEl.setAttribute('data-lg-ver', VERSION_TAG);
+        }
+
+        // ---------------------------------------------------------------------
+        // 3.1. PHÂN QUYỀN, LỌC 13 GV CƠ HỮU & DANH BẠ MỜI GIẢNG
+        // ---------------------------------------------------------------------
+        function isCoreLecturer(l) {
+            return !!(l && !ADJUNCT_IDS.has(l.id) && !/kiêm giảng/i.test(String(l.role || '')));
+        }
+
+        function getCoreLecturers() {
+            const st = getState();
+            return (st && Array.isArray(st.lecturers)) ? st.lecturers.filter(isCoreLecturer) : [];
+        }
+
+        function findCoreLecturerByName(name) {
+            if (!name) return null;
+            const clean = stripRankTag(name);
+            const coreName = extractPersonCoreName(name);
+            const list = getCoreLecturers();
+            return list.find(l => stripRankTag(l.name) === clean || (coreName && extractPersonCoreName(l.name) === coreName)) || null;
+        }
+
+        function findLecturerExt(name) {
+            if (!name) return null;
+            const coreHit = findCoreLecturerByName(name);
+            if (coreHit) return coreHit;
+            const st = getState();
+            const clean = stripRankTag(name);
+            const hitAll = (st && Array.isArray(st.lecturers))
+                ? st.lecturers.find(l => stripRankTag(l.name) === clean)
+                : null;
+            if (hitAll) return hitAll;
+            return typeof origFindLecturer === 'function' ? origFindLecturer(name) : null;
+        }
+
+        function formatFullLecturerName(gvOrName) {
+            const gv = (typeof gvOrName === 'string') ? findLecturerExt(gvOrName) : gvOrName;
+            if (!gv) return String(gvOrName || '');
+            const rawName = String(gv.name || '').trim();
+            if (/\b(GVC|GV)\b/i.test(rawName)) return rawName;
+            if (gv.isHead) return rawName;
+            const rankStr = String(gv.rank || '');
+            const rankTag = /\bGVC\b/i.test(rankStr) ? 'GVC' : (/\bGV\b/i.test(rankStr) ? 'GV' : '');
+            if (!rankTag) return rawName;
+            const m = rawName.match(/^((?:PGS\.\s*)?(?:TS\.|ThS\.|CN\.))\s*(.+)$/i);
+            return m ? `${m[1]} ${rankTag} ${m[2]}` : `${rankTag} ${rawName}`;
+        }
+
+        function getLecturerUnitForA4(gv) {
+            if (!gv) return '';
+            if (gv.isHead) return 'Trưởng khoa Xây dựng Đảng';
+            const r = String(gv.role || '');
+            if (/Phó Hiệu trưởng/i.test(r)) return 'Phó Hiệu trưởng';
+            if (/Phó Trưởng Khoa/i.test(r)) return 'Phó Trưởng khoa Xây dựng Đảng';
+            if (/Phó Trưởng phòng/i.test(r)) return 'Phó Trưởng phòng';
+            return 'Khoa Xây dựng Đảng';
+        }
+
+        function ensureGuestStore() {
+            const st = getState();
+            if (!st) return [];
+            if (!Array.isArray(st.guestLecturers)) st.guestLecturers = [];
+
+            // Tự động đồng bộ 3 GV kiêm giảng (nếu có trong state.lecturers) vào Danh bạ mời giảng
+            if (Array.isArray(st.lecturers)) {
+                st.lecturers.forEach(l => {
+                    if (!isCoreLecturer(l)) {
+                        const exists = st.guestLecturers.some(g => isSameLecturerName(g.name, l.name));
+                        if (!exists) {
+                            st.guestLecturers.push({
+                                name: formatFullLecturerName(l),
+                                unit: l.role || 'Giảng viên kiêm giảng',
+                                phone: l.phone || ''
+                            });
+                        }
+                    }
+                });
+            }
+
+            const cnt = st.guestLecturers.length;
+            const b1 = document.getElementById('btn-open-invited-sched');
+            const b2 = document.getElementById('btn-open-invited-staff');
+            if (b1) b1.textContent = `🏛️ Danh bạ mời giảng (${cnt})`;
+            if (b2) b2.textContent = `🏛️ Danh bạ mời giảng (${cnt} đ/c)`;
+            return st.guestLecturers;
+        }
+
+        function findGuestByName(name) {
+            if (!name) return null;
+            const core = extractPersonCoreName(name);
+            return ensureGuestStore().find(g => g && (
+                isSameLecturerName(g.name, name) || (core && extractPersonCoreName(g.name) === core)
+            )) || null;
+        }
+
         function hasAnySchedulePerm(u) {
             const user = u || getCurrentUser();
             if (!user) return false;
@@ -713,79 +764,37 @@
             return hasAnySchedulePerm(u);
         }
 
-        function updateExtPdfButtonVisibility() {
-            const allowed = hasAnySchedulePerm();
-
-            const btnPdf = document.getElementById('btn-open-ext-pdf');
-            if (btnPdf) {
-                btnPdf.textContent = '📄 Nhập lịch có sẵn - PDF';
-                btnPdf.style.display = allowed ? 'inline-flex' : 'none';
-            }
-            const btnInvSched = document.getElementById('btn-open-invited-sched');
-            if (btnInvSched) {
-                btnInvSched.style.display = allowed ? 'inline-flex' : 'none';
-            }
-            const btnCreate = document.getElementById('btn-create-sched');
-            if (btnCreate) {
-                btnCreate.style.display = allowed ? 'inline-flex' : 'none';
-            }
-            const btnInvStaff = document.getElementById('btn-open-invited-staff');
-            if (btnInvStaff) {
-                btnInvStaff.style.display = allowed ? 'inline-flex' : 'none';
-            }
-
-            const permLabel = document.getElementById('sched-perm-label');
-            if (permLabel && permLabel.textContent !== 'Chỉ GV được phân quyền mới chỉnh sửa được Lịch') {
-                permLabel.textContent = 'Chỉ GV được phân quyền mới chỉnh sửa được Lịch';
-            }
-        }
-    // ... existing code ...
-            const cnt = st.guestLecturers.length;
-            const b1 = document.getElementById('btn-open-invited-sched');
-            const b2 = document.getElementById('btn-open-invited-staff');
-            if (b1) b1.textContent = `🏛️ Danh bạ mời giảng (${cnt})`;
-            if (b2) b2.textContent = `🏛️ Danh bạ mời giảng (${cnt} đ/c)`;
-
-            return st.guestLecturers;
-        }
-    // ... existing code ...
         function canEditScheduleExt(sc) {
             if (!sc) return false;
             const u = getCurrentUser();
             if (!u) return false;
             if (isAdminOrTechSupport(u)) return true;
-            // Lịch có sẵn (PDF): chỉ GV được phân quyền mới tạo/sửa; sửa lịch đã duyệt chỉ Trưởng Khoa / GV13 hoặc người vừa nhập
             if (sc.hp === 'CT_CU' || sc.isExternalSchedule) {
                 return hasAnySchedulePerm(u) && (u.isHead || u.isTech || sc.createdBy === u.id || sc.status !== 'Đã duyệt');
             }
-            return canEditSchedule(sc);
-        }
-    // ... existing code ...
-        /**
-         * Định dạng ngày gửi ký duyệt ở dòng "Gia Lai, ngày ... tháng ... năm 2027"
-         */
-        function formatDocDateLine(sc) {
-            const raw = sc && (sc.submittedAt || (sc.status === 'Đã duyệt' ? sc.approvedAt : ''));
-            if (!raw) return 'Gia Lai, ngày.....tháng.....năm 2027';
-            const m = String(raw).match(/^(\d{4})-(\d{2})-(\d{2})/);
-            let dObj = null;
-            if (m) {
-                dObj = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0);
-            } else {
-                const parsed = new Date(raw);
-                if (!isNaN(parsed.getTime())) dObj = parsed;
-            }
-            if (!dObj || isNaN(dObj.getTime())) return 'Gia Lai, ngày.....tháng.....năm 2027';
-            const dd = String(dObj.getDate()).padStart(2, '0');
-            const monthNum = dObj.getMonth() + 1;
-            const mm = monthNum <= 2 ? String(monthNum).padStart(2, '0') : String(monthNum);
-            const yyyy = dObj.getFullYear();
-            return `Gia Lai, ngày ${dd} tháng ${mm} năm ${yyyy}`;
+            return typeof canEditSchedule === 'function' ? canEditSchedule(sc) : false;
         }
 
-        /**
-         * Ghi lại mốc ngày khi GV gửi ký duyệt hoặc khi đưa lịch về Nháp
-         */
+        function checkConflictsExt(lecturer, date, session, campus, excludeSchedId, excludeIdx) {
+            const name = String(lecturer || '').trim();
+            if (!name || /tự nghiên cứu|phòng qlđt|ban coi thi/i.test(name)) return [];
+            const coreObj = findCoreLecturerByName(name);
+            if (!coreObj) return []; // Giảng viên mời ngoài không quét xung đột nội bộ
+            try {
+                if (typeof origCheckConflicts === 'function') {
+                    return origCheckConflicts(coreObj.name, date, session, campus, excludeSchedId, excludeIdx) || [];
+                }
+            } catch (err) {
+                // Tránh gián đoạn giao diện nếu lõi chưa sẵn sàng
+            }
+            return [];
+        }
+
+        function setModalWide(isWide) {
+            const box = document.querySelector('#app-modal .modal-box');
+            if (box) box.classList.toggle('lg-modal-wide', !!isWide);
+        }
+
         function stampScheduleWorkflowDate(sc, newStatus) {
             if (!sc) return;
             const u = getCurrentUser();
@@ -802,18 +811,89 @@
             }
         }
 
-        /**
-         * Đồng bộ toàn bộ nhãn chuẩn hóa của tab LỊCH GIẢNG (chống index.html ghi đè)
-         */
+        // ---------------------------------------------------------------------
+        // 3.2. CẬP NHẬT NHÃN, PHÂN QUYỀN NÚT BẤM, DROPDOWN & KHUNG KÉO RỘNG/HẸP
+        // ---------------------------------------------------------------------
+        function updateExtPdfButtonVisibility() {
+            const allowed = hasAnySchedulePerm();
+
+            const btnPdf = document.getElementById('btn-open-ext-pdf');
+            if (btnPdf) {
+                btnPdf.textContent = PDF_BTN_TEXT;
+                btnPdf.style.display = allowed ? 'inline-flex' : 'none';
+            }
+            const btnInvSched = document.getElementById('btn-open-invited-sched');
+            if (btnInvSched) {
+                btnInvSched.style.display = allowed ? 'inline-flex' : 'none';
+            }
+            const btnCreate = document.getElementById('btn-create-sched');
+            if (btnCreate) {
+                btnCreate.style.display = allowed ? 'inline-flex' : 'none';
+            }
+            const btnInvStaff = document.getElementById('btn-open-invited-staff');
+            if (btnInvStaff) {
+                btnInvStaff.style.display = allowed ? 'inline-flex' : 'none';
+            }
+
+            const permLabel = document.getElementById('sched-perm-label');
+            if (permLabel && permLabel.textContent !== SUBTITLE_PERM_TEXT) {
+                permLabel.textContent = SUBTITLE_PERM_TEXT;
+            }
+        }
+
+        function patchCore13StaticLabels() {
+            const scopeOpt = document.querySelector('#form-scope-select option[value="KHOA"]');
+            if (scopeOpt && /16/.test(scopeOpt.textContent)) {
+                scopeOpt.textContent = 'Phạm vi: Toàn Khoa (13 GV cơ hữu)';
+            }
+            const staffSub = document.querySelector('#tab-staff .section-sub');
+            if (staffSub && /16/.test(staffSub.textContent)) {
+                staffSub.textContent = 'Danh sách 13 giảng viên cơ hữu Khoa XDĐ (lọc riêng nhóm mời giảng & kiêm giảng), thống kê tiết phân công Lần 4 và phân quyền soạn lịch';
+            }
+            const staffTitle = document.querySelector('#tab-staff .panel-title');
+            if (staffTitle && /16/.test(staffTitle.textContent)) {
+                staffTitle.textContent = 'Danh sách 13 Giảng viên cơ hữu & Phân quyền soạn lịch';
+            }
+            const drawerStaff = document.querySelector('.drawer-item[onclick*="staff"]');
+            if (drawerStaff && /16/.test(drawerStaff.textContent)) {
+                drawerStaff.textContent = '👥 Nhân sự (13 GV)';
+            }
+            const railStaff = document.querySelector('.rail-btn[data-tab="staff"]');
+            if (railStaff) {
+                railStaff.setAttribute('data-tip', 'NHÂN SỰ (13 GV cơ hữu & Định mức)');
+            }
+            // Ẩn dòng GV14–GV16 khỏi bảng nhân sự cơ hữu
+            const staffBody = document.getElementById('staff-table-body');
+            if (staffBody) {
+                staffBody.querySelectorAll('tr').forEach(tr => {
+                    const txt = tr.textContent || '';
+                    if (/\bGV1[456]\b/.test(txt) || /kiêm giảng/i.test(txt)) {
+                        tr.style.display = 'none';
+                    }
+                });
+            }
+        }
+
+        function trimSelectToCore13(selectId, keepAllOption) {
+            const sel = document.getElementById(selectId);
+            if (!sel) return;
+            Array.from(sel.options).forEach(opt => {
+                if (keepAllOption && opt.value === 'ALL') return;
+                if (ADJUNCT_IDS.has(opt.value) || /kiêm giảng/i.test(opt.textContent || '')) {
+                    opt.remove();
+                }
+            });
+        }
+
         function patchScheduleStaticLabelsExt() {
             const permLabel = document.getElementById('sched-perm-label');
-            if (permLabel && permLabel.textContent !== 'Chỉ GV được phân quyền mới chỉnh sửa được Lịch') {
-                permLabel.textContent = 'Chỉ GV được phân quyền mới chỉnh sửa được Lịch';
+            if (permLabel && permLabel.textContent !== SUBTITLE_PERM_TEXT) {
+                permLabel.textContent = SUBTITLE_PERM_TEXT;
             }
 
             const autoTitle = document.querySelector('#auto-sched-panel .panel-title');
-            if (autoTitle && autoTitle.textContent !== 'KHÔNG GIAN SOẠN LỊCH GIẢNG') {
-                autoTitle.textContent = 'KHÔNG GIAN SOẠN LỊCH GIẢNG';
+            if (autoTitle && autoTitle.textContent !== EDITOR_PANEL_TITLE) {
+                autoTitle.textContent = EDITOR_PANEL_TITLE;
             }
 
             const stAll = document.querySelector('#sched-filter-status option[value="ALL"]');
@@ -823,15 +903,308 @@
             const hpAll = document.querySelector('#sched-filter-hp option[value="ALL"]');
             if (hpAll && hpAll.textContent !== 'Học phần') hpAll.textContent = 'Học phần';
             const optExt = document.querySelector('#sched-filter-hp option[value="CT_CU"]');
-            if (optExt && optExt.textContent !== 'Lịch có sẵn (PDF)') optExt.textContent = 'Lịch có sẵn (PDF)';
+            if (optExt && optExt.textContent !== PDF_SHORT_LABEL) optExt.textContent = PDF_SHORT_LABEL;
 
-            // Đồng bộ giá trị đang chọn trên dropdown Kiểu xem theo nút active ẩn của index.html
             const viewSel = document.getElementById('sched-view-select');
             const activeBtn = document.querySelector('#sched-view-bar .box-btn.active');
             if (viewSel && activeBtn) {
                 const mode = activeBtn.getAttribute('data-sview') || 'list';
                 if (viewSel.value !== mode) viewSel.value = mode;
             }
+        }
+
+        function ensureScheduleEditorDOM() {
+            const schedToolbar = document.querySelector('#tab-schedule .section-head .toolbar');
+            if (schedToolbar) {
+                schedToolbar.classList.add('sched-top-actions');
+
+                let btnPdf = document.getElementById('btn-open-ext-pdf');
+                if (!btnPdf) {
+                    btnPdf = document.createElement('button');
+                    btnPdf.type = 'button';
+                    btnPdf.id = 'btn-open-ext-pdf';
+                    btnPdf.className = 'btn btn-amber';
+                    btnPdf.style.display = 'none';
+                    btnPdf.onclick = function () { openExternalPdfModal(); };
+                    schedToolbar.insertBefore(btnPdf, schedToolbar.firstChild);
+                }
+                btnPdf.textContent = PDF_BTN_TEXT;
+
+                if (!document.getElementById('btn-open-invited-sched')) {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.id = 'btn-open-invited-sched';
+                    btn.className = 'btn btn-blue';
+                    btn.style.display = 'none';
+                    btn.textContent = '🏛️ Danh bạ mời giảng';
+                    btn.onclick = function () { openInvitedDirectoryModal(); };
+                    schedToolbar.insertBefore(btn, schedToolbar.firstChild);
+                }
+            }
+
+            // Dropdown "Kiểu xem:" thay thế 3 nút rời
+            const viewBar = document.getElementById('sched-view-bar');
+            if (viewBar && viewBar.parentNode) {
+                viewBar.parentNode.classList.add('sched-view-toolbar');
+                if (!document.getElementById('sched-view-select-wrap')) {
+                    const wrap = document.createElement('div');
+                    wrap.id = 'sched-view-select-wrap';
+                    wrap.className = 'sched-view-select-wrap';
+                    wrap.innerHTML = `
+                        <label for="sched-view-select">Kiểu xem:</label>
+                        <select id="sched-view-select" class="select">
+                            <option value="list">Danh sách Lịch lớp</option>
+                            <option value="week">Cả Khoa theo Tuần</option>
+                            <option value="my">Lịch của cá nhân</option>
+                        </select>
+                    `;
+                    viewBar.parentNode.insertBefore(wrap, viewBar);
+                    const sel = wrap.querySelector('#sched-view-select');
+                    if (sel) {
+                        sel.onchange = function () { setSchedViewFromDropdown(sel.value); };
+                    }
+                }
+            }
+
+            // Đảm bảo có tùy chọn Lịch có sẵn (PDF) trong bộ lọc Học phần
+            const hpFilter = document.getElementById('sched-filter-hp');
+            if (hpFilter) {
+                let optExt = hpFilter.querySelector('option[value="CT_CU"]');
+                if (!optExt) {
+                    optExt = document.createElement('option');
+                    optExt.value = 'CT_CU';
+                    hpFilter.appendChild(optExt);
+                }
+                optExt.textContent = PDF_SHORT_LABEL;
+            }
+
+            // Huy hiệu màu cho lịch PDF ở góc nhìn Tuần
+            const weekLegend = document.querySelector('#sched-view-week .panel-head .toolbar:last-child');
+            if (weekLegend) {
+                let sp = weekLegend.querySelector('.badge-purple');
+                if (!sp) {
+                    sp = document.createElement('span');
+                    sp.className = 'badge badge-purple';
+                    weekLegend.appendChild(sp);
+                }
+                sp.textContent = 'PDF';
+            }
+
+            // Nút Danh bạ mời giảng ở tab Nhân sự
+            const staffToolbar = document.querySelector('#tab-staff .section-head .toolbar');
+            if (staffToolbar && !document.getElementById('btn-open-invited-staff')) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.id = 'btn-open-invited-staff';
+                btn.className = 'btn btn-blue';
+                btn.style.display = 'none';
+                btn.textContent = '🏛️ Danh bạ mời giảng';
+                btn.onclick = function () { openInvitedDirectoryModal(); };
+                staffToolbar.insertBefore(btn, staffToolbar.firstChild);
+            }
+
+            // Đổi tiêu đề Kho lịch (giữ thẻ ẩn #sched-repo-count tránh lỗi index.html)
+            const repoGrid = document.getElementById('sched-repo-grid');
+            const repoPanel = repoGrid ? repoGrid.closest('.panel') : null;
+            if (repoPanel) {
+                const repoTitle = repoPanel.querySelector('.panel-title');
+                if (repoTitle && !repoTitle.getAttribute('data-v6-titled')) {
+                    const cntEl = document.getElementById('sched-repo-count');
+                    const cntText = cntEl ? cntEl.textContent : '0';
+                    repoTitle.innerHTML = `TOÀN BỘ LỊCH GIẢNG CỦA KHOA <span style="font-weight:600; color:#475569;">(Click chọn 1 lịch để xem/soạn)</span><span id="sched-repo-count" style="display:none;">${cntText}</span>`;
+                    repoTitle.setAttribute('data-v6-titled', '1');
+                }
+            }
+
+            // Thanh chọn nhanh tỷ lệ & tay nắm kéo rộng/hẹp giữa 2 cột Soạn ↔ Xem trước A4
+            const viewList = document.getElementById('sched-view-list');
+            const schedGrid = viewList ? viewList.querySelector('.sched-grid') : null;
+            const editorCol = document.getElementById('sched-editor-col');
+            const a4Col = document.getElementById('sched-a4-col');
+            if (schedGrid && editorCol && a4Col) {
+                schedGrid.classList.add('sched-resizable');
+
+                if (!document.getElementById('sched-split-bar') && schedGrid.parentNode) {
+                    const bar = document.createElement('div');
+                    bar.id = 'sched-split-bar';
+                    bar.className = 'sched-split-bar no-print';
+                    bar.innerHTML = `
+                        <span>↔ Kéo thanh chia giữa 2 khung để mở rộng/thu hẹp không gian soạn &amp; mẫu A4 (nhấp đúp để đặt lại)</span>
+                        <div class="split-preset-group">
+                            <button type="button" class="sched-split-btn" data-ratio="0.36" title="Ưu tiên xem rộng bản A4">A4 rộng</button>
+                            <button type="button" class="sched-split-btn" data-ratio="0.45" title="Tỷ lệ mặc định cân đối">Mặc định</button>
+                            <button type="button" class="sched-split-btn" data-ratio="0.50" title="Chia đôi 50/50">50 / 50</button>
+                            <button type="button" class="sched-split-btn" data-ratio="0.60" title="Ưu tiên mở rộng nơi soạn">Soạn rộng</button>
+                        </div>
+                    `;
+                    schedGrid.parentNode.insertBefore(bar, schedGrid);
+                    bar.querySelectorAll('.sched-split-btn').forEach(btn => {
+                        btn.onclick = function () {
+                            setSplitRatioPreset(Number(btn.getAttribute('data-ratio')));
+                        };
+                    });
+                }
+
+                if (!document.getElementById('sched-split-resizer')) {
+                    const resizer = document.createElement('div');
+                    resizer.id = 'sched-split-resizer';
+                    resizer.className = 'sched-split-resizer no-print';
+                    resizer.title = 'Giữ chuột kéo trái/phải để thay đổi độ rộng (Nhấp đúp đặt lại mặc định)';
+                    schedGrid.insertBefore(resizer, a4Col);
+                    initSplitResizerEvents();
+                }
+            }
+
+            // Nâng cấp bảng danh sách buổi giảng (tùy chọn kéo thả, thanh thao tác cụm, cột checkbox)
+            const tbody = document.getElementById('sched-items-body');
+            if (tbody) {
+                const table = tbody.closest('table');
+                const tableWrap = tbody.closest('.table-wrap');
+                const panel = tbody.closest('.panel');
+                if (table && tableWrap && panel) {
+                    const titleEl = panel.querySelector('.panel-title');
+                    if (titleEl) {
+                        titleEl.textContent = 'Danh sách buổi giảng (Chọn cụm 🧩 / Kéo thả ⠿ / Mời ngoài)';
+                    }
+
+                    if (!document.getElementById('sched-drag-opts')) {
+                        const optsDiv = document.createElement('div');
+                        optsDiv.id = 'sched-drag-opts';
+                        optsDiv.className = 'sched-drag-opts';
+                        optsDiv.innerHTML = `
+                            <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer; font-weight:700; color:var(--navy);">
+                                <input type="checkbox" id="chk-keep-dates" checked onchange="setMoveOptions()"> Tự giữ khung ngày/buổi khi kéo thả
+                            </label>
+                            <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer; font-weight:700; color:var(--red);">
+                                <input type="checkbox" id="chk-drag-cluster" checked onchange="setMoveOptions()"> Kéo 1 bài tự kéo kèm 'Tiếp theo'
+                            </label>
+                        `;
+                        panel.insertBefore(optsDiv, tableWrap);
+                    }
+
+                    if (!document.getElementById('sched-bulk-bar')) {
+                        const bulkDiv = document.createElement('div');
+                        bulkDiv.id = 'sched-bulk-bar';
+                        bulkDiv.className = 'sched-bulk-bar';
+                        bulkDiv.innerHTML = `
+                            <strong id="sched-bulk-count" style="color:#92400E;">Đang chọn 0 buổi</strong>
+                            <div class="toolbar">
+                                <button type="button" class="btn btn-sm" onclick="moveSelectedSessions(-1)">⬆ Đưa cụm lên</button>
+                                <button type="button" class="btn btn-sm" onclick="moveSelectedSessions(1)">⬇ Đưa cụm xuống</button>
+                                <button type="button" class="btn btn-sm btn-blue" onclick="openBulkLecturerModal()">👤 Đổi GV cả cụm</button>
+                                <button type="button" class="btn btn-sm" onclick="clearSessionSelection()">✕ Bỏ chọn</button>
+                            </div>
+                        `;
+                        panel.insertBefore(bulkDiv, tableWrap);
+                    }
+
+                    const theadRow = table.querySelector('thead tr');
+                    if (theadRow && !document.getElementById('sched-th-select')) {
+                        const th = document.createElement('th');
+                        th.id = 'sched-th-select';
+                        th.className = 'drag-cell';
+                        th.innerHTML = `<input type="checkbox" id="chk-select-all-sess" title="Chọn tất cả buổi" onchange="toggleSelectAllSessions(this.checked)">`;
+                        theadRow.insertBefore(th, theadRow.firstChild);
+                    }
+                }
+            }
+
+            ensureGuestStore();
+            patchScheduleStaticLabelsExt();
+            updateExtPdfButtonVisibility();
+        }
+
+        function applySplitLayout() {
+            const schedGrid = document.querySelector('#sched-view-list .sched-grid');
+            if (!schedGrid) return;
+            schedGrid.classList.add('sched-resizable');
+
+            document.querySelectorAll('#sched-split-bar .sched-split-btn').forEach(btn => {
+                const r = Number(btn.getAttribute('data-ratio'));
+                btn.classList.toggle('active', Math.abs(r - schedSplitRatio) < 0.015);
+            });
+
+            if (window.innerWidth <= 1024) {
+                schedGrid.style.removeProperty('--sched-left-px');
+                return;
+            }
+            const totalW = schedGrid.getBoundingClientRect().width;
+            if (totalW > 200) {
+                const minLeft = 280;
+                const maxLeft = Math.max(minLeft, totalW - 314);
+                const px = Math.round(Math.max(minLeft, Math.min(maxLeft, totalW * schedSplitRatio)));
+                schedGrid.style.setProperty('--sched-left-px', px + 'px');
+            } else {
+                schedGrid.style.setProperty('--sched-left-px', Math.round(schedSplitRatio * 100) + '%');
+            }
+        }
+
+        function setSplitRatioPreset(ratio) {
+            const num = Number(ratio);
+            if (!isFinite(num)) return;
+            schedSplitRatio = Math.max(0.28, Math.min(0.68, num));
+            try { localStorage.setItem(SPLIT_RATIO_KEY, String(schedSplitRatio)); } catch (e) {}
+            applySplitLayout();
+            requestAnimationFrame(fitA4PreviewExt);
+        }
+
+        function initSplitResizerEvents() {
+            const resizer = document.getElementById('sched-split-resizer');
+            if (!resizer || resizer.__splitBound) return;
+            resizer.__splitBound = true;
+
+            resizer.addEventListener('dblclick', function () {
+                setSplitRatioPreset(DEFAULT_SPLIT_RATIO);
+                showToast('Đã đặt lại tỷ lệ 2 khung Soạn ↔ A4 về mặc định.');
+            });
+
+            resizer.addEventListener('pointerdown', function (ev) {
+                if (window.innerWidth <= 1024) return;
+                const schedGrid = document.querySelector('#sched-view-list .sched-grid');
+                if (!schedGrid) return;
+                ev.preventDefault();
+                isDraggingSplit = true;
+                resizer.classList.add('dragging');
+                document.body.style.userSelect = 'none';
+                document.body.style.cursor = 'col-resize';
+                if (resizer.setPointerCapture) {
+                    try { resizer.setPointerCapture(ev.pointerId); } catch (e) {}
+                }
+
+                const onMove = (moveEv) => {
+                    if (!isDraggingSplit) return;
+                    const rect = schedGrid.getBoundingClientRect();
+                    if (rect.width <= 200) return;
+                    const rawLeft = moveEv.clientX - rect.left - 7;
+                    const minLeft = 280;
+                    const maxLeft = Math.max(minLeft, rect.width - 314);
+                    const clampedPx = Math.max(minLeft, Math.min(maxLeft, rawLeft));
+                    schedSplitRatio = Math.max(0.28, Math.min(0.68, clampedPx / rect.width));
+                    schedGrid.style.setProperty('--sched-left-px', Math.round(clampedPx) + 'px');
+                    document.querySelectorAll('#sched-split-bar .sched-split-btn').forEach(btn => {
+                        const r = Number(btn.getAttribute('data-ratio'));
+                        btn.classList.toggle('active', Math.abs(r - schedSplitRatio) < 0.015);
+                    });
+                    fitA4PreviewExt();
+                };
+
+                const onUp = () => {
+                    if (!isDraggingSplit) return;
+                    isDraggingSplit = false;
+                    resizer.classList.remove('dragging');
+                    document.body.style.userSelect = '';
+                    document.body.style.cursor = '';
+                    try { localStorage.setItem(SPLIT_RATIO_KEY, String(Math.round(schedSplitRatio * 1000) / 1000)); } catch (e) {}
+                    document.removeEventListener('pointermove', onMove);
+                    document.removeEventListener('pointerup', onUp);
+                    document.removeEventListener('pointercancel', onUp);
+                    setTimeout(fitA4PreviewExt, 25);
+                };
+
+                document.addEventListener('pointermove', onMove);
+                document.addEventListener('pointerup', onUp);
+                document.addEventListener('pointercancel', onUp);
+            });
         }
 
         function setSchedViewFromDropdown(mode) {
@@ -848,9 +1221,6 @@
             }
         }
 
-        /**
-         * Tính toán tự co giãn A4 chuẩn cho cả Máy tính (split-pane) và Điện thoại
-         */
         function fitA4PreviewExt() {
             const isMobile = window.innerWidth <= 768;
             const pairs = [
@@ -871,7 +1241,6 @@
                 outer.classList.toggle('is-fit-mode', a4IsFitMode);
                 outer.classList.toggle('is-zoom-mode', !a4IsFitMode);
 
-                // Bỏ qua nếu khung đang ẩn (tránh tính ra clientWidth = 0)
                 if (outer.clientWidth <= 20) return;
 
                 const padX = isMobile ? 16 : 28;
@@ -881,7 +1250,7 @@
                     const scale = Math.min(1, availW / 794);
                     sheet.style.transformOrigin = 'top left';
                     sheet.style.transform = scale < 0.999 ? `scale(${scale.toFixed(4)})` : 'none';
-                    const rawH = Math.max(sheet.scrollHeight || 0, sheet.offsetHeight || 0, 400);
+                    const rawH = Math.max(sheet.scrollHeight || 0, sheet.offsetHeight || 0, 420);
                     stage.style.width = Math.round(794 * scale) + 'px';
                     stage.style.height = Math.ceil(rawH * scale) + 'px';
                 } else {
@@ -896,17 +1265,28 @@
         function setA4ModeExt(fit) {
             a4IsFitMode = !!fit;
             fitA4PreviewExt();
-            setTimeout(fitA4PreviewExt, 35);
+            setTimeout(fitA4PreviewExt, 60);
         }
 
-        /**
-         * Gắn huy hiệu nhận diện "🏛️ Lịch có sẵn (PDF)" và link mở PDF gốc lên thẻ Kho lịch
-         */
+        function observeA4OuterResizes() {
+            if (typeof ResizeObserver === 'undefined' || a4ResizeObserver) return;
+            a4ResizeObserver = new ResizeObserver(() => {
+                if (!isDraggingSplit) {
+                    fitA4PreviewExt();
+                }
+            });
+            ['sched-scale-outer', 'form-scale-outer'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) a4ResizeObserver.observe(el);
+            });
+        }
+
         function patchScheduleCardsBadges() {
             updateExtPdfButtonVisibility();
             patchScheduleStaticLabelsExt();
             const st = getState();
             if (!st || !Array.isArray(st.schedules)) return;
+
             document.querySelectorAll('.sched-card').forEach(card => {
                 const onclickStr = card.getAttribute('onclick') || '';
                 const m = onclickStr.match(/selectSchedule\('([^']+)'\)/);
@@ -918,7 +1298,7 @@
                     const hpBadge = card.querySelector('.badge-blue');
                     if (hpBadge) {
                         hpBadge.className = 'badge badge-purple';
-                        hpBadge.textContent = '🏛️ Lịch có sẵn (PDF)';
+                        hpBadge.textContent = `🏛️ ${PDF_SHORT_LABEL}`;
                     }
                     if (sc.sourcePdfUrl && !card.querySelector('.ext-pdf-card-link')) {
                         const a = document.createElement('a');
@@ -926,10 +1306,18 @@
                         a.style.cssText = 'padding:2px 7px; font-size:11px; margin-top:2px; align-self:flex-start; text-decoration:none;';
                         a.href = sc.sourcePdfUrl;
                         a.target = '_blank';
+                        a.rel = 'noopener noreferrer';
                         a.textContent = '📄 Mở PDF gốc';
                         a.onclick = function (e) { e.stopPropagation(); };
                         card.appendChild(a);
                     }
+                }
+            });
+
+            // Gắn màu tím cho thẻ lịch PDF ở ma trận Tuần
+            document.querySelectorAll('.week-slot-card').forEach(slot => {
+                if (/CT_CU|Lịch có sẵn|PDF/i.test(slot.textContent || '')) {
+                    slot.classList.add('hp-ct_cu');
                 }
             });
         }
@@ -940,13 +1328,645 @@
             updateExtPdfButtonVisibility();
             patchScheduleStaticLabelsExt();
             applySplitLayout();
-    // ... existing code ...
-        function openExternalPdfModal() {
-            if (!canUseOldProgramPdf()) {
-                showToast('Chức năng "Nhập lịch có sẵn - PDF" chỉ dành cho Trưởng Khoa, Kỹ thuật (GV13) và GV được phân quyền.');
+        }
+
+        function syncCore13AllViews() {
+            ensureScheduleEditorDOM();
+            trimSelectToCore13('log-filter-gv', true);
+            trimSelectToCore13('lec-filter-gv', false);
+            trimSelectToCore13('tech-target-gv', false);
+            if (typeof renderAll === 'function') {
+                renderAll();
+            } else {
+                if (typeof renderSchedule === 'function') renderSchedule();
+                if (typeof renderScheduleList === 'function') renderScheduleList();
+            }
+            postPatchCore13TextAndTitles();
+            observeA4OuterResizes();
+            setTimeout(fitA4PreviewExt, 45);
+        }
+
+        // ---------------------------------------------------------------------
+        // 3.3. CHỌN CỤM BÀI (🧩), DI CHUYỂN & KÉO THẢ CHUỘT (⠿)
+        // ---------------------------------------------------------------------
+        function setMoveOptions() {
+            const k = document.getElementById('chk-keep-dates');
+            const c = document.getElementById('chk-drag-cluster');
+            if (k) autoKeepDatesOnMove = !!k.checked;
+            if (c) autoDragLessonGroup = !!c.checked;
+        }
+
+        function updateBulkSelectionUI() {
+            const sc = getActiveSchedule();
+            const bar = document.getElementById('sched-bulk-bar');
+            const cntEl = document.getElementById('sched-bulk-count');
+            const allChk = document.getElementById('chk-select-all-sess');
+            const total = (sc && Array.isArray(sc.sessions)) ? sc.sessions.length : 0;
+
+            selectedSessionIdxs = new Set(Array.from(selectedSessionIdxs).filter(i => i >= 0 && i < total));
+            const cnt = selectedSessionIdxs.size;
+
+            if (bar) bar.classList.toggle('show', cnt > 0);
+            if (cntEl) cntEl.textContent = `Đang chọn ${cnt} buổi giảng`;
+            if (allChk) {
+                allChk.checked = total > 0 && cnt === total;
+                allChk.indeterminate = cnt > 0 && cnt < total;
+            }
+
+            document.querySelectorAll('#sched-items-body tr[data-sidx]').forEach(tr => {
+                const i = Number(tr.getAttribute('data-sidx'));
+                const isSel = selectedSessionIdxs.has(i);
+                tr.classList.toggle('sched-row-selected', isSel);
+                const cb = tr.querySelector('.sess-row-chk');
+                if (cb) cb.checked = isSel;
+            });
+        }
+
+        function toggleSelectSession(idx, ev) {
+            if (ev && ev.shiftKey && lastCheckedSessionIdx !== null) {
+                const lo = Math.min(lastCheckedSessionIdx, idx);
+                const hi = Math.max(lastCheckedSessionIdx, idx);
+                for (let i = lo; i <= hi; i++) selectedSessionIdxs.add(i);
+            } else {
+                if (selectedSessionIdxs.has(idx)) selectedSessionIdxs.delete(idx);
+                else selectedSessionIdxs.add(idx);
+            }
+            lastCheckedSessionIdx = idx;
+            updateBulkSelectionUI();
+        }
+
+        function selectLessonCluster(idx) {
+            const sc = getActiveSchedule();
+            if (!sc || !sc.sessions) return;
+            const cluster = getLessonClusterIndices(sc.sessions, idx);
+            const allSelected = cluster.every(i => selectedSessionIdxs.has(i));
+            cluster.forEach(i => {
+                if (allSelected) selectedSessionIdxs.delete(i);
+                else selectedSessionIdxs.add(i);
+            });
+            lastCheckedSessionIdx = idx;
+            updateBulkSelectionUI();
+            if (!allSelected) showToast(`Đã chọn nguyên cụm bài gồm ${cluster.length} buổi!`);
+        }
+
+        function toggleSelectAllSessions(checked) {
+            const sc = getActiveSchedule();
+            selectedSessionIdxs.clear();
+            if (checked && sc && Array.isArray(sc.sessions)) {
+                sc.sessions.forEach((_, i) => selectedSessionIdxs.add(i));
+            }
+            updateBulkSelectionUI();
+        }
+
+        function clearSessionSelection() {
+            selectedSessionIdxs.clear();
+            lastCheckedSessionIdx = null;
+            updateBulkSelectionUI();
+        }
+
+        function applyReorderedSessions(sc, newSessions, origSlots, newSelIndices) {
+            if (autoKeepDatesOnMove && origSlots && origSlots.length === newSessions.length) {
+                newSessions.forEach((s, i) => {
+                    s.date = origSlots[i].date;
+                    s.session = origSlots[i].session;
+                });
+            }
+            sc.sessions = newSessions;
+            const dates = sc.sessions.map(x => x.date).filter(Boolean).sort();
+            if (dates.length) {
+                sc.fromDate = dates[0];
+                sc.toDate = dates[dates.length - 1];
+            }
+            if (Array.isArray(newSelIndices)) {
+                selectedSessionIdxs = new Set(newSelIndices);
+            }
+            saveState();
+            renderActiveScheduleEditorExt();
+            renderScheduleA4Ext();
+            if (typeof renderScheduleList === 'function') renderScheduleList();
+            if (typeof renderNotificationsBell === 'function') renderNotificationsBell();
+        }
+
+        function moveSelectedSessions(dir) {
+            const sc = getActiveSchedule();
+            if (!sc || !sc.sessions || !sc.sessions.length) return;
+            const idxs = Array.from(selectedSessionIdxs)
+                .filter(i => i >= 0 && i < sc.sessions.length)
+                .sort((a, b) => a - b);
+            if (!idxs.length) return;
+
+            const origSlots = sc.sessions.map(s => ({ date: s.date, session: s.session }));
+            const pickedSet = new Set(idxs);
+            const picked = idxs.map(i => sc.sessions[i]);
+            const rest = sc.sessions.filter((_, i) => !pickedSet.has(i));
+            let insertAt = 0;
+
+            if (dir < 0) {
+                if (idxs[0] === 0) {
+                    showToast('Cụm buổi giảng đã ở vị trí đầu tiên!');
+                    return;
+                }
+                insertAt = idxs[0] - 1;
+            } else {
+                if (idxs[idxs.length - 1] === sc.sessions.length - 1) {
+                    showToast('Cụm buổi giảng đã ở vị trí cuối cùng!');
+                    return;
+                }
+                const anchorItem = sc.sessions[idxs[idxs.length - 1] + 1];
+                const anchorPos = rest.indexOf(anchorItem);
+                insertAt = anchorPos >= 0 ? anchorPos + 1 : rest.length;
+            }
+
+            const newSessions = [...rest.slice(0, insertAt), ...picked, ...rest.slice(insertAt)];
+            const newSel = picked.map((_, k) => insertAt + k);
+            applyReorderedSessions(sc, newSessions, origSlots, newSel);
+            showToast(`Đã di chuyển cụm ${picked.length} buổi ${dir < 0 ? 'lên trên' : 'xuống dưới'}!`);
+        }
+
+        function moveSingleSessionExt(idx, dir) {
+            const sc = getActiveSchedule();
+            if (!sc || !sc.sessions) return;
+            const target = idx + dir;
+            if (target < 0 || target >= sc.sessions.length) return;
+            const origSlots = sc.sessions.map(s => ({ date: s.date, session: s.session }));
+            const copy = sc.sessions.slice();
+            const tmp = copy[idx];
+            copy[idx] = copy[target];
+            copy[target] = tmp;
+            applyReorderedSessions(sc, copy, origSlots, []);
+        }
+
+        function enableRowDrag(idx) {
+            const row = document.querySelector(`#sched-items-body tr[data-sidx="${idx}"]`);
+            if (row) row.setAttribute('draggable', 'true');
+        }
+
+        function disableRowDrag(idx) {
+            const row = document.querySelector(`#sched-items-body tr[data-sidx="${idx}"]`);
+            if (row) row.removeAttribute('draggable');
+        }
+
+        function onSessionDragStart(ev, idx) {
+            const sc = getActiveSchedule();
+            if (!sc || !sc.sessions) return;
+            if (selectedSessionIdxs.has(idx)) {
+                dragSessionIdxs = Array.from(selectedSessionIdxs).sort((a, b) => a - b);
+            } else if (autoDragLessonGroup) {
+                dragSessionIdxs = getLessonClusterIndices(sc.sessions, idx);
+            } else {
+                dragSessionIdxs = [idx];
+            }
+            if (ev.dataTransfer) {
+                ev.dataTransfer.effectAllowed = 'move';
+                ev.dataTransfer.setData('text/plain', dragSessionIdxs.join(','));
+            }
+            dragSessionIdxs.forEach(i => {
+                const row = document.querySelector(`#sched-items-body tr[data-sidx="${i}"]`);
+                if (row) row.classList.add('sched-row-dragging');
+            });
+        }
+
+        function onSessionDragOver(ev) {
+            ev.preventDefault();
+            if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'move';
+            const tr = ev.currentTarget;
+            if (!tr) return;
+            const rect = tr.getBoundingClientRect();
+            const isBelow = (ev.clientY - rect.top) > (rect.height / 2);
+            tr.classList.toggle('sched-drop-above', !isBelow);
+            tr.classList.toggle('sched-drop-below', isBelow);
+        }
+
+        function onSessionDragLeave(ev) {
+            const tr = ev.currentTarget;
+            if (tr) tr.classList.remove('sched-drop-above', 'sched-drop-below');
+        }
+
+        function onSessionDrop(ev, targetIdx) {
+            ev.preventDefault();
+            const tr = ev.currentTarget;
+            const rect = tr ? tr.getBoundingClientRect() : { top: 0, height: 1 };
+            const placeAfter = (ev.clientY - rect.top) > (rect.height / 2);
+            onSessionDragEnd();
+
+            const sc = getActiveSchedule();
+            if (!sc || !sc.sessions || !dragSessionIdxs.length) return;
+            const draggedSet = new Set(dragSessionIdxs);
+            if (draggedSet.has(targetIdx)) return;
+
+            const wasSelectedDrag = selectedSessionIdxs.has(dragSessionIdxs[0]);
+            const origSlots = sc.sessions.map(s => ({ date: s.date, session: s.session }));
+            const targetItem = sc.sessions[targetIdx];
+            const picked = dragSessionIdxs.slice().sort((a, b) => a - b).map(i => sc.sessions[i]);
+            const rest = sc.sessions.filter((_, i) => !draggedSet.has(i));
+
+            let insertAt = rest.indexOf(targetItem);
+            if (insertAt < 0) insertAt = rest.length;
+            else if (placeAfter) insertAt += 1;
+
+            const newSessions = [...rest.slice(0, insertAt), ...picked, ...rest.slice(insertAt)];
+            const newSel = wasSelectedDrag ? picked.map((_, k) => insertAt + k) : [];
+            dragSessionIdxs = [];
+            applyReorderedSessions(sc, newSessions, origSlots, newSel);
+            showToast(`Đã thả ${picked.length > 1 ? ('cụm ' + picked.length + ' buổi') : 'buổi giảng'} vào vị trí mới!`);
+        }
+
+        function onSessionDragEnd() {
+            document.querySelectorAll('#sched-items-body tr').forEach(r => {
+                r.classList.remove('sched-row-dragging', 'sched-drop-above', 'sched-drop-below');
+                r.removeAttribute('draggable');
+            });
+        }
+
+        function updateSessionHoursInline(idx, val) {
+            const sc = getActiveSchedule();
+            if (!sc || !sc.sessions[idx]) return;
+            sc.sessions[idx].hours = Math.max(0, Number(val) || 0);
+            saveState();
+            renderScheduleA4Ext();
+        }
+
+        // ---------------------------------------------------------------------
+        // 3.4. MỜI GIẢNG VIÊN NGOÀI & DANH BẠ MỜI GIẢNG
+        // ---------------------------------------------------------------------
+        function onSessionLecturerChange(idx, val) {
+            const sc = getActiveSchedule();
+            if (!sc || !sc.sessions[idx]) return;
+            if (val === '__CUSTOM_GUEST__') {
+                openGuestLecturerModal([idx]);
+                return;
+            }
+            if (val.startsWith('__GUEST__')) {
+                const gIdx = Number(val.replace('__GUEST__', ''));
+                const g = ensureGuestStore()[gIdx];
+                if (g) {
+                    sc.sessions[idx].lecturer = g.name;
+                    sc.sessions[idx].lecturerUnit = g.unit || '';
+                    sc.sessions[idx].lecturerPhone = g.phone || '';
+                    sc.sessions[idx].isGuest = true;
+                    saveState();
+                    renderActiveScheduleEditorExt();
+                    renderScheduleA4Ext();
+                    if (typeof renderScheduleList === 'function') renderScheduleList();
+                    return;
+                }
+            }
+            sc.sessions[idx].lecturer = val;
+            sc.sessions[idx].lecturerUnit = '';
+            sc.sessions[idx].lecturerPhone = '';
+            sc.sessions[idx].isGuest = false;
+            saveState();
+            renderActiveScheduleEditorExt();
+            renderScheduleA4Ext();
+            if (typeof renderScheduleList === 'function') renderScheduleList();
+            if (typeof renderNotificationsBell === 'function') renderNotificationsBell();
+        }
+
+        function openGuestLecturerModal(targetIdxs) {
+            const sc = getActiveSchedule();
+            if (!sc || !Array.isArray(targetIdxs) || !targetIdxs.length) return;
+            const first = sc.sessions[targetIdxs[0]] || {};
+            const guests = ensureGuestStore();
+
+            setModalWide(false);
+            openModal(
+                targetIdxs.length > 1 ? `Nhập Giảng viên mời ngoài (${targetIdxs.length} buổi)` : 'Nhập Giảng viên mời ngoài',
+                `
+                ${guests.length ? `
+                    <div style="margin-bottom:10px;">
+                        <label style="display:block; font-size:12px; font-weight:700; color:#475569; margin-bottom:5px;">Chọn nhanh từ Danh bạ mời giảng:</label>
+                        <div style="display:flex; flex-wrap:wrap; gap:5px; max-height:110px; overflow-y:auto;">
+                            ${guests.map((g, i) => `
+                                <button type="button" class="btn btn-sm btn-blue" onclick="fillGuestForm(${i})">
+                                    ${esc(g.name)}${g.unit ? ' (' + esc(g.unit) + ')' : ''}
+                                </button>
+                            `).join('')}
+                        </div>
+                    </div>
+                ` : ''}
+                <div class="field" style="margin-bottom:9px;">
+                    <label>Họ và tên (đầy đủ học vị, chức danh)</label>
+                    <input type="text" class="input" id="gm-name" placeholder="VD: ThS. GVC Nguyễn Văn A" value="${esc(first.isGuest ? (first.lecturer || '') : '')}">
+                </div>
+                <div class="field" style="margin-bottom:9px;">
+                    <label>Đơn vị công tác / Chức vụ (hiển thị dưới tên trên bản A4)</label>
+                    <input type="text" class="input" id="gm-unit" placeholder="VD: Khoa Lý luận cơ sở" value="${esc(first.lecturerUnit || '')}">
+                </div>
+                <div class="field" style="margin-bottom:11px;">
+                    <label>Số điện thoại liên hệ (tùy chọn)</label>
+                    <input type="tel" class="input" id="gm-phone" placeholder="VD: 09xx.xxx.xxx" value="${esc(first.lecturerPhone || '')}">
+                </div>
+                <label style="display:inline-flex; align-items:center; gap:6px; font-size:12.5px; margin-bottom:12px; cursor:pointer;">
+                    <input type="checkbox" id="gm-save-dir" checked> Lưu vào Danh bạ mời giảng để dùng lại
+                </label>
+                <div class="toolbar">
+                    <button type="button" class="btn" style="flex:1;" onclick="closeModal(); renderActiveScheduleEditorExt();">Hủy</button>
+                    <button type="button" class="btn btn-primary" style="flex:1;" onclick="saveGuestLecturer('${targetIdxs.join(',')}')">Áp dụng vào lịch</button>
+                </div>
+            `
+            );
+        }
+
+        function fillGuestForm(gIdx) {
+            const g = ensureGuestStore()[gIdx];
+            if (!g) return;
+            const n = document.getElementById('gm-name');
+            const u = document.getElementById('gm-unit');
+            const p = document.getElementById('gm-phone');
+            if (n) n.value = g.name || '';
+            if (u) u.value = g.unit || '';
+            if (p) p.value = g.phone || '';
+        }
+
+        function removeGuestFromDirectory(gIdx) {
+            deleteInvitedDirectoryItem(gIdx);
+        }
+
+        function saveGuestLecturer(idxCsv) {
+            const sc = getActiveSchedule();
+            if (!sc) return;
+            const name = (document.getElementById('gm-name').value || '').trim();
+            const unit = (document.getElementById('gm-unit').value || '').trim();
+            const phone = (document.getElementById('gm-phone').value || '').trim();
+            const saveDir = !!(document.getElementById('gm-save-dir') || {}).checked;
+
+            if (!name) {
+                showToast('Vui lòng nhập họ tên giảng viên mời ngoài!');
                 return;
             }
 
+            const idxs = String(idxCsv).split(',').map(Number).filter(i => !isNaN(i) && sc.sessions[i]);
+            idxs.forEach(i => {
+                sc.sessions[i].lecturer = name;
+                sc.sessions[i].lecturerUnit = unit;
+                sc.sessions[i].lecturerPhone = phone;
+                sc.sessions[i].isGuest = true;
+            });
+
+            if (saveDir) {
+                const list = ensureGuestStore();
+                const exist = list.find(g => isSameLecturerName(g.name, name));
+                if (exist) {
+                    exist.name = name;
+                    exist.unit = unit;
+                    exist.phone = phone;
+                } else {
+                    list.push({ name, unit, phone });
+                }
+            }
+
+            saveState();
+            closeModal();
+            renderActiveScheduleEditorExt();
+            renderScheduleA4Ext();
+            if (typeof renderScheduleList === 'function') renderScheduleList();
+            showToast(`Đã cập nhật giảng viên mời ngoài (${name}) cho ${idxs.length} buổi!`);
+        }
+
+        function openBulkLecturerModal() {
+            const idxs = Array.from(selectedSessionIdxs).sort((a, b) => a - b);
+            if (!idxs.length) return;
+            const coreLecturers = getCoreLecturers();
+            const guests = ensureGuestStore();
+
+            setModalWide(false);
+            openModal(`Đổi Giảng viên cho cả cụm (${idxs.length} buổi)`, `
+                <div class="field" style="margin-bottom:12px;">
+                    <label>Chọn Giảng viên áp dụng cho tất cả ${idxs.length} buổi đang chọn</label>
+                    <select class="select" id="bulk-gv-select">
+                        <optgroup label="13 Giảng viên cơ hữu Khoa XDĐ">
+                            ${coreLecturers.map(l => `<option value="${esc(l.name)}">${esc(formatFullLecturerName(l))}</option>`).join('')}
+                        </optgroup>
+                        ${guests.length ? `<optgroup label="Danh bạ mời giảng (${guests.length})">
+                            ${guests.map((g, i) => `<option value="__GUEST__${i}">${esc(g.name)}${g.unit ? ' — ' + esc(g.unit) : ''}</option>`).join('')}
+                        </optgroup>` : ''}
+                        <optgroup label="Khác">
+                            <option value="Phòng QLĐT&NCKH">Phòng QLĐT&amp;NCKH</option>
+                            <option value="Ban coi thi">Ban coi thi</option>
+                            <option value="Tự nghiên cứu">Tự nghiên cứu</option>
+                            <option value="__CUSTOM_GUEST__">✏️ + Tự nhập Giảng viên mời ngoài...</option>
+                        </optgroup>
+                    </select>
+                </div>
+                <div class="toolbar">
+                    <button type="button" class="btn" style="flex:1;" onclick="closeModal()">Hủy</button>
+                    <button type="button" class="btn btn-primary" style="flex:1;" onclick="applyBulkLecturer()">Áp dụng cho cả cụm</button>
+                </div>
+            `);
+        }
+
+        function applyBulkLecturer() {
+            const sc = getActiveSchedule();
+            if (!sc) return;
+            const val = document.getElementById('bulk-gv-select').value;
+            const idxs = Array.from(selectedSessionIdxs).sort((a, b) => a - b);
+            if (val === '__CUSTOM_GUEST__') {
+                openGuestLecturerModal(idxs);
+                return;
+            }
+            idxs.forEach(i => {
+                if (!sc.sessions[i]) return;
+                if (val.startsWith('__GUEST__')) {
+                    const g = ensureGuestStore()[Number(val.replace('__GUEST__', ''))];
+                    if (g) {
+                        sc.sessions[i].lecturer = g.name;
+                        sc.sessions[i].lecturerUnit = g.unit || '';
+                        sc.sessions[i].lecturerPhone = g.phone || '';
+                        sc.sessions[i].isGuest = true;
+                    }
+                } else {
+                    sc.sessions[i].lecturer = val;
+                    sc.sessions[i].lecturerUnit = '';
+                    sc.sessions[i].lecturerPhone = '';
+                    sc.sessions[i].isGuest = false;
+                }
+            });
+            saveState();
+            closeModal();
+            renderActiveScheduleEditorExt();
+            renderScheduleA4Ext();
+            if (typeof renderScheduleList === 'function') renderScheduleList();
+            if (typeof renderNotificationsBell === 'function') renderNotificationsBell();
+            showToast(`Đã đổi giảng viên cho ${idxs.length} buổi trong cụm!`);
+        }
+
+        function openInvitedDirectoryModal() {
+            if (!hasAnySchedulePerm()) {
+                showToast('Chức năng Danh bạ mời giảng chỉ dành cho Trưởng Khoa, Kỹ thuật (GV13) và GV được phân quyền.');
+                return;
+            }
+            const guests = ensureGuestStore();
+            setModalWide(true);
+            openModal(`🏛️ Danh bạ mời giảng (${guests.length} đ/c)`, `
+                <div style="background:#EFF6FF; border:1px solid #BFDBFE; color:#1E3A8A; border-radius:8px; padding:8px 11px; font-size:12px; margin-bottom:10px;">
+                    Lưu trữ riêng các giảng viên kiêm giảng, lãnh đạo và giảng viên khoa/phòng khác thường mời giảng (<strong>không cộng lẫn</strong> vào thống kê 13 GV cơ hữu Khoa XDĐ).
+                </div>
+                <div class="table-wrap" style="max-height:310px; overflow-y:auto; border:1px solid var(--border); border-radius:8px; margin-bottom:12px;">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th style="width:40px;">#</th>
+                                <th>Họ và tên (kèm chức danh)</th>
+                                <th>Đơn vị công tác / Chức vụ</th>
+                                <th style="width:135px;">SĐT</th>
+                                <th style="width:50px;"></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${guests.length ? guests.map((g, idx) => `
+                                <tr>
+                                    <td style="text-align:center;">${idx + 1}</td>
+                                    <td><input type="text" class="input" style="padding:4px 6px; font-size:12px;" value="${esc(g.name || '')}" onchange="updateInvitedField(${idx}, 'name', this.value)"></td>
+                                    <td><input type="text" class="input" style="padding:4px 6px; font-size:12px;" value="${esc(g.unit || '')}" onchange="updateInvitedField(${idx}, 'unit', this.value)"></td>
+                                    <td><input type="tel" class="input" style="padding:4px 6px; font-size:12px;" value="${esc(g.phone || '')}" onchange="updateInvitedField(${idx}, 'phone', this.value)"></td>
+                                    <td style="text-align:center;"><button type="button" class="btn-icon" title="Xóa" onclick="deleteInvitedDirectoryItem(${idx})">🗑️</button></td>
+                                </tr>
+                            `).join('') : `<tr><td colspan="5" style="text-align:center; padding:14px; color:#64748B;">Chưa có giảng viên mời giảng nào. Bấm thêm mới bên dưới.</td></tr>`}
+                        </tbody>
+                    </table>
+                </div>
+
+                <div style="background:#F8FAFC; border:1px solid var(--border); border-radius:8px; padding:10px; margin-bottom:10px;">
+                    <div style="font-size:12px; font-weight:800; color:var(--navy); margin-bottom:6px;">+ Thêm giảng viên mời giảng mới</div>
+                    <div class="form-grid" style="margin-bottom:8px;">
+                        <div class="field"><input type="text" class="input" id="inv-new-name" placeholder="Họ tên (VD: ThS. GVC...)"></div>
+                        <div class="field"><input type="text" class="input" id="inv-new-unit" placeholder="Đơn vị công tác"></div>
+                        <div class="field field-full"><input type="tel" class="input" id="inv-new-phone" placeholder="Số điện thoại (tùy chọn)"></div>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-primary" onclick="addInvitedDirectoryItem()">+ Thêm vào danh bạ</button>
+                </div>
+
+                <div style="background:#FFFBEB; border:1px solid #FDE68A; border-radius:8px; padding:10px;">
+                    <div style="font-size:12px; font-weight:800; color:#92400E; margin-bottom:4px;">📋 Dán nhanh nhiều dòng (mỗi dòng: Họ tên | Đơn vị | SĐT)</div>
+                    <textarea class="textarea" id="inv-bulk-paste" rows="3" placeholder="VD: ThS. Nguyễn Văn A | Khoa LLCS | 09xx..."></textarea>
+                    <div style="margin-top:6px; text-align:right;">
+                        <button type="button" class="btn btn-sm btn-amber" onclick="parseAndImportInvitedPhones()">Nạp nhanh vào danh bạ</button>
+                    </div>
+                </div>
+            `);
+        }
+
+        function updateInvitedField(idx, field, val) {
+            const list = ensureGuestStore();
+            if (!list[idx]) return;
+            list[idx][field] = String(val || '').trim();
+            saveState();
+        }
+
+        function addInvitedDirectoryItem() {
+            const name = (document.getElementById('inv-new-name').value || '').trim();
+            const unit = (document.getElementById('inv-new-unit').value || '').trim();
+            const phone = (document.getElementById('inv-new-phone').value || '').trim();
+            if (!name) {
+                showToast('Vui lòng nhập họ tên giảng viên mời giảng!');
+                return;
+            }
+            const list = ensureGuestStore();
+            list.push({ name, unit, phone });
+            saveState();
+            ensureGuestStore();
+            openInvitedDirectoryModal();
+            showToast(`Đã thêm "${name}" vào Danh bạ mời giảng!`);
+        }
+
+        function deleteInvitedDirectoryItem(idx) {
+            const list = ensureGuestStore();
+            if (!list[idx]) return;
+            const removed = list.splice(idx, 1)[0];
+            saveState();
+            ensureGuestStore();
+            openInvitedDirectoryModal();
+            showToast(`Đã xóa "${removed ? removed.name : ''}" khỏi Danh bạ mời giảng.`);
+        }
+
+        function parseAndImportInvitedPhones() {
+            const raw = (document.getElementById('inv-bulk-paste').value || '').trim();
+            if (!raw) {
+                showToast('Vui lòng dán ít nhất 1 dòng dữ liệu!');
+                return;
+            }
+            const list = ensureGuestStore();
+            let added = 0, updated = 0;
+            raw.split(/\r?\n/).forEach(line => {
+                const clean = line.trim();
+                if (!clean) return;
+                const cols = clean.split(/[\t|;]+/).map(x => x.trim()).filter(Boolean);
+                if (!cols.length) return;
+                const name = cols[0];
+                const unit = cols[1] || '';
+                const phone = cols[2] || (cols[1] && /^[\d.\s+]{8,}$/.test(cols[1]) ? cols[1] : '');
+                const exist = list.find(g => isSameLecturerName(g.name, name));
+                if (exist) {
+                    if (unit && unit !== phone) exist.unit = unit;
+                    if (phone) exist.phone = phone;
+                    updated++;
+                } else {
+                    list.push({ name, unit: unit === phone ? '' : unit, phone });
+                    added++;
+                }
+            });
+            saveState();
+            ensureGuestStore();
+            openInvitedDirectoryModal();
+            showToast(`Đã thêm mới ${added} & cập nhật ${updated} giảng viên mời giảng!`);
+        }
+
+        // ---------------------------------------------------------------------
+        // 3.5. NHẬP LỊCH CÓ SẴN - PDF (QUÉT PDF / RÃ CỤM / DÁN BẢNG)
+        // ---------------------------------------------------------------------
+        function loadPdfJsLibrary() {
+            if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+            if (pdfJsLoadPromise) return pdfJsLoadPromise;
+            pdfJsLoadPromise = new Promise((resolve, reject) => {
+                const sc = document.createElement('script');
+                sc.src = PDFJS_CDN_URL;
+                sc.onload = () => {
+                    if (window.pdfjsLib && window.pdfjsLib.GlobalWorkerOptions) {
+                        window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER_URL;
+                    }
+                    resolve(window.pdfjsLib);
+                };
+                sc.onerror = () => reject(new Error('Không tải được thư viện đọc PDF.'));
+                document.head.appendChild(sc);
+            });
+            return pdfJsLoadPromise;
+        }
+
+        function renderExtStagingTable() {
+            const wrap = document.getElementById('ext-staging-body');
+            const cnt = document.getElementById('ext-staging-count');
+            if (cnt) cnt.textContent = String(extImportSessions.length);
+            if (!wrap) return;
+
+            if (!extImportSessions.length) {
+                wrap.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:14px; color:#64748B;">Chưa có buổi giảng nào. Hãy quét PDF, rã cụm 4/8/12/16 tiết, dán bảng hoặc bấm <strong>+ Thêm dòng trống</strong>.</td></tr>`;
+                return;
+            }
+            const coreLecturers = getCoreLecturers();
+            wrap.innerHTML = extImportSessions.map((s, idx) => `
+                <tr>
+                    <td><input type="date" class="input" style="padding:3px 4px; font-size:11.5px;" value="${esc(s.date || '')}" onchange="updateExtStagingField(${idx}, 'date', this.value)"></td>
+                    <td>
+                        <select class="select" style="padding:3px 4px; font-size:11.5px;" onchange="updateExtStagingField(${idx}, 'session', this.value)">
+                            <option value="S" ${s.session === 'S' ? 'selected' : ''}>Sáng</option>
+                            <option value="C" ${s.session === 'C' ? 'selected' : ''}>Chiều</option>
+                        </select>
+                    </td>
+                    <td><input type="text" class="input" style="padding:3px 5px; font-size:11.5px;" value="${esc(s.content || '')}" onchange="updateExtStagingField(${idx}, 'content', this.value)"></td>
+                    <td><input type="number" min="0" class="input" style="padding:3px 4px; font-size:11.5px; width:56px;" value="${s.hours !== undefined ? s.hours : 4}" onchange="updateExtStagingField(${idx}, 'hours', this.value)"></td>
+                    <td>
+                        <input type="text" list="ext-gv-datalist" class="input" style="padding:3px 5px; font-size:11.5px;" value="${esc(s.lecturer || '')}" onchange="updateExtStagingField(${idx}, 'lecturer', this.value)">
+                    </td>
+                    <td style="text-align:center;"><button type="button" class="btn-icon" onclick="removeExtStagingRow(${idx})">🗑️</button></td>
+                </tr>
+            `).join('') + (coreLecturers.length ? '' : '');
+        }
+
+        function openExternalPdfModal() {
+            if (!canUseOldProgramPdf()) {
+                showToast(`Chức năng "Nhập lịch có sẵn - PDF" chỉ dành cho Trưởng Khoa, Kỹ thuật (GV13) và GV được phân quyền.`);
+                return;
+            }
             extImportSessions = [];
             extImportAllParsed = [];
             extImportMode = 'pdf';
@@ -955,36 +1975,341 @@
             const guests = ensureGuestStore();
 
             setModalWide(true);
-            openModal('📄 Nhập lịch có sẵn - PDF', `
+            openModal(PDF_BTN_TEXT, `
                 <div style="background:#FAF5FF; border:1px solid #D8B4FE; color:#5B21B6; border-radius:8px; padding:8px 11px; font-size:12px; margin-bottom:10px;">
-                    Chức năng dành cho <strong>Trưởng Khoa, Kỹ thuật (GV13) &amp; GV được phân quyền</strong>. Lịch nhập tại đây được đánh dấu <strong>🏛️ Lịch có sẵn (PDF)</strong> → <strong>tự cộng giờ giảng trực tiếp</strong> cho 13 GV cơ hữu, <strong>báo trùng chéo toàn Khoa</strong> và <strong>hiện trên Chuông thông báo 🔔</strong>.
+                    Chức năng dành cho <strong>Trưởng Khoa, Kỹ thuật (GV13) &amp; GV được phân quyền</strong>. Lịch nhập tại đây được gắn nhãn <strong>🏛️ ${PDF_SHORT_LABEL}</strong> → <strong>tự cộng giờ giảng trực tiếp</strong> cho 13 GV cơ hữu, <strong>báo trùng chéo toàn Khoa</strong> và <strong>hiện trên Chuông thông báo 🔔</strong>.
                 </div>
-    // ... existing code ...
+
+                <datalist id="ext-gv-datalist">
+                    ${coreLecturers.map(l => `<option value="${esc(formatFullLecturerName(l))}"></option>`).join('')}
+                    ${guests.map(g => `<option value="${esc(g.name)}"></option>`).join('')}
+                </datalist>
+
+                <div class="form-grid" style="margin-bottom:10px;">
+                    <div class="field"><label>Tên lớp <span style="color:#DC2626;">*</span></label><input type="text" class="input" id="ext-class" placeholder="VD: TCLLCT K6A (CS2)"></div>
+                    <div class="field"><label>Cơ sở đào tạo</label><select class="select" id="ext-campus"><option value="TBH">112 Tăng Bạt Hổ</option><option value="LTT">58 Lê Thánh Tôn</option></select></div>
+                    <div class="field"><label>Đơn vị soạn / ban hành</label><input type="text" class="input" id="ext-issuer" placeholder="VD: Phòng QLĐT&amp;NCKH"></div>
+                    <div class="field"><label>Tên học phần / Môn học</label><input type="text" class="input" id="ext-hp-title" placeholder="VD: Lịch có sẵn (PDF)"></div>
+                    <div class="field"><label>Phòng học / Giảng đường</label><input type="text" class="input" id="ext-room" placeholder="VD: Giảng đường 1B"></div>
+                    <div class="field"><label>Link Google Drive bản PDF gốc (tùy chọn)</label><input type="url" class="input" id="ext-pdf-url" placeholder="https://drive.google.com/file/d/..."></div>
+                </div>
+
+                <div class="ext-mode-tabs">
+                    <button type="button" class="box-btn active" id="ext-tab-pdf" onclick="switchExtImportMode('pdf')">A. Tải tệp PDF tự quét</button>
+                    <button type="button" class="box-btn" id="ext-tab-cluster" onclick="switchExtImportMode('cluster')">B. Rã cụm 4/8/12/16 tiết</button>
+                    <button type="button" class="box-btn" id="ext-tab-paste" onclick="switchExtImportMode('paste')">C. Dán bảng nhanh</button>
+                </div>
+
+                <div id="ext-pane-pdf">
+                    <div class="ext-drop-zone">
+                        <label class="btn btn-primary" style="cursor:pointer;">
+                            📄 Chọn tệp PDF (.pdf)
+                            <input type="file" accept=".pdf,application/pdf" style="display:none;" onchange="handleExtPdfUpload(event)">
+                        </label>
+                        <div style="font-size:11.5px; color:#475569; margin-top:6px;">
+                            Hỗ trợ PDF xuất từ Word/Excel. Với bản PDF scan dấu đỏ, dùng thẻ <strong>C. Dán bảng nhanh</strong>.
+                        </div>
+                        <div id="ext-pdf-status" style="margin-top:5px; font-size:12px; font-weight:700; color:#1E40AF;"></div>
+                    </div>
+                    <label style="display:inline-flex; align-items:center; gap:6px; font-size:12px; margin-bottom:8px; cursor:pointer; font-weight:700;">
+                        <input type="checkbox" id="ext-only-core" onchange="applyExtCoreFilter()"> Chỉ giữ lại các buổi của 13 GV cơ hữu Khoa XDĐ
+                    </label>
+                </div>
+
+                <div id="ext-pane-cluster" style="display:none; background:#F8FAFC; border:1px solid var(--border); border-radius:8px; padding:10px; margin-bottom:10px;">
+                    <div class="form-grid" style="margin-bottom:8px;">
+                        <div class="field"><label>Ngày bắt đầu</label><input type="date" class="input" id="ext-cl-date" value="${esc(today)}"></div>
+                        <div class="field"><label>Buổi đầu</label><select class="select" id="ext-cl-sess"><option value="S">Sáng</option><option value="C">Chiều</option></select></div>
+                        <div class="field field-full"><label>Tên bài giảng</label><input type="text" class="input" id="ext-cl-title" placeholder="VD: Bài 1: ..."></div>
+                        <div class="field"><label>Tổng số tiết cụm</label><select class="select" id="ext-cl-hours"><option value="4">4 tiết (1 buổi)</option><option value="8" selected>8 tiết (2 buổi)</option><option value="12">12 tiết (3 buổi)</option><option value="16">16 tiết (4 buổi)</option></select></div>
+                        <div class="field"><label>Giảng viên</label><select class="select" id="ext-cl-gv">${coreLecturers.map(l => `<option value="${esc(l.name)}">${esc(formatFullLecturerName(l))}</option>`).join('')}</select></div>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-primary" onclick="addExtClusterToStaging()">+ Rã cụm &amp; thêm vào bảng dưới</button>
+                </div>
+
+                <div id="ext-pane-paste" style="display:none; margin-bottom:10px;">
+                    <textarea class="textarea" id="ext-paste-text" rows="4" placeholder="Dán từng dòng theo dạng: Ngày (dd/mm/yyyy) | Sáng/Chiều | Tên bài | Số tiết | Giảng viên"></textarea>
+                    <div style="margin-top:6px; text-align:right;">
+                        <button type="button" class="btn btn-sm btn-blue" onclick="parseExtPastedLines()">Phân tích &amp; nạp vào bảng dưới</button>
+                    </div>
+                </div>
+
+                <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px; gap:8px; flex-wrap:wrap;">
+                    <strong style="font-size:12.5px; color:var(--navy);">Danh sách buổi xem trước (<span id="ext-staging-count">0</span> buổi)</strong>
+                    <div class="toolbar">
+                        <button type="button" class="btn btn-sm" onclick="addBlankExtRow()">+ Thêm dòng trống</button>
+                        <button type="button" class="btn btn-sm" onclick="clearExtStaging()">🗑️ Xóa hết</button>
+                    </div>
+                </div>
+                <div class="ext-staging-wrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th style="width:128px;">Ngày</th>
+                                <th style="width:76px;">Buổi</th>
+                                <th>Tên bài giảng</th>
+                                <th style="width:62px;">Tiết</th>
+                                <th style="width:165px;">Giảng viên</th>
+                                <th style="width:38px;"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="ext-staging-body"></tbody>
+                    </table>
+                </div>
+
+                <button type="button" class="btn btn-primary" style="width:100%;" onclick="saveExternalSchedule()">✅ Lưu &amp; Tích hợp Lịch có sẵn - PDF vào hệ thống</button>
+            `);
+            renderExtStagingTable();
+        }
+
+        function switchExtImportMode(mode) {
+            extImportMode = mode;
+            ['pdf', 'cluster', 'paste'].forEach(m => {
+                const tab = document.getElementById('ext-tab-' + m);
+                const pane = document.getElementById('ext-pane-' + m);
+                if (tab) tab.classList.toggle('active', m === mode);
+                if (pane) pane.style.display = (m === mode) ? 'block' : 'none';
+            });
+        }
+
+        async function handleExtPdfUpload(ev) {
+            const file = ev && ev.target && ev.target.files && ev.target.files[0];
+            if (!file) return;
+            const stEl = document.getElementById('ext-pdf-status');
+            if (stEl) stEl.textContent = '⏳ Đang đọc nội dung tệp PDF...';
+
+            try {
+                const pdfjs = await loadPdfJsLibrary();
+                const arrBuf = await file.arrayBuffer();
+                const doc = await pdfjs.getDocument({ data: arrBuf }).promise;
+                const allLines = [];
+
+                for (let p = 1; p <= doc.numPages; p++) {
+                    const page = await doc.getPage(p);
+                    const content = await page.getTextContent();
+                    const rows = {};
+                    content.items.forEach(item => {
+                        const y = Math.round(item.transform[5] / 4) * 4;
+                        if (!rows[y]) rows[y] = [];
+                        rows[y].push({ x: item.transform[4], str: item.str });
+                    });
+                    Object.keys(rows).sort((a, b) => Number(b) - Number(a)).forEach(y => {
+                        const line = rows[y].sort((a, b) => a.x - b.x).map(t => t.str).join(' ').replace(/\s+/g, ' ').trim();
+                        if (line) allLines.push(line);
+                    });
+                }
+
+                const coreLecturers = getCoreLecturers();
+                const parsed = [];
+                let curDate = formatDateLocalISO(new Date());
+                const yearGuess = String(new Date().getFullYear());
+
+                allLines.forEach(line => {
+                    const dm = line.match(/(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?/);
+                    if (dm) {
+                        const dd = String(dm[1]).padStart(2, '0');
+                        const mm = String(dm[2]).padStart(2, '0');
+                        const yy = dm[3] || yearGuess;
+                        curDate = `${yy}-${mm}-${dd}`;
+                    }
+                    const isMorning = /\bsáng\b/i.test(line);
+                    const isAfternoon = /\bchiều\b/i.test(line);
+                    if (!isMorning && !isAfternoon && !dm) return;
+                    if (/trường chính trị|khoa xây dựng đảng|cộng hòa|đảng cộng sản|nơi nhận|trưởng khoa/i.test(line)) return;
+
+                    const hrsMatch = line.match(/\b(2|3|4|5|6|8)\s*(?:tiết)?\b/);
+                    const matchedGv = coreLecturers.find(l => {
+                        const cn = extractPersonCoreName(l.name);
+                        return cn && line.toLowerCase().includes(cn);
+                    });
+                    const cleanedContent = line
+                        .replace(/(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?/g, '')
+                        .replace(/thứ\s+(hai|ba|tư|năm|sáu|bảy|\d)|chủ\s+nhật/gi, '')
+                        .replace(/\b(sáng|chiều)\b/gi, '')
+                        .trim();
+
+                    if (cleanedContent.length >= 3 && (isMorning || isAfternoon)) {
+                        parsed.push({
+                            date: curDate,
+                            session: isAfternoon ? 'C' : 'S',
+                            content: cleanedContent.slice(0, 140),
+                            hours: hrsMatch ? Number(hrsMatch[1]) : 4,
+                            lecturer: matchedGv ? matchedGv.name : ''
+                        });
+                    }
+                });
+
+                extImportAllParsed = parsed;
+                applyExtCoreFilter();
+                if (stEl) {
+                    stEl.textContent = parsed.length
+                        ? `✅ Đã quét được ${parsed.length} dòng buổi giảng từ PDF (${doc.numPages} trang). Vui lòng kiểm tra nhanh bảng dưới.`
+                        : '⚠️ Tệp PDF này không có lớp chữ (có thể là bản scan ảnh). Thầy dùng thẻ C. Dán bảng nhanh nhé!';
+                }
+            } catch (err) {
+                console.warn('[addon-lichgiang.js] Lỗi đọc PDF:', err);
+                if (stEl) stEl.textContent = '⚠️ Không đọc được PDF trực tiếp. Thầy chuyển sang thẻ B hoặc C nhé!';
+            }
+        }
+
+        function applyExtCoreFilter() {
+            const onlyCore = !!(document.getElementById('ext-only-core') || {}).checked;
+            if (!extImportAllParsed.length) {
+                renderExtStagingTable();
+                return;
+            }
+            if (onlyCore) {
+                extImportSessions = extImportAllParsed.filter(r => !!findCoreLecturerByName(r.lecturer));
+            } else {
+                extImportSessions = extImportAllParsed.slice();
+            }
+            renderExtStagingTable();
+        }
+
+        function addExtClusterToStaging() {
+            let curDate = (document.getElementById('ext-cl-date') || {}).value || formatDateLocalISO(new Date());
+            let curSess = (document.getElementById('ext-cl-sess') || {}).value || 'S';
+            const title = ((document.getElementById('ext-cl-title') || {}).value || '').trim();
+            const totalHrs = Math.max(1, Number((document.getElementById('ext-cl-hours') || {}).value) || 4);
+            const gv = (document.getElementById('ext-cl-gv') || {}).value || '';
+
+            if (!title) {
+                showToast('Vui lòng nhập Tên bài giảng trước khi rã cụm!');
+                return;
+            }
+            let remain = totalHrs;
+            let first = true;
+            while (remain > 0) {
+                const h = Math.min(4, remain);
+                extImportSessions.push({
+                    date: curDate,
+                    session: curSess,
+                    content: first ? title : 'Tiếp theo',
+                    hours: h,
+                    lecturer: gv
+                });
+                remain -= h;
+                first = false;
+                const next = getNextSessionSlot(curDate, curSess, true);
+                curDate = next.date;
+                curSess = next.session;
+            }
+            renderExtStagingTable();
+            showToast(`Đã rã cụm ${totalHrs} tiết vào bảng xem trước!`);
+        }
+
+        function parseExtPastedLines() {
+            const raw = ((document.getElementById('ext-paste-text') || {}).value || '').trim();
+            if (!raw) {
+                showToast('Vui lòng dán ít nhất 1 dòng lịch!');
+                return;
+            }
+            const yearGuess = String(new Date().getFullYear());
+            let added = 0;
+            raw.split(/\r?\n/).forEach(line => {
+                const clean = line.trim();
+                if (!clean) return;
+                const cols = clean.split(/[\t|;]+/).map(c => c.trim());
+                let isoDate = formatDateLocalISO(new Date());
+                const dm = (cols[0] || '').match(/(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?/);
+                if (dm) {
+                    isoDate = `${dm[3] || yearGuess}-${String(dm[2]).padStart(2, '0')}-${String(dm[1]).padStart(2, '0')}`;
+                } else if (/^\d{4}-\d{2}-\d{2}$/.test(cols[0] || '')) {
+                    isoDate = cols[0];
+                }
+                const sess = /chiều|^c$/i.test(cols[1] || '') ? 'C' : 'S';
+                const content = cols[2] || '';
+                const hours = Number(cols[3]) || 4;
+                const rawGv = cols[4] || '';
+                const matched = findCoreLecturerByName(rawGv);
+                if (content) {
+                    extImportSessions.push({
+                        date: isoDate,
+                        session: sess,
+                        content,
+                        hours,
+                        lecturer: matched ? matched.name : rawGv
+                    });
+                    added++;
+                }
+            });
+            extImportAllParsed = extImportSessions.slice();
+            renderExtStagingTable();
+            showToast(`Đã nạp ${added} buổi giảng từ bảng dán!`);
+        }
+
+        function addBlankExtRow() {
+            const last = extImportSessions[extImportSessions.length - 1];
+            const next = last ? getNextSessionSlot(last.date, last.session, true) : { date: formatDateLocalISO(new Date()), session: 'S' };
+            extImportSessions.push({ date: next.date, session: next.session, content: '', hours: 4, lecturer: '' });
+            renderExtStagingTable();
+        }
+
+        function clearExtStaging() {
+            extImportSessions = [];
+            extImportAllParsed = [];
+            renderExtStagingTable();
+        }
+
+        function updateExtStagingField(idx, field, val) {
+            if (!extImportSessions[idx]) return;
+            extImportSessions[idx][field] = (field === 'hours') ? (Number(val) || 0) : String(val || '').trim();
+        }
+
+        function removeExtStagingRow(idx) {
+            extImportSessions.splice(idx, 1);
+            renderExtStagingTable();
+        }
+
         function saveExternalSchedule() {
             if (!canUseOldProgramPdf()) {
                 showToast('Chức năng này chỉ dành cho Trưởng Khoa, Kỹ thuật (GV13) và GV được phân quyền.');
                 return;
             }
-
             const st = getState();
             const curU = getCurrentUser();
-            const className = (document.getElementById('ext-class').value || '').trim();
+            const className = ((document.getElementById('ext-class') || {}).value || '').trim();
             if (!className) {
                 showToast('Vui lòng nhập Tên lớp của lịch ban hành!');
                 return;
             }
             if (!extImportSessions.length) {
-                showToast('Danh sách buổi giảng đang trống! Hãy quét PDF, rã cụm 4/8/12 tiết hoặc thêm ít nhất 1 buổi.');
+                showToast('Danh sách buổi giảng đang trống! Hãy quét PDF, rã cụm hoặc thêm ít nhất 1 buổi.');
                 return;
             }
 
-            const campus = document.getElementById('ext-campus').value || 'TBH';
-            const issuerUnit = (document.getElementById('ext-issuer').value || '').trim() || 'Trường ban hành';
-            const customHpTitle = (document.getElementById('ext-hp-title').value || '').trim() || 'Lịch có sẵn (PDF)';
-            const room = (document.getElementById('ext-room').value || '').trim();
-            const sourcePdfUrl = (document.getElementById('ext-pdf-url').value || '').trim();
+            const campus = (document.getElementById('ext-campus') || {}).value || 'TBH';
+            const issuerUnit = ((document.getElementById('ext-issuer') || {}).value || '').trim() || 'Trường ban hành';
+            const customHpTitle = ((document.getElementById('ext-hp-title') || {}).value || '').trim() || PDF_SHORT_LABEL;
+            const room = ((document.getElementById('ext-room') || {}).value || '').trim();
+            const sourcePdfUrl = ((document.getElementById('ext-pdf-url') || {}).value || '').trim();
             const nowIso = new Date().toISOString();
-    // ... existing code ...
+
+            const cleanedSessions = extImportSessions.map(s => {
+                const gvObj = findCoreLecturerByName(s.lecturer);
+                return {
+                    date: s.date || formatDateLocalISO(new Date()),
+                    session: s.session === 'C' ? 'C' : 'S',
+                    content: s.content || 'Bài giảng',
+                    hours: Number(s.hours) || 0,
+                    lecturer: gvObj ? gvObj.name : (s.lecturer || ''),
+                    isGuest: !gvObj && !!(s.lecturer && !/tự nghiên cứu|phòng qlđt|ban coi thi/i.test(s.lecturer))
+                };
+            });
+
+            const dates = cleanedSessions.map(x => x.date).filter(Boolean).sort();
+            const sc = {
+                id: 'SC_PDF_' + Date.now(),
+                className,
+                hp: 'CT_CU',
+                isExternalSchedule: true,
+                issuerUnit,
+                customHpTitle,
+                sourcePdfUrl,
+                campus,
+                host: 'Trường Chính trị tỉnh Gia Lai',
+                address: campusLabel(campus),
+                room,
                 fromDate: dates[0] || formatDateLocalISO(new Date()),
                 toDate: dates[dates.length - 1] || dates[0] || formatDateLocalISO(new Date()),
                 cnl: '',
@@ -995,6 +2320,7 @@
                 sessions: cleanedSessions
             };
 
+            if (!Array.isArray(st.schedules)) st.schedules = [];
             st.schedules.unshift(sc);
             st.activeScheduleId = sc.id;
             selectedSessionIdxs.clear();
@@ -1003,102 +2329,101 @@
             if (typeof window.setSchedView === 'function') window.setSchedView('list');
             if (typeof window.jumpToActiveWeek === 'function') window.jumpToActiveWeek();
             syncCore13AllViews();
-            showToast(`✅ Đã tích hợp Lịch có sẵn - PDF (${className} — ${cleanedSessions.length} buổi) vào hệ thống, tự cộng giờ & bật thông báo!`);
+            showToast(`✅ Đã tích hợp Lịch có sẵn - PDF (${className} — ${cleanedSessions.length} buổi) vào hệ thống!`);
         }
-    // ... existing code ...
-        function renderActiveScheduleEditorExt() {
-            ensureScheduleEditorDOM();
-            updateExtPdfButtonVisibility();
-            patchScheduleStaticLabelsExt();
-            applySplitLayout();
 
+        // ---------------------------------------------------------------------
+        // 3.6. MỞ RỘNG TẠO MỚI, SỬA THÔNG TIN PHIẾU & THÊM BUỔI GIẢNG
+        // ---------------------------------------------------------------------
+        function openNewScheduleModalExt() {
             const u = getCurrentUser();
-            const isHead = isAdminOrTechSupport(u);
-            const canOldPdf = canUseOldProgramPdf(u);
-            const sc = getActiveSchedule();
-            const dragOpts = document.getElementById('sched-drag-opts');
-            const thSel = document.getElementById('sched-th-select');
-
-            const oldExtBanner = document.getElementById('ext-sched-source-banner');
-            if (oldExtBanner) oldExtBanner.remove();
-
-            if (!sc) {
-                selectedSessionIdxs.clear();
-                updateBulkSelectionUI();
-                if (dragOpts) dragOpts.style.display = 'none';
-                document.getElementById('active-sched-heading').textContent = 'Chưa có Lịch giảng nào được chọn';
-                const stBadge = document.getElementById('sched-status-badge');
-                stBadge.textContent = 'Trống';
-                stBadge.className = 'badge badge-gray';
-                document.getElementById('auto-sched-panel').style.display = 'none';
-                document.getElementById('btn-add-session').style.display = 'none';
-                document.getElementById('btn-sched-meta').style.display = 'none';
-                document.getElementById('btn-sched-sign').style.display = 'none';
-                document.getElementById('btn-sched-revert').style.display = 'none';
-                const extHint = canOldPdf ? ' hoặc <strong>📄 Nhập lịch có sẵn - PDF</strong>' : '';
-                const banner = document.getElementById('sched-conflict-banner');
-                banner.className = 'conflict-banner clean no-print';
-                banner.innerHTML = `<strong>📂 Bản vận hành chính thức (0 dữ liệu):</strong> Bấm <strong>+ Tạo Lịch giảng mới</strong>${extHint} để bắt đầu.`;
-                document.getElementById('sched-items-body').innerHTML = `<tr><td colspan="4" style="text-align:center; color:var(--text-light); padding:16px;">Chưa có lịch giảng nào. Bấm <strong>+ Tạo Lịch giảng mới</strong>${extHint} ở phía trên.</td></tr>`;
+            if (!hasAnySchedulePerm(u)) {
+                showToast('Bạn chưa được phân quyền tạo lịch giảng mới.');
                 return;
             }
+            const isHead = isAdminOrTechSupport(u);
+            const allowedHPs = isHead ? (ALL_HPS || ['B.I', 'B.II', 'C.I', 'C.III', 'E.I']) : (u.perms || []);
+            const today = formatDateLocalISO(new Date());
 
-            const isExt = !!(sc.isExternalSchedule || sc.hp === 'CT_CU');
-            const editable = canEditScheduleExt(sc) && (isHead || (isExt && (u.isTech || sc.createdBy === u.id)) || sc.status !== 'Đã duyệt');
-            if (dragOpts) dragOpts.style.display = editable ? 'flex' : 'none';
-            if (thSel) thSel.style.display = editable ? '' : 'none';
-            if (!editable) selectedSessionIdxs.clear();
+            setModalWide(false);
+            openModal('Tạo Lịch giảng mới', `
+                <div class="form-grid" style="margin-bottom:12px;">
+                    <div class="field field-full">
+                        <label>Tên lớp</label>
+                        <input type="text" class="input" id="ns-class" placeholder="VD: Trung cấp LLCT Khóa 7A">
+                    </div>
+                    <div class="field">
+                        <label>Học phần được phân quyền</label>
+                        <select class="select" id="ns-hp">
+                            ${allowedHPs.map(hp => `<option value="${esc(hp)}">${esc(hp)} — ${esc((HP_META && HP_META[hp]) ? HP_META[hp].name : hp)}</option>`).join('')}
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label>Cơ sở đào tạo</label>
+                        <select class="select" id="ns-campus">
+                            <option value="TBH">112 Tăng Bạt Hổ</option>
+                            <option value="LTT">58 Lê Thánh Tôn</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label>Phòng học / Giảng đường</label>
+                        <input type="text" class="input" id="ns-room" placeholder="VD: Giảng đường 1B">
+                    </div>
+                    <div class="field">
+                        <label>Ngày bắt đầu dự kiến</label>
+                        <input type="date" class="input" id="ns-from" value="${esc(today)}">
+                    </div>
+                    <div class="field field-full">
+                        <label>Mở tại</label>
+                        <input type="text" class="input" id="ns-host" value="Trường Chính trị tỉnh Gia Lai">
+                    </div>
+                    <div class="field field-full">
+                        <label>Chủ nhiệm lớp (ghi ở Nơi nhận)</label>
+                        <input type="text" class="input" id="ns-cnl" placeholder="VD: Đ/c Nguyễn Văn A — Chủ nhiệm lớp">
+                    </div>
+                </div>
+                <button type="button" class="btn btn-primary" style="width:100%;" onclick="createNewSchedule()">Tạo lịch giảng nháp</button>
+            `);
+        }
 
-            const roomSuffix = sc.room ? ` • ${sc.room}` : '';
-            const hpLabel = isExt ? (sc.customHpTitle || 'Lịch có sẵn (PDF)') : `Học phần ${sc.hp}`;
-            document.getElementById('active-sched-heading').textContent = `${isExt ? '🏛️ ' : ''}${sc.className} — ${hpLabel} (${campusLabel(sc.campus)}${roomSuffix})`;
-            const stBadge = document.getElementById('sched-status-badge');
-            stBadge.textContent = isExt ? (sc.status === 'Đã duyệt' ? 'Đã duyệt (PDF)' : sc.status) : sc.status;
-            stBadge.className = 'badge ' + (sc.status === 'Đã duyệt' ? 'badge-green' : (sc.status === 'Chờ duyệt' ? 'badge-amber' : 'badge-gray'));
-    // ... existing code ...
-            if (isExt && banner && banner.parentNode) {
-                const extBar = document.createElement('div');
-                extBar.id = 'ext-sched-source-banner';
-                extBar.className = 'ext-source-banner no-print';
-                extBar.innerHTML = `
-                    <div>
-                        <strong>🏛️ Lịch có sẵn (PDF)</strong> • Đơn vị ban hành: <strong>${esc(sc.issuerUnit || 'Trường ban hành')}</strong>
-                        <span style="margin-left:6px; font-size:11.5px;">(Đã tự động tính giờ cho GV cơ hữu Khoa XDĐ)</span>
-                    </div>
-                    <div class="toolbar">
-                        ${sc.sourcePdfUrl ? `<a href="${esc(sc.sourcePdfUrl)}" target="_blank" class="btn btn-sm btn-blue" style="text-decoration:none;">📄 Mở bản PDF dấu đỏ gốc</a>` : (canOldPdf ? `<button type="button" class="btn btn-sm" onclick="openMetaModal()">🔗 Gắn Link PDF gốc</button>` : '')}
-                    </div>
-                `;
-                banner.parentNode.insertBefore(extBar, banner);
+        function createNewScheduleExt() {
+            const st = getState();
+            const u = getCurrentUser();
+            const className = ((document.getElementById('ns-class') || {}).value || '').trim();
+            if (!className) {
+                showToast('Vui lòng nhập Tên lớp!');
+                return;
             }
-    // ... existing code ...
-            const guests = ensureGuestStore();
-            const coreLecturers = getCoreLecturers();
+            const campus = (document.getElementById('ns-campus') || {}).value || 'TBH';
+            const fromDate = (document.getElementById('ns-from') || {}).value || formatDateLocalISO(new Date());
+            const sc = {
+                id: 'SC_' + Date.now(),
+                className,
+                hp: (document.getElementById('ns-hp') || {}).value || 'B.I',
+                campus,
+                room: ((document.getElementById('ns-room') || {}).value || '').trim(),
+                host: ((document.getElementById('ns-host') || {}).value || '').trim() || 'Trường Chính trị tỉnh Gia Lai',
+                address: campusLabel(campus),
+                fromDate,
+                toDate: fromDate,
+                cnl: ((document.getElementById('ns-cnl') || {}).value || '').trim(),
+                status: 'Nháp',
+                createdBy: u ? u.id : '',
+                submittedAt: '',
+                approvedAt: '',
+                sessions: []
+            };
+            if (!Array.isArray(st.schedules)) st.schedules = [];
+            st.schedules.unshift(sc);
+            st.activeScheduleId = sc.id;
+            selectedSessionIdxs.clear();
+            saveState();
+            closeModal();
+            if (typeof window.setSchedView === 'function') window.setSchedView('list');
+            syncCore13AllViews();
+            showToast(`Đã tạo lịch giảng mới cho lớp ${className}!`);
+        }
 
-            // Phân 2 màu nhạt xen kẽ theo từng ngày (Sáng/Chiều cùng ngày chung 1 màu nền)
-            let lastDateKey = null;
-            let dayBandIndex = -1;
-
-            tbody.innerHTML = sc.sessions.map((s, idx) => {
-                const curDateKey = String(s.date || '');
-                const isNewDay = curDateKey !== lastDateKey;
-                if (isNewDay) {
-                    dayBandIndex++;
-                    lastDateKey = curDateKey;
-                }
-                const dayBandCls = (dayBandIndex % 2 === 0) ? 'day-band-tint' : 'day-band-white';
-                const dayStartCls = (isNewDay && idx > 0) ? 'day-band-start' : '';
-
-                const conflicts = checkConflictsExt(s.lecturer, s.date, s.session, sc.campus, sc.id, idx);
-                const conflictHTML = conflicts.map(c =>
-                    `<span class="conflict-pill lvl-${c.level}">${esc(c.text)}</span>`
-                ).join('');
-    // ... existing code ...
-                return `
-                    <tr data-sidx="${idx}" class="${dayBandCls} ${dayStartCls} ${isSel ? 'sched-row-selected' : ''}" ${dragAttrs}>
-                        ${editable ? `
-                            <td class="drag-cell">
-    // ... existing code ...
         function openMetaModalExt() {
             const sc = getActiveSchedule();
             if (!sc) return;
@@ -1106,6 +2431,7 @@
             const subDateVal = (sc.submittedAt && /^\d{4}-\d{2}-\d{2}/.test(sc.submittedAt))
                 ? sc.submittedAt.slice(0, 10)
                 : '';
+
             setModalWide(false);
             openModal('Chỉnh sửa thông tin phiếu Lịch giảng', `
                 <div class="form-grid" style="margin-bottom:12px;">
@@ -1163,17 +2489,17 @@
         function saveMetaModalExt() {
             const sc = getActiveSchedule();
             if (!sc) return;
-            sc.className = (document.getElementById('meta-class').value || '').trim() || sc.className;
-            sc.host = (document.getElementById('meta-host').value || '').trim();
+            sc.className = ((document.getElementById('meta-class') || {}).value || '').trim() || sc.className;
+            sc.host = ((document.getElementById('meta-host') || {}).value || '').trim();
             sc.room = document.getElementById('meta-room') ? document.getElementById('meta-room').value.trim() : '';
-            sc.address = (document.getElementById('meta-addr').value || '').trim();
-            sc.fromDate = document.getElementById('meta-from').value || sc.fromDate;
-            sc.toDate = document.getElementById('meta-to').value || sc.toDate;
+            sc.address = ((document.getElementById('meta-addr') || {}).value || '').trim();
+            sc.fromDate = (document.getElementById('meta-from') || {}).value || sc.fromDate;
+            sc.toDate = (document.getElementById('meta-to') || {}).value || sc.toDate;
             const subInput = document.getElementById('meta-submitted-date');
             if (subInput && subInput.value) {
                 sc.submittedAt = subInput.value + 'T08:00:00.000Z';
             }
-            sc.cnl = (document.getElementById('meta-cnl').value || '').trim();
+            sc.cnl = ((document.getElementById('meta-cnl') || {}).value || '').trim();
             if (document.getElementById('meta-issuer')) sc.issuerUnit = document.getElementById('meta-issuer').value.trim();
             if (document.getElementById('meta-custom-hp')) sc.customHpTitle = document.getElementById('meta-custom-hp').value.trim();
             if (document.getElementById('meta-pdf-url')) sc.sourcePdfUrl = document.getElementById('meta-pdf-url').value.trim();
@@ -1182,37 +2508,409 @@
             syncCore13AllViews();
             showToast('Đã cập nhật thông tin phiếu lịch!');
         }
-    // ... existing code ...
-        // =========================================================
-        // 6. BẢN XEM TRƯỚC & XUẤT A4 CHUẨN MẪU PDF 2027
-        // =========================================================
-        function renderScheduleA4Ext() {
-            const st = getState();
+
+        function openAddSessionModalExt() {
             const sc = getActiveSchedule();
-            const sheet = document.getElementById('sched-a4-sheet');
-            if (!sheet) return;
+            if (!sc) return;
+            const last = sc.sessions && sc.sessions.length ? sc.sessions[sc.sessions.length - 1] : null;
+            const nextSlot = last ? getNextSessionSlot(last.date, last.session, true) : { date: sc.fromDate || formatDateLocalISO(new Date()), session: 'S' };
+            const coreLecturers = getCoreLecturers();
+            const guests = ensureGuestStore();
+
+            setModalWide(false);
+            openModal('Thêm buổi giảng mới', `
+                <div class="form-grid" style="margin-bottom:12px;">
+                    <div class="field">
+                        <label>Ngày bắt đầu</label>
+                        <input type="date" class="input" id="as-date" value="${esc(nextSlot.date)}">
+                    </div>
+                    <div class="field">
+                        <label>Buổi bắt đầu</label>
+                        <select class="select" id="as-sess">
+                            <option value="S" ${nextSlot.session === 'S' ? 'selected' : ''}>Sáng</option>
+                            <option value="C" ${nextSlot.session === 'C' ? 'selected' : ''}>Chiều</option>
+                        </select>
+                    </div>
+                    <div class="field field-full">
+                        <label>Nội dung bài giảng</label>
+                        <input type="text" class="input" id="as-content" placeholder="VD: Bài 1: ... hoặc Thi hết học phần">
+                    </div>
+                    <div class="field">
+                        <label>Tổng số tiết (tự rã cụm nếu &gt; 4 tiết)</label>
+                        <input type="number" min="0" step="1" class="input" id="as-hours" value="4">
+                    </div>
+                    <div class="field">
+                        <label>Giảng viên</label>
+                        <select class="select" id="as-gv" onchange="document.getElementById('as-guest-box').style.display=(this.value==='__CUSTOM_GUEST__'?'grid':'none')">
+                            <optgroup label="13 Giảng viên cơ hữu Khoa XDĐ">
+                                ${coreLecturers.map(l => `<option value="${esc(l.name)}">${esc(formatFullLecturerName(l))}</option>`).join('')}
+                            </optgroup>
+                            ${guests.length ? `<optgroup label="Danh bạ mời giảng (${guests.length})">
+                                ${guests.map((g, i) => `<option value="__GUEST__${i}">${esc(g.name)}${g.unit ? ' (' + esc(g.unit) + ')' : ''}</option>`).join('')}
+                            </optgroup>` : ''}
+                            <optgroup label="Mời ngoài &amp; Khác">
+                                <option value="__CUSTOM_GUEST__">✏️ + Tự nhập Giảng viên mời ngoài...</option>
+                                <option value="Phòng QLĐT&NCKH">Phòng QLĐT&amp;NCKH</option>
+                                <option value="Ban coi thi">Ban coi thi</option>
+                                <option value="Tự nghiên cứu">Tự nghiên cứu</option>
+                            </optgroup>
+                        </select>
+                    </div>
+                </div>
+                <div id="as-guest-box" class="form-grid" style="display:none; background:#EFF6FF; border:1px solid #BFDBFE; border-radius:8px; padding:10px; margin-bottom:12px;">
+                    <div class="field field-full"><label>Họ tên &amp; Chức danh GV mời ngoài</label><input type="text" class="input" id="as-g-name" placeholder="VD: ThS. GVC Nguyễn Văn A"></div>
+                    <div class="field"><label>Đơn vị công tác / Chức vụ</label><input type="text" class="input" id="as-g-unit" placeholder="VD: Khoa LLCS"></div>
+                    <div class="field"><label>Số điện thoại (tùy chọn)</label><input type="tel" class="input" id="as-g-phone" placeholder="VD: 09xx.xxx.xxx"></div>
+                </div>
+                <button type="button" class="btn btn-primary" style="width:100%;" onclick="saveAddSession()">Thêm vào lịch</button>
+            `);
+        }
+
+        function saveAddSessionExt() {
+            const sc = getActiveSchedule();
+            if (!sc) return;
+            let curDate = (document.getElementById('as-date') || {}).value || formatDateLocalISO(new Date());
+            let curSess = (document.getElementById('as-sess') || {}).value || 'S';
+            const content = ((document.getElementById('as-content') || {}).value || '').trim();
+            if (!content) {
+                showToast('Vui lòng nhập nội dung buổi giảng!');
+                return;
+            }
+            const totalHrs = Math.max(0, Number((document.getElementById('as-hours') || {}).value) || 0);
+            const gvVal = (document.getElementById('as-gv') || {}).value || '';
+
+            const tpl = { lecturer: gvVal, lecturerUnit: '', lecturerPhone: '', isGuest: false };
+            if (gvVal === '__CUSTOM_GUEST__') {
+                const gName = ((document.getElementById('as-g-name') || {}).value || '').trim();
+                const gUnit = ((document.getElementById('as-g-unit') || {}).value || '').trim();
+                const gPhone = ((document.getElementById('as-g-phone') || {}).value || '').trim();
+                if (!gName) {
+                    showToast('Vui lòng nhập họ tên giảng viên mời ngoài!');
+                    return;
+                }
+                tpl.lecturer = gName;
+                tpl.lecturerUnit = gUnit;
+                tpl.lecturerPhone = gPhone;
+                tpl.isGuest = true;
+                const list = ensureGuestStore();
+                if (!list.some(g => isSameLecturerName(g.name, gName))) {
+                    list.push({ name: gName, unit: gUnit, phone: gPhone });
+                }
+            } else if (gvVal.startsWith('__GUEST__')) {
+                const g = ensureGuestStore()[Number(gvVal.replace('__GUEST__', ''))];
+                if (g) {
+                    tpl.lecturer = g.name;
+                    tpl.lecturerUnit = g.unit || '';
+                    tpl.lecturerPhone = g.phone || '';
+                    tpl.isGuest = true;
+                }
+            }
+
+            if (!Array.isArray(sc.sessions)) sc.sessions = [];
+            if (totalHrs <= 4) {
+                sc.sessions.push({ date: curDate, session: curSess, content, hours: totalHrs, ...tpl });
+            } else {
+                let remain = totalHrs;
+                let isFirst = true;
+                while (remain > 0) {
+                    const h = Math.min(4, remain);
+                    sc.sessions.push({
+                        date: curDate,
+                        session: curSess,
+                        content: isFirst ? content : 'Tiếp theo',
+                        hours: h,
+                        ...tpl
+                    });
+                    remain -= h;
+                    isFirst = false;
+                    const next = getNextSessionSlot(curDate, curSess, true);
+                    curDate = next.date;
+                    curSess = next.session;
+                }
+            }
+
+            const dates = sc.sessions.map(x => x.date).filter(Boolean).sort();
+            if (dates.length) {
+                sc.fromDate = dates[0];
+                sc.toDate = dates[dates.length - 1];
+            }
+            saveState();
+            closeModal();
+            syncCore13AllViews();
+            showToast(totalHrs > 4 ? `Đã tự động rã cụm ${totalHrs} tiết vào lịch!` : 'Đã thêm buổi giảng mới!');
+        }
+
+        // ---------------------------------------------------------------------
+        // 3.7. SOẠN LỊCH GIẢNG (TÔ 2 MÀU NHẠT XEN KẼ THEO NGÀY)
+        // ---------------------------------------------------------------------
+        function renderActiveScheduleEditorExt() {
+            ensureScheduleEditorDOM();
+            updateExtPdfButtonVisibility();
+            patchScheduleStaticLabelsExt();
+            applySplitLayout();
+
+            const u = getCurrentUser();
+            const isHead = isAdminOrTechSupport(u);
+            const canOldPdf = canUseOldProgramPdf(u);
+            const sc = getActiveSchedule();
+            const dragOpts = document.getElementById('sched-drag-opts');
+            const thSel = document.getElementById('sched-th-select');
+
+            const oldExtBanner = document.getElementById('ext-sched-source-banner');
+            if (oldExtBanner) oldExtBanner.remove();
 
             if (!sc) {
-                const extHint = canUseOldProgramPdf() ? ' hoặc <strong>📄 Nhập lịch có sẵn - PDF</strong>' : '';
-                sheet.innerHTML = `
-                    <div style="text-align:center; padding:90px 24px; color:#64748B; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;">
-                        <div style="font-size:16px; font-weight:800; color:#0F172A; margin-bottom:8px;">Chưa có phiếu Lịch giảng để xem trước</div>
-                        <div style="font-size:13px;">Bấm <strong>+ Tạo Lịch giảng mới</strong>${extHint} để xem trước bản A4 tại đây.</div>
-                    </div>
-                `;
-                requestAnimationFrame(fitA4PreviewExt);
+                selectedSessionIdxs.clear();
+                updateBulkSelectionUI();
+                if (dragOpts) dragOpts.style.display = 'none';
+                const heading = document.getElementById('active-sched-heading');
+                if (heading) heading.textContent = 'Chưa có Lịch giảng nào được chọn';
+                const stBadge = document.getElementById('sched-status-badge');
+                if (stBadge) { stBadge.textContent = 'Trống'; stBadge.className = 'badge badge-gray'; }
+                ['auto-sched-panel', 'btn-add-session', 'btn-sched-meta', 'btn-sched-sign', 'btn-sched-revert'].forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el) el.style.display = 'none';
+                });
+                const extHint = canOldPdf ? ` hoặc <strong>${PDF_BTN_TEXT}</strong>` : '';
+                const banner = document.getElementById('sched-conflict-banner');
+                if (banner) {
+                    banner.className = 'conflict-banner clean no-print';
+                    banner.innerHTML = `<strong>📂 Chưa có lịch giảng được chọn:</strong> Bấm <strong>+ Tạo Lịch giảng mới</strong>${extHint} để bắt đầu.`;
+                }
+                const tbodyEmpty = document.getElementById('sched-items-body');
+                if (tbodyEmpty) {
+                    tbodyEmpty.innerHTML = `<tr><td colspan="4" style="text-align:center; color:var(--text-light); padding:16px;">Chưa có lịch giảng nào. Bấm <strong>+ Tạo Lịch giảng mới</strong>${extHint} ở phía trên.</td></tr>`;
+                }
                 return;
             }
 
             const isExt = !!(sc.isExternalSchedule || sc.hp === 'CT_CU');
-            const hpInfo = HP_META[sc.hp] || { block: '', name: sc.hp, totalLessons: 48 };
+            const editable = canEditScheduleExt(sc) && (isHead || (isExt && (u.isTech || sc.createdBy === u.id)) || sc.status !== 'Đã duyệt');
+            if (dragOpts) dragOpts.style.display = editable ? 'flex' : 'none';
+            if (thSel) thSel.style.display = editable ? '' : 'none';
+            if (!editable) selectedSessionIdxs.clear();
+
+            const roomSuffix = sc.room ? ` • ${sc.room}` : '';
+            const hpLabel = isExt ? (sc.customHpTitle || PDF_SHORT_LABEL) : `Học phần ${sc.hp}`;
+            const heading = document.getElementById('active-sched-heading');
+            if (heading) heading.textContent = `${isExt ? '🏛️ ' : ''}${sc.className} — ${hpLabel} (${campusLabel(sc.campus)}${roomSuffix})`;
+
+            const stBadge = document.getElementById('sched-status-badge');
+            if (stBadge) {
+                stBadge.textContent = isExt ? (sc.status === 'Đã duyệt' ? 'Đã duyệt (PDF)' : sc.status) : sc.status;
+                stBadge.className = 'badge ' + (sc.status === 'Đã duyệt' ? 'badge-green' : (sc.status === 'Chờ duyệt' ? 'badge-amber' : 'badge-gray'));
+            }
+
+            const autoPanel = document.getElementById('auto-sched-panel');
+            if (autoPanel) autoPanel.style.display = (!isExt && editable) ? 'block' : 'none';
+            const btnAdd = document.getElementById('btn-add-session');
+            if (btnAdd) btnAdd.style.display = editable ? 'inline-flex' : 'none';
+            const btnMeta = document.getElementById('btn-sched-meta');
+            if (btnMeta) btnMeta.style.display = editable ? 'inline-flex' : 'none';
+
+            const btnSign = document.getElementById('btn-sched-sign');
+            const btnRevert = document.getElementById('btn-sched-revert');
+            if (btnSign && btnRevert) {
+                if (isExt) {
+                    btnSign.style.display = 'none';
+                    btnRevert.style.display = 'none';
+                } else if (isHead) {
+                    btnSign.style.display = sc.status === 'Đã duyệt' ? 'none' : 'inline-flex';
+                    btnSign.textContent = '✅ Ký & Phê duyệt ban hành';
+                    btnRevert.style.display = sc.status !== 'Nháp' ? 'inline-flex' : 'none';
+                } else if (canEditScheduleExt(sc)) {
+                    btnSign.style.display = sc.status === 'Nháp' ? 'inline-flex' : 'none';
+                    btnSign.textContent = '📤 Trình Trưởng khoa ký';
+                    btnRevert.style.display = 'none';
+                } else {
+                    btnSign.style.display = 'none';
+                    btnRevert.style.display = 'none';
+                }
+            }
+
+            const autoCampus = document.getElementById('auto-campus');
+            if (autoCampus) autoCampus.value = sc.campus || 'TBH';
+            const autoHp = document.getElementById('auto-hp');
+            if (autoHp && !isExt) {
+                const allowedHPs = isHead ? (ALL_HPS || ['B.I', 'B.II', 'C.I', 'C.III', 'E.I']) : ((u && u.perms) || [sc.hp]);
+                autoHp.innerHTML = allowedHPs.map(hp => `<option value="${esc(hp)}" ${hp === sc.hp ? 'selected' : ''}>${esc(hp)} — ${esc((HP_META && HP_META[hp]) ? HP_META[hp].name : hp)}</option>`).join('');
+            }
+            const autoStart = document.getElementById('auto-start-date');
+            if (autoStart && sc.fromDate) autoStart.value = sc.fromDate;
+
+            const banner = document.getElementById('sched-conflict-banner');
+            if (isExt && banner && banner.parentNode) {
+                const extBar = document.createElement('div');
+                extBar.id = 'ext-sched-source-banner';
+                extBar.className = 'ext-source-banner no-print';
+                extBar.innerHTML = `
+                    <div>
+                        <strong>🏛️ ${PDF_SHORT_LABEL}</strong> • Đơn vị ban hành: <strong>${esc(sc.issuerUnit || 'Trường ban hành')}</strong>
+                        <span style="margin-left:6px; font-size:11.5px;">(Đã tự động tính giờ cho 13 GV cơ hữu)</span>
+                    </div>
+                    <div class="toolbar">
+                        ${sc.sourcePdfUrl ? `<a href="${esc(sc.sourcePdfUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-blue" style="text-decoration:none;">📄 Mở bản PDF dấu đỏ gốc</a>` : (canOldPdf ? `<button type="button" class="btn btn-sm" onclick="openMetaModal()">🔗 Gắn Link PDF gốc</button>` : '')}
+                    </div>
+                `;
+                banner.parentNode.insertBefore(extBar, banner);
+            }
+
+            if (banner && typeof getScheduleConflictsSummary === 'function') {
+                const summary = getScheduleConflictsSummary(sc) || { red: [], orange: [], yellow: [] };
+                if (summary.red.length) {
+                    banner.className = 'conflict-banner no-print';
+                    banner.innerHTML = `<strong>🔴 CẢNH BÁO TRÙNG LỊCH (${summary.red.length} buổi trùng tuyệt đối):</strong> Vui lòng đổi giảng viên sang ĐG2 / Dự phòng đang rảnh bên dưới trước khi trình ký.`;
+                } else if (summary.orange.length || summary.yellow.length) {
+                    banner.className = 'conflict-banner warn-only no-print';
+                    banner.innerHTML = `<strong>🟠 LƯU Ý ĐIỀU HÀNH:</strong> Có ${summary.orange.length} buổi khác cơ sở trong cùng ngày và ${summary.yellow.length} buổi trùng đợt NCTT.`;
+                } else {
+                    banner.className = 'conflict-banner clean no-print';
+                    banner.innerHTML = `<strong>✅ An toàn lịch giảng:</strong> Không phát hiện trùng buổi, khác cơ sở hay trùng đợt NCTT trên toàn Khoa.`;
+                }
+            }
+
+            const tbody = document.getElementById('sched-items-body');
+            if (!tbody) return;
+            if (!sc.sessions || !sc.sessions.length) {
+                tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:var(--text-light); padding:16px;">Chưa có buổi giảng. Bấm <strong>⚡ Tự động dàn lịch phần học</strong> hoặc <strong>+ Thêm buổi</strong>.</td></tr>`;
+                updateBulkSelectionUI();
+                return;
+            }
+
+            const guests = ensureGuestStore();
+            const coreLecturers = getCoreLecturers();
+
+            // Phân 2 màu nhạt xen kẽ theo từng ngày (Sáng/Chiều cùng ngày chung 1 màu nền)
+            let lastDateKey = null;
+            let dayBandIndex = -1;
+
+            tbody.innerHTML = sc.sessions.map((s, idx) => {
+                const curDateKey = String(s.date || '').trim();
+                const isNewDay = curDateKey !== lastDateKey;
+                if (isNewDay) {
+                    dayBandIndex++;
+                    lastDateKey = curDateKey;
+                }
+                const dayBandCls = (dayBandIndex % 2 === 0) ? 'day-band-tint' : 'day-band-white';
+                const dayStartCls = (isNewDay && idx > 0) ? 'day-band-start' : '';
+
+                const conflicts = checkConflictsExt(s.lecturer, s.date, s.session, sc.campus, sc.id, idx);
+                const conflictHTML = conflicts.map(c =>
+                    `<span class="conflict-pill lvl-${esc(c.level)}">${esc(c.text)}</span>`
+                ).join('');
+
+                const internalGv = !s.isGuest ? findCoreLecturerByName(s.lecturer) : null;
+                const guestRef = !internalGv ? findGuestByName(s.lecturer) : null;
+                const displayGvName = internalGv ? formatFullLecturerName(internalGv) : (guestRef ? guestRef.name : (s.lecturer || '—'));
+                let gvSelectHTML = `<div style="margin-top:3px;"><strong>${esc(displayGvName)}</strong></div>`;
+
+                if (editable) {
+                    const opts = coreLecturers.map(l => {
+                        const cs = checkConflictsExt(l.name, s.date, s.session, sc.campus, sc.id, idx);
+                        const tag = cs.some(x => x.level === 'red') ? '🔴 TRÙNG' : (cs.some(x => x.level === 'orange') ? '🟠 Khác CS' : (cs.some(x => x.level === 'yellow') ? '🟡 NCTT' : '🟢 Rảnh'));
+                        const isSelected = !s.isGuest && isSameLecturerName(l.name, s.lecturer);
+                        return `<option value="${esc(l.name)}" ${isSelected ? 'selected' : ''}>${tag} — ${esc(formatFullLecturerName(l))}</option>`;
+                    }).join('');
+
+                    const guestOpts = guests.map((g, gi) => {
+                        const isG = (s.isGuest || (!internalGv && guestRef)) && isSameLecturerName(s.lecturer, g.name);
+                        return `<option value="__GUEST__${gi}" ${isG ? 'selected' : ''}>🏛️ ${esc(g.name)}${g.unit ? ' (' + esc(g.unit) + ')' : ''}</option>`;
+                    }).join('');
+
+                    const knownSpecial = ['Phòng QLĐT&NCKH', 'Ban coi thi', 'Tự nghiên cứu'];
+                    const inGuests = guests.some(g => isSameLecturerName(s.lecturer, g.name));
+                    const extraOpt = (s.lecturer && !internalGv && !knownSpecial.includes(s.lecturer) && !inGuests)
+                        ? `<option value="${esc(s.lecturer)}" selected>🏛️ ${esc(s.lecturer)}${s.lecturerUnit ? ' (' + esc(s.lecturerUnit) + ')' : ''}</option>` : '';
+
+                    gvSelectHTML = `
+                        <div style="display:flex; gap:5px; align-items:center; margin-top:4px;">
+                            <select class="select" style="flex:1; min-width:0; padding:4px 6px; font-size:12px;" onchange="onSessionLecturerChange(${idx}, this.value)">
+                                ${extraOpt}
+                                <optgroup label="13 GV cơ hữu Khoa XDĐ">${opts}</optgroup>
+                                ${guests.length ? `<optgroup label="Danh bạ mời giảng (${guests.length})">${guestOpts}</optgroup>` : ''}
+                                <optgroup label="Mời ngoài &amp; Khác">
+                                    <option value="__CUSTOM_GUEST__">✏️ + Tự nhập Giảng viên mời ngoài...</option>
+                                    <option value="Phòng QLĐT&NCKH" ${s.lecturer === 'Phòng QLĐT&NCKH' ? 'selected' : ''}>Phòng QLĐT&amp;NCKH</option>
+                                    <option value="Ban coi thi" ${s.lecturer === 'Ban coi thi' ? 'selected' : ''}>Ban coi thi</option>
+                                    <option value="Tự nghiên cứu" ${s.lecturer === 'Tự nghiên cứu' ? 'selected' : ''}>Tự nghiên cứu</option>
+                                </optgroup>
+                            </select>
+                            <input type="number" min="0" class="input" style="width:52px; padding:4px; font-size:12px; text-align:center;" title="Số tiết" value="${s.hours !== undefined ? s.hours : 0}" onchange="updateSessionHoursInline(${idx}, this.value)">
+                        </div>
+                    `;
+                }
+
+                const effUnit = s.lecturerUnit || (guestRef ? guestRef.unit : '');
+                const effPhone = s.lecturerPhone || (guestRef ? guestRef.phone : '');
+                const guestInfoHTML = (s.isGuest || effUnit || effPhone) && !internalGv ? `
+                    <div class="guest-tag">
+                        <span>🏛️ ${esc(effUnit || 'Giảng viên mời ngoài')}${effPhone ? ' • SĐT: ' + esc(formatPhoneDots(effPhone)) : ''}</span>
+                        ${editable ? `<button type="button" class="btn-icon" style="padding:1px 5px; font-size:10.5px;" onclick="openGuestLecturerModal([${idx}])">✏️ Sửa</button>` : ''}
+                    </div>
+                ` : '';
+
+                const isSel = selectedSessionIdxs.has(idx);
+                const dragAttrs = editable
+                    ? `ondragstart="onSessionDragStart(event, ${idx})" ondragover="onSessionDragOver(event)" ondragleave="onSessionDragLeave(event)" ondrop="onSessionDrop(event, ${idx})" ondragend="onSessionDragEnd()"`
+                    : '';
+
+                return `
+                    <tr data-sidx="${idx}" class="${dayBandCls} ${dayStartCls} ${isSel ? 'sched-row-selected' : ''}" ${dragAttrs}>
+                        ${editable ? `
+                            <td class="drag-cell">
+                                <span class="drag-handle" title="Giữ chuột kéo lên/xuống" onpointerdown="enableRowDrag(${idx})" onpointerup="disableRowDrag(${idx})">⠿</span>
+                                <input type="checkbox" class="sess-row-chk" ${isSel ? 'checked' : ''} onclick="toggleSelectSession(${idx}, event)" title="Tích chọn buổi (Shift + Click chọn vùng)">
+                            </td>
+                        ` : ''}
+                        <td style="white-space:nowrap; width:122px;">
+                            ${editable
+                                ? `<div style="font-size:10.5px; font-weight:800; color:#1E40AF; margin-bottom:2px;">${esc(fmtDayWordVN(s.date))}</div>
+                                   <input type="date" class="input" style="padding:3px 5px; font-size:11.5px; margin-bottom:3px;" value="${esc(s.date)}" onchange="updateSessionField(${idx}, 'date', this.value)">
+                                   <select class="select" style="padding:2px 5px; font-size:11.5px;" onchange="updateSessionField(${idx}, 'session', this.value)">
+                                       <option value="S" ${s.session === 'S' ? 'selected' : ''}>Sáng (S)</option>
+                                       <option value="C" ${s.session === 'C' ? 'selected' : ''}>Chiều (C)</option>
+                                   </select>`
+                                : `<strong>${esc(fmtDayWordVN(s.date))} ${esc(fmtShortDateVN(s.date))}</strong><br><span class="badge badge-blue">${s.session === 'C' ? 'Chiều' : 'Sáng'} (${s.hours || 0}t)</span>`
+                            }
+                        </td>
+                        <td>
+                            ${editable
+                                ? `<input type="text" class="input" style="padding:4px 6px; font-size:12.5px; font-weight:600;" value="${esc(s.content)}" onchange="updateSessionField(${idx}, 'content', this.value)">`
+                                : `<div><strong>${esc(s.content)}</strong></div>`
+                            }
+                            ${gvSelectHTML}
+                            ${guestInfoHTML}
+                            ${conflictHTML}
+                        </td>
+                        <td style="text-align:right; white-space:nowrap;">
+                            ${editable ? `
+                                <button type="button" class="btn-icon" title="Chọn nguyên cụm bài giảng" onclick="selectLessonCluster(${idx})">🧩</button>
+                                <button type="button" class="btn-icon" title="Đưa lên 1 nấc" onclick="moveSingleSessionExt(${idx}, -1)">▲</button>
+                                <button type="button" class="btn-icon" title="Đưa xuống 1 nấc" onclick="moveSingleSessionExt(${idx}, 1)">▼</button>
+                                <button type="button" class="btn-icon" title="Xóa buổi" onclick="deleteSession(${idx})">🗑️</button>
+                            ` : `${s.hours || 0}t`}
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            updateBulkSelectionUI();
+        }
+
+        // ---------------------------------------------------------------------
+        // 3.8. BẢN XEM TRƯỚC A4 & XUẤT WORD (DỒN Ô ROWSPAN + NGÀY GỬI KÝ DUYỆT)
+        // ---------------------------------------------------------------------
+        function buildScheduleA4BodyData(sc) {
+            const st = getState();
+            const isExt = !!(sc.isExternalSchedule || sc.hp === 'CT_CU');
+            const hpInfo = (HP_META && HP_META[sc.hp]) || { block: '', name: sc.hp, totalLessons: 48 };
             const sessions = sc.sessions || [];
             const totalSessHours = sessions.reduce((acc, s) => acc + (Number(s.hours) || 0), 0);
             const headObj = (st && Array.isArray(st.lecturers)) ? st.lecturers.find(l => l.isHead) : null;
             const headSignName = headObj ? headObj.name : 'Trưởng khoa';
             const docDateLine = formatDocDateLine(sc);
 
-            // Gộp cột Ngày cho các buổi cùng ngày
+            // Gộp ô cột Ngày (rowspan) cho các buổi cùng ngày
             const dateSpans = new Array(sessions.length).fill(1);
             for (let i = sessions.length - 1; i >= 0; i--) {
                 if (i < sessions.length - 1 && sessions[i].date === sessions[i + 1].date) {
@@ -1221,7 +2919,7 @@
                 }
             }
 
-            // Nhận diện khóa giảng viên để dồn ô (rowspan) thay cho chữ "Như trên"
+            // Gộp ô cột Giảng viên (rowspan) thay cho chữ "Như trên"
             const getGvMergeKey = (s) => {
                 if (!s) return '';
                 const raw = String(s.lecturer || '').trim();
@@ -1249,7 +2947,7 @@
                 let dateCell = '';
                 if (dateSpans[idx] > 0) {
                     const dateTxt = idx === 0 ? fmtDateVN(s.date) : fmtShortDateVN(s.date);
-                    dateCell = `<td rowspan="${dateSpans[idx]}" style="text-align:center; vertical-align:middle; white-space:nowrap;">${fmtDayWordVN(s.date)}<br>${dateTxt}</td>`;
+                    dateCell = `<td rowspan="${dateSpans[idx]}" style="text-align:center; vertical-align:middle; white-space:nowrap;">${esc(fmtDayWordVN(s.date))}<br>${esc(dateTxt)}</td>`;
                 }
 
                 const isSelfStudy = /tự nghiên cứu/i.test(String(s.lecturer || ''));
@@ -1289,30 +2987,51 @@
             const hostLine = sc.host || 'Trường Chính trị tỉnh Gia Lai';
             const campusSuffix = hostLine.toLowerCase().includes('cơ sở') ? '' : ` (Cơ sở ${campusLabel(sc.campus)})`;
             const subHeadingHTML = isExt
-                ? `<div><strong>${esc(sc.customHpTitle || 'Lịch có sẵn (PDF)')} (${totalSessHours} tiết)</strong></div>
+                ? `<div><strong>${esc(sc.customHpTitle || PDF_SHORT_LABEL)} (${totalSessHours} tiết)</strong></div>
                    <div style="font-style:italic;">Đơn vị ban hành: ${esc(sc.issuerUnit || 'Trường Chính trị tỉnh Gia Lai')}</div>`
                 : `<div><strong>${esc(hpInfo.block)}</strong></div>
                    <div><strong>Học phần ${esc(sc.hp)}: ${esc(hpInfo.name)} (${hpInfo.totalLessons} tiết)</strong></div>`;
 
+            return { isExt, headSignName, docDateLine, hostLine, campusSuffix, subHeadingHTML, rowsHTML };
+        }
+
+        function renderScheduleA4Ext() {
+            const sc = getActiveSchedule();
+            const sheet = document.getElementById('sched-a4-sheet');
+            if (!sheet) return;
+
+            if (!sc) {
+                const extHint = canUseOldProgramPdf() ? ` hoặc <strong>${PDF_BTN_TEXT}</strong>` : '';
+                sheet.innerHTML = `
+                    <div style="text-align:center; padding:90px 24px; color:#64748B; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;">
+                        <div style="font-size:16px; font-weight:800; color:#0F172A; margin-bottom:8px;">Chưa có phiếu Lịch giảng để xem trước</div>
+                        <div style="font-size:13px;">Bấm <strong>+ Tạo Lịch giảng mới</strong>${extHint} để xem trước bản A4 tại đây.</div>
+                    </div>
+                `;
+                requestAnimationFrame(fitA4PreviewExt);
+                return;
+            }
+
+            const d = buildScheduleA4BodyData(sc);
             sheet.innerHTML = `
                 <div class="a4-head-grid">
                     <div>
                         <div style="text-transform:uppercase;">TRƯỜNG CHÍNH TRỊ TỈNH GIA LAI</div>
-                        <div style="font-weight:700; text-transform:uppercase;">${isExt ? esc((sc.issuerUnit || 'KHOA XÂY DỰNG ĐẢNG').toUpperCase()) : 'KHOA XÂY DỰNG ĐẢNG'}</div>
+                        <div style="font-weight:700; text-transform:uppercase;">${d.isExt ? esc((sc.issuerUnit || 'KHOA XÂY DỰNG ĐẢNG').toUpperCase()) : 'KHOA XÂY DỰNG ĐẢNG'}</div>
                         <div style="font-weight:700; line-height:1.1; margin-top:2px;">*</div>
                     </div>
                     <div>
                         <div style="font-weight:700; text-transform:uppercase; display:inline-block; border-bottom:1px solid #000000; padding-bottom:2px;">ĐẢNG CỘNG SẢN VIỆT NAM</div>
-                        <div style="font-style:italic; margin-top:6px;">${esc(docDateLine)}</div>
+                        <div style="font-style:italic; margin-top:6px;">${esc(d.docDateLine)}</div>
                     </div>
                 </div>
 
                 <div class="a4-title">LỊCH GIẢNG DẠY VÀ HỌC TẬP</div>
                 <div class="a4-sub" style="line-height:1.5;">
                     <div><strong>Lớp: ${esc(sc.className)}</strong></div>
-                    <div>Mở tại: ${esc(hostLine)}${campusSuffix}</div>
-                    <div>Từ ngày: ${fmtDateVN(sc.fromDate)} đến ngày ${fmtDateVN(sc.toDate)}</div>
-                    ${subHeadingHTML}
+                    <div>Mở tại: ${esc(d.hostLine)}${esc(d.campusSuffix)}</div>
+                    <div>Từ ngày: ${esc(fmtDateVN(sc.fromDate))} đến ngày ${esc(fmtDateVN(sc.toDate))}</div>
+                    ${d.subHeadingHTML}
                     ${sc.room ? `<div><strong>Phòng học: ${esc(sc.room)}</strong></div>` : `<div>Địa điểm học: ${esc(sc.address || campusLabel(sc.campus))}</div>`}
                 </div>
 
@@ -1326,7 +3045,7 @@
                             <th style="width:215px;">Giảng viên</th>
                         </tr>
                     </thead>
-                    <tbody>${rowsHTML}</tbody>
+                    <tbody>${d.rowsHTML}</tbody>
                 </table>
 
                 <div class="a4-footer-grid">
@@ -1340,23 +3059,141 @@
                         - Lưu Văn thư, Khoa Xây dựng Đảng (05 bản), Phòng QLĐT&amp;NCKH (03 bản).
                     </div>
                     <div style="text-align:center;">
-                        <div style="font-weight:700;">${isExt ? 'TỔNG HỢP LỊCH CÓ SẴN (PDF)' : 'KHOA XÂY DỰNG ĐẢNG'}</div>
-                        <div style="font-weight:700;">${isExt ? 'KHOA XÂY DỰNG ĐẢNG' : 'TRƯỞNG KHOA'}</div>
-                        ${sc.status === 'Đã duyệt' ? `<div style="margin:14px 0 8px; color:#8B1A1A; font-weight:700; font-size:12px;">[${isExt ? 'Đã tích hợp từ lịch PDF có sẵn' : 'Đã ký duyệt điện tử'}]</div>` : '<br><br><br>'}
-                        <div style="font-weight:700;">${esc(headSignName)}</div>
+                        <div style="font-weight:700;">${d.isExt ? 'TỔNG HỢP LỊCH CÓ SẴN (PDF)' : 'KHOA XÂY DỰNG ĐẢNG'}</div>
+                        <div style="font-weight:700;">${d.isExt ? 'KHOA XÂY DỰNG ĐẢNG' : 'TRƯỞNG KHOA'}</div>
+                        ${sc.status === 'Đã duyệt' ? `<div style="margin:14px 0 8px; color:#8B1A1A; font-weight:700; font-size:12px;">[${d.isExt ? 'Đã tích hợp từ lịch PDF có sẵn' : 'Đã ký duyệt điện tử'}]</div>` : '<br><br><br>'}
+                        <div style="font-weight:700;">${esc(d.headSignName)}</div>
                     </div>
                 </div>
             `;
 
             requestAnimationFrame(fitA4PreviewExt);
+            setTimeout(fitA4PreviewExt, 120);
         }
-    // ... existing code ...
+
+        function exportScheduleWordExt() {
+            const sc = getActiveSchedule();
+            if (!sc) {
+                showToast('Chưa có lịch giảng nào để xuất Word!');
+                return;
+            }
+            const d = buildScheduleA4BodyData(sc);
+            const wordHtml = `
+                <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
+                <head><meta charset="utf-8"><style>
+                    @page { size: A4 portrait; margin: 1.8cm 1.6cm 1.8cm 2.0cm; }
+                    body { font-family: "Times New Roman", serif; font-size: 13pt; color: #000; line-height: 1.35; }
+                    table.hdr, table.ftr { width: 100%; border-collapse: collapse; border: none; }
+                    table.hdr td, table.ftr td { border: none; vertical-align: top; }
+                    table.a4 { width: 100%; border-collapse: collapse; margin-top: 8pt; font-size: 12pt; }
+                    table.a4 th, table.a4 td { border: 1px solid #000; padding: 4pt 5pt; }
+                    table.a4 th { text-align: center; font-weight: bold; }
+                    tr { page-break-inside: avoid; }
+                </style></head>
+                <body>
+                    <table class="hdr">
+                        <tr>
+                            <td style="width:46%; text-align:center;">
+                                <div>TRƯỜNG CHÍNH TRỊ TỈNH GIA LAI</div>
+                                <div><b>${d.isExt ? esc((sc.issuerUnit || 'KHOA XÂY DỰNG ĐẢNG').toUpperCase()) : 'KHOA XÂY DỰNG ĐẢNG'}</b></div>
+                                <div><b>*</b></div>
+                            </td>
+                            <td style="width:54%; text-align:center;">
+                                <div><b style="text-decoration:underline;">ĐẢNG CỘNG SẢN VIỆT NAM</b></div>
+                                <div style="font-style:italic; margin-top:4pt;">${esc(d.docDateLine)}</div>
+                            </td>
+                        </tr>
+                    </table>
+                    <div style="text-align:center; font-size:14.5pt; font-weight:bold; margin-top:10pt;">LỊCH GIẢNG DẠY VÀ HỌC TẬP</div>
+                    <div style="text-align:center; margin:4pt 0 8pt;">
+                        <div><b>Lớp: ${esc(sc.className)}</b></div>
+                        <div>Mở tại: ${esc(d.hostLine)}${esc(d.campusSuffix)}</div>
+                        <div>Từ ngày: ${esc(fmtDateVN(sc.fromDate))} đến ngày ${esc(fmtDateVN(sc.toDate))}</div>
+                        ${d.subHeadingHTML}
+                        ${sc.room ? `<div><b>Phòng học: ${esc(sc.room)}</b></div>` : `<div>Địa điểm học: ${esc(sc.address || campusLabel(sc.campus))}</div>`}
+                    </div>
+                    <table class="a4">
+                        <thead>
+                            <tr>
+                                <th style="width:15%;">Thứ, ngày</th>
+                                <th style="width:8%;">Buổi</th>
+                                <th style="width:37%;">Tên bài giảng</th>
+                                <th style="width:8%;">Số tiết</th>
+                                <th style="width:32%;">Giảng viên</th>
+                            </tr>
+                        </thead>
+                        <tbody>${d.rowsHTML}</tbody>
+                    </table>
+                    <table class="ftr" style="margin-top:12pt;">
+                        <tr>
+                            <td style="width:54%; font-size:11pt;">
+                                <b><i>Nơi nhận:</i></b><br>
+                                - Hiệu trưởng, các Phó Hiệu trưởng;<br>
+                                - Các phòng chức năng, giảng viên giảng dạy;<br>
+                                ${sc.cnl ? `- ${esc(sc.cnl)};<br>` : ''}
+                                - Lớp ${esc(sc.className)};<br>
+                                - Văn phòng điện tử;<br>
+                                - Lưu Văn thư, Khoa Xây dựng Đảng (05 bản), Phòng QLĐT&amp;NCKH (03 bản).
+                            </td>
+                            <td style="width:46%; text-align:center; font-size:12pt;">
+                                <div><b>${d.isExt ? 'TỔNG HỢP LỊCH CÓ SẴN (PDF)' : 'KHOA XÂY DỰNG ĐẢNG'}</b></div>
+                                <div><b>${d.isExt ? 'KHOA XÂY DỰNG ĐẢNG' : 'TRƯỞNG KHOA'}</b></div>
+                                ${sc.status === 'Đã duyệt' ? `<div style="margin:12pt 0 6pt; color:#8B1A1A; font-weight:bold; font-size:11pt;">[${d.isExt ? 'Đã tích hợp từ lịch PDF có sẵn' : 'Đã ký duyệt điện tử'}]</div>` : '<br><br><br>'}
+                                <div><b>${esc(d.headSignName)}</b></div>
+                            </td>
+                        </tr>
+                    </table>
+                </body></html>
+            `;
+            const blob = new Blob(['\uFEFF' + wordHtml], { type: 'application/msword;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Lich_giang_${String(sc.className || 'lop').replace(/[^\w\d]+/g, '_')}_${formatDateLocalISO(new Date())}.doc`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 1500);
+            showToast('Đã xuất tệp Word (.doc) chuẩn dồn ô & ngày gửi ký duyệt!');
+        }
+
+        // ---------------------------------------------------------------------
+        // 3.9. CÀI ĐẶT HOOK & BỌC CÁC HÀM LÕI TRÊN window
+        // ---------------------------------------------------------------------
+        function wrapWithCore13(fnName, afterFn) {
+            const orig = window[fnName];
+            if (typeof orig !== 'function' || orig.__wrappedCore13V6) return;
+            const wrapped = function () {
+                const res = orig.apply(this, arguments);
+                try { afterFn.apply(this, arguments); } catch (e) { console.warn('[addon-lichgiang.js] Lỗi hook ' + fnName + ':', e); }
+                return res;
+            };
+            wrapped.__wrappedCore13V6 = true;
+            window[fnName] = wrapped;
+        }
+
+        function installCore13Wrappers() {
+            if (typeof APP.hook === 'function') {
+                APP.hook({
+                    findLecturerByName: findLecturerExt,
+                    renderActiveScheduleEditor: renderActiveScheduleEditorExt,
+                    renderScheduleA4: renderScheduleA4Ext,
+                    openAddSessionModal: openAddSessionModalExt,
+                    saveAddSession: saveAddSessionExt,
+                    openMetaModal: openMetaModalExt,
+                    saveMetaModal: saveMetaModalExt,
+                    openNewScheduleModal: openNewScheduleModalExt,
+                    createNewSchedule: createNewScheduleExt
+                });
+            }
+
             wrapWithCore13('switchTab', () => {
                 trimSelectToCore13('log-filter-gv', true);
                 trimSelectToCore13('lec-filter-gv', false);
                 trimSelectToCore13('tech-target-gv', false);
                 postPatchCore13TextAndTitles();
                 setTimeout(() => {
+                    observeA4OuterResizes();
                     applySplitLayout();
                     fitA4PreviewExt();
                 }, 40);
@@ -1369,36 +3206,36 @@
                 postPatchCore13TextAndTitles();
                 requestAnimationFrame(fitA4PreviewExt);
             });
-    // ... existing code ...
-            wrapWithCore13('setScheduleStatus', postPatchCore13TextAndTitles);
-            wrapWithCore13('submitPhoneLogin', postPatchCore13TextAndTitles);
-            wrapWithCore13('techImpersonateUser', postPatchCore13TextAndTitles);
-            wrapWithCore13('toggleTechSupportMode', postPatchCore13TextAndTitles);
+            wrapWithCore13('renderAll', postPatchCore13TextAndTitles);
             wrapWithCore13('renderScheduleList', patchScheduleCardsBadges);
             wrapWithCore13('renderSchedule', () => {
+                ensureScheduleEditorDOM();
                 patchScheduleCardsBadges();
                 applySplitLayout();
-                setTimeout(fitA4PreviewExt, 30);
+                observeA4OuterResizes();
+                setTimeout(fitA4PreviewExt, 35);
             });
-            wrapWithCore13('setSchedView', (mode) => {
+            wrapWithCore13('setSchedView', () => {
                 patchScheduleCardsBadges();
-                const viewSel = document.getElementById('sched-view-select');
-                const activeBtn = document.querySelector('#sched-view-bar .box-btn.active');
-                if (viewSel && activeBtn) viewSel.value = activeBtn.getAttribute('data-sview') || 'list';
+                patchScheduleStaticLabelsExt();
                 setTimeout(() => {
                     applySplitLayout();
                     fitA4PreviewExt();
-                }, 35);
+                }, 40);
             });
             wrapWithCore13('selectSchedule', () => {
                 patchScheduleCardsBadges();
                 setTimeout(() => {
                     applySplitLayout();
                     fitA4PreviewExt();
-                }, 35);
+                }, 40);
             });
+            wrapWithCore13('setScheduleStatus', postPatchCore13TextAndTitles);
+            wrapWithCore13('submitPhoneLogin', postPatchCore13TextAndTitles);
+            wrapWithCore13('techImpersonateUser', postPatchCore13TextAndTitles);
+            wrapWithCore13('toggleTechSupportMode', postPatchCore13TextAndTitles);
 
-            // Ghi dấu ngày gửi ký duyệt khi GV bấm Trình Trưởng khoa ký hoặc đổi trạng thái lịch
+            // Ghi nhận ngày gửi ký duyệt khi trình Trưởng khoa ký hoặc đổi trạng thái lịch
             const origHandleSign = window.handleSignAction;
             if (typeof origHandleSign === 'function' && !origHandleSign.__wrappedSignV6) {
                 const wrappedSign = function () {
@@ -1421,9 +3258,7 @@
             if (typeof origSetStatus === 'function' && !origSetStatus.__wrappedStatusV6) {
                 const wrappedStatus = function (newStatus) {
                     const sc = getActiveSchedule();
-                    if (sc) {
-                        stampScheduleWorkflowDate(sc, newStatus);
-                    }
+                    if (sc) stampScheduleWorkflowDate(sc, newStatus);
                     const res = origSetStatus.apply(this, arguments);
                     renderScheduleA4Ext();
                     return res;
@@ -1432,7 +3267,8 @@
                 window.setScheduleStatus = wrappedStatus;
             }
 
-            // Nâng cấp chuyển đổi Fit / 100% & tab Soạn / A4 trên điện thoại
+            // Nâng cấp xuất Word A4 chuẩn dồn ô & ngày gửi ký duyệt
+            window.exportScheduleWord = exportScheduleWordExt;
             window.setA4Mode = setA4ModeExt;
             window.fitA4Preview = fitA4PreviewExt;
 
@@ -1448,11 +3284,23 @@
                 window.setMobileSchedView = wrappedMobile;
             }
 
+            // Theo dõi đổi tài khoản (bao gồm đăng nhập qua addon-auth.js)
+            const userBtn = document.getElementById('header-user-btn');
+            if (userBtn && typeof MutationObserver !== 'undefined') {
+                const obsUser = new MutationObserver(() => {
+                    updateExtPdfButtonVisibility();
+                    patchScheduleStaticLabelsExt();
+                });
+                obsUser.observe(userBtn, { childList: true, characterData: true, subtree: true });
+            }
+
             window.addEventListener('resize', function () {
                 applySplitLayout();
                 fitA4PreviewExt();
             });
-    // ... existing code ...
+        }
+
+        // Xuất toàn bộ hàm lên window để các sự kiện HTML gọi được ngay
         Object.assign(window, {
             setMoveOptions,
             toggleSelectSession,
@@ -1500,10 +3348,9 @@
         });
 
         installCore13Wrappers();
-        updateExtPdfButtonVisibility();
-        patchScheduleStaticLabelsExt();
+        ensureScheduleEditorDOM();
         applySplitLayout();
-        initSplitResizerEvents();
+        observeA4OuterResizes();
         setTimeout(fitA4PreviewExt, 80);
 
         try {
@@ -1511,7 +3358,22 @@
                 syncCore13AllViews();
             }
         } catch (err) {
-            console.warn('[addon-lichgiang.js] Lỗi khởi tạo giao diện:', err);
+            console.warn('[addon-lichgiang.js] Lỗi đồng bộ lần đầu:', err);
         }
+
+        console.info(`[addon-lichgiang.js] v${VERSION_TAG} FULL đã kích hoạt thành công.`);
     }
-    // ... existing code ...
+
+    // Tự khởi chạy an toàn sau khi trang tải xong (tự thử lại nếu dữ liệu đến chậm)
+    try {
+        if (document.readyState === 'complete') {
+            setTimeout(initCore13Addon, 20);
+        } else {
+            window.addEventListener('load', function () {
+                setTimeout(initCore13Addon, 30);
+            });
+        }
+    } catch (err) {
+        console.error('[addon-lichgiang.js] Lỗi khởi tạo:', err);
+    }
+})();
