@@ -1,32 +1,30 @@
 /**
  * =========================================================================
- * GÓI MỞ RỘNG: TRANG TỔNG QUAN TRỰC QUAN — DASHBOARD 2027 (addon-dashboard.js — v3.0 FULL)
+ * GÓI MỞ RỘNG: TRANG TỔNG QUAN TRỰC QUAN — DASHBOARD 2027 (addon-dashboard.js — v3.1)
  * Khoa Xây dựng Đảng — Trường Chính trị tỉnh Gia Lai (Năm công tác 2027)
  * =========================================================================
- * Bản đầy đủ 100% (KHÔNG có dòng rút gọn), dùng đồ họa SVG thuần siêu nhẹ,
- * tự chạy độc lập và tương thích song song với addon-lichgiang.js, addon-auth.js, addon-quydoi.js.
+ * Bản cập nhật v3.1: Đã bỏ ô biểu đồ Donut "TỶ LỆ ĐẦU VIỆC TOÀN KHOA / CÁ NHÂN"
+ * và tái bố cục toàn Trang Tổng quan theo lưới dọc thẳng trục 2 cột khoa học.
  *
  * Cách cập nhật lên GitHub Pages:
  *   1. Tải đè tệp "addon-dashboard.js" lên kho GitHub (cùng cấp index.html).
- *   2. Ở cuối tệp index.html (trước thẻ </body>), đổi số phiên bản để tải mới ngay:
- *        <script src="addon-dashboard.js?v=3"></script>
- *      (Nếu trước đó đã để ?v=3 thì tăng lên ?v=4 rồi bấm Commit changes).
+ *   2. Ở cuối tệp index.html (trước thẻ </body>), tăng số phiên bản để tải mới ngay:
+ *        <script src="addon-dashboard.js?v=4"></script>
+ *      (nếu đang để ?v=4 thì tăng lên ?v=5 rồi bấm Commit changes).
  *
- * Cấu trúc 4 hàng chuẩn bản v3.0:
- *   - Hàng 1 (4 ô KPI kèm vòng tròn % mini):
- *       1. TỔNG GIỜ GIẢNG DẠY (gộp & hiển thị rõ 2 trường: Giờ đứng lớp | Giờ quy đổi)
+ * Cấu trúc 4 tầng điều hành chuẩn bản v3.1 (lưới thẳng trục dọc, cân đối chiều cao):
+ *   - Tầng 1 — Chỉ số cốt lõi (4 ô KPI đồng đều, viền màu đỉnh + vòng tròn % mini):
+ *       1. TỔNG GIỜ GIẢNG DẠY (gộp & hiển thị rõ: Giờ đứng lớp | Giờ quy đổi)
  *       2. TỔNG GIỜ NCKH
  *       3. TỔNG GIỜ NCTT
  *       4. TỔNG DỰ GIỜ, THAO GIẢNG
- *   - Hàng 2 (3 biểu đồ cân đối):
- *       1. TIẾN ĐỘ 4 ĐẦU VIỆC (QĐ988)
- *       2. TỶ LỆ ĐẦU VIỆC TOÀN KHOA / CÁ NHÂN (Biểu đồ Donut 5 màu chống chồng nhãn)
- *       3. XU HƯỚNG GIỜ CHUẨN THEO THÁNG (2027) (Cột chồng + Đường xu hướng vàng, T1–T6/T7–T12/12T)
- *   - Hàng 3 (2 khối ĐỘC LẬP chiều cao — align-items: start):
- *       1. LỊCH GIẢNG SẮP TỚI (băng trượt ngang ◀ ▶ đẩy qua xem tiếp + vuốt cảm ứng + "Xem chi tiết →")
- *       2. THỐNG KÊ CHI TIẾT (TOÀN KHOA / CÁ NHÂN) (thanh đo đa sắc theo 5 hạng mục đầu việc)
- *   - Hàng 4 (Toàn chiều rộng):
- *       SƠ ĐỒ QUY TRÌNH ĐIỀU HÀNH KHÉP KÍN:
+ *   - Tầng 2 — Phân tích Tiến độ & Xu hướng (2 cột tỷ lệ 1 : 1.38, bằng chiều cao):
+ *       1. TIẾN ĐỘ 4 ĐẦU VIỆC (QĐ988) (kèm chỉ số trung bình hoàn thành)
+ *       2. XU HƯỚNG GIỜ CHUẨN THEO THÁNG (2027) (biểu đồ rộng, có nhãn số trên cột)
+ *   - Tầng 3 — Tác nghiệp gần & Theo dõi chi tiết (thẳng trục dọc Tầng 2, độc lập chiều cao):
+ *       1. LỊCH GIẢNG SẮP TỚI (băng trượt ◀ ▶, 3 thẻ ngang gọn/trang + thống kê kho lịch)
+ *       2. THỐNG KÊ CHI TIẾT (TOÀN KHOA / CÁ NHÂN) (thanh đo đa sắc 5 hạng mục)
+ *   - Tầng 4 — Quy trình điều hành khép kín (Toàn chiều rộng):
  *       ① Soạn Lịch giảng → ② Quét trùng → ③ Ký/Phê duyệt → ④ Xem Biểu mẫu chuẩn
  *
  * Phân quyền & Quy trình phê duyệt chuẩn:
@@ -66,7 +64,7 @@
 
     // Văn bản phụ đề chuẩn trang Tổng quan & số thẻ mỗi trang trượt
     const OVERVIEW_SUBTITLE_TEXT = 'Tự động thống kê theo Lịch giảng và tự nhập của giảng viên';
-    const UPCOMING_PER_PAGE = 2;
+    const UPCOMING_PER_PAGE = 3;
 
     // Biến trạng thái nội bộ
     let isInitialized = false;
@@ -288,7 +286,9 @@
                 align-items: center;
                 justify-content: space-between;
                 gap: 8px;
-                margin-bottom: 12px;
+                padding-bottom: 9px;
+                margin-bottom: 11px;
+                border-bottom: 1px solid #F3ECE0;
             }
             .d2-card-title {
                 font-size: 12.5px;
@@ -345,11 +345,11 @@
             }
 
             /* -------------------------------------------------
-               HÀNG 2: 3 BIỂU ĐỒ (TIẾN ĐỘ | DONUT | XU HƯỚNG)
+               HÀNG 2: 2 CỘT THẲNG TRỤC (TIẾN ĐỘ 4 ĐẦU VIỆC | XU HƯỚNG THÁNG)
                ------------------------------------------------- */
             .d2-row-2 {
                 display: grid;
-                grid-template-columns: 1.05fr 1fr 1.25fr;
+                grid-template-columns: minmax(0, 1fr) minmax(0, 1.38fr);
                 gap: 14px;
                 margin-bottom: 14px;
                 align-items: stretch;
@@ -360,12 +360,12 @@
                 display: flex;
                 flex-direction: column;
                 justify-content: space-between;
-                gap: 13px;
+                gap: 12px;
                 flex: 1;
             }
             .d2-prog-item {
                 cursor: pointer;
-                padding: 3px 4px;
+                padding: 4px 6px;
                 border-radius: 8px;
                 transition: background 0.14s ease;
             }
@@ -378,6 +378,9 @@
                 margin-bottom: 6px;
             }
             .d2-prog-lbl {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
                 font-size: 12px;
                 font-weight: 700;
                 color: #1E293B;
@@ -402,45 +405,33 @@
                 border-radius: 999px;
                 transition: width 0.65s cubic-bezier(0.22, 1, 0.36, 1);
             }
-
-            /* Biểu đồ Donut */
-            .d2-donut-wrap {
+            .d3-prog-summary {
+                margin-top: 12px;
+                padding: 8px 10px;
+                border-radius: 9px;
+                background: #FAF6EE;
+                border: 1px solid #ECE2D0;
                 display: flex;
-                flex-direction: column;
                 align-items: center;
-                justify-content: center;
-                flex: 1;
-            }
-            .d2-donut-svg {
-                width: 100%;
-                max-width: 390px;
-                height: auto;
-                display: block;
-                overflow: visible;
-            }
-            .d2-donut-slice {
-                cursor: pointer;
-                transition: opacity 0.18s ease, stroke-width 0.18s ease;
-            }
-            .d2-donut-slice:hover {
-                opacity: 0.9;
-                stroke-width: 30;
-            }
-            .d2-donut-legend-mobile {
-                display: none;
-                grid-template-columns: repeat(2, minmax(0, 1fr));
-                gap: 6px 10px;
-                width: 100%;
-                margin-top: 8px;
+                justify-content: space-between;
+                gap: 10px;
                 font-size: 11.5px;
+                font-weight: 700;
+                color: #475569;
             }
-            .d2-donut-leg-item {
-                display: flex;
-                align-items: center;
-                gap: 6px;
-                color: #334155;
-                font-weight: 600;
-                min-width: 0;
+            .d3-prog-summary-bar {
+                flex: 1;
+                max-width: 150px;
+                height: 6px;
+                border-radius: 999px;
+                background: #E6DEC8;
+                overflow: hidden;
+            }
+            .d3-prog-summary-bar > div {
+                height: 100%;
+                border-radius: 999px;
+                background: linear-gradient(90deg, #8B1A1A 0%, #C9A227 100%);
+                transition: width 0.65s cubic-bezier(0.22, 1, 0.36, 1);
             }
 
             /* Biểu đồ cột chồng + đường xu hướng tháng */
@@ -478,14 +469,20 @@
             .d2-bar-hit:hover { opacity: 0.85; }
 
             /* -------------------------------------------------
-               HÀNG 3: 2 KHỐI ĐỘC LẬP CHIỀU CAO (LỊCH SẮP TỚI | THỐNG KÊ ĐA SẮC)
+               HÀNG 3: 2 KHỐI ĐỘC LẬP CHIỀU CAO, THẲNG TRỤC VỚI HÀNG 2
                ------------------------------------------------- */
             .d2-row-3 {
                 display: grid;
-                grid-template-columns: 1fr 1.18fr;
+                grid-template-columns: minmax(0, 1fr) minmax(0, 1.38fr);
                 gap: 14px;
                 margin-bottom: 14px;
                 align-items: start;
+            }
+            @media (min-width: 1181px) {
+                .d3-upcoming-sticky {
+                    position: sticky;
+                    top: 12px;
+                }
             }
 
             /* Điều khiển băng trượt ngang cho LỊCH GIẢNG SẮP TỚI */
@@ -542,8 +539,8 @@
                 flex: 0 0 100%;
                 width: 100%;
                 display: grid;
-                grid-template-columns: repeat(2, minmax(0, 1fr));
-                gap: 10px;
+                grid-template-columns: 1fr;
+                gap: 9px;
                 padding: 2px 1px;
             }
             .d3-car-dots {
@@ -568,28 +565,46 @@
                 background: #8B1A1A;
             }
 
-            /* Thẻ rút gọn lịch giảng sắp tới */
+            /* Thẻ ngang rút gọn lịch giảng sắp tới (đọc trọn tên bài & giảng viên) */
             .d2-up-card {
                 border-radius: 11px;
-                padding: 11px 12px;
+                padding: 10px 12px;
                 border: 1px solid #E2E8F0;
                 display: flex;
                 flex-direction: column;
                 justify-content: space-between;
-                gap: 7px;
+                gap: 5px;
                 cursor: pointer;
                 min-width: 0;
-                min-height: 116px;
                 transition: transform 0.14s ease, box-shadow 0.14s ease;
             }
             .d2-up-card:hover {
-                transform: translateY(-2px);
+                transform: translateY(-1px);
                 box-shadow: 0 5px 14px rgba(15, 23, 42, 0.08);
             }
-            .d2-up-card.st-live { background: #ECFDF5; border-color: #A7F3D0; }
-            .d2-up-card.st-approved { background: #EFF6FF; border-color: #BFDBFE; }
-            .d2-up-card.st-pending { background: #FFFBEB; border-color: #FDE68A; }
-            .d2-up-card.st-draft { background: #F8FAFC; border-color: #E2E8F0; }
+            .d2-up-card.st-live { background: #ECFDF5; border-color: #A7F3D0; border-left: 3.5px solid #059669; }
+            .d2-up-card.st-approved { background: #EFF6FF; border-color: #BFDBFE; border-left: 3.5px solid #2563EB; }
+            .d2-up-card.st-pending { background: #FFFBEB; border-color: #FDE68A; border-left: 3.5px solid #D97706; }
+            .d2-up-card.st-draft { background: #F8FAFC; border-color: #E2E8F0; border-left: 3.5px solid #64748B; }
+            .d3-up-summary {
+                margin-top: 10px;
+                padding-top: 9px;
+                border-top: 1px dashed #E5DCCB;
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: space-between;
+                gap: 6px;
+                font-size: 11px;
+                color: #475569;
+                font-weight: 700;
+            }
+            .d3-up-sum-pills {
+                display: inline-flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 5px;
+            }
             .d3-up-top {
                 display: flex;
                 align-items: center;
@@ -976,8 +991,7 @@
                ------------------------------------------------- */
             @media (max-width: 1180px) {
                 .d2-row-1 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-                .d2-row-2 { grid-template-columns: 1fr 1fr; }
-                .d2-row-2 > .d2-card:last-child { grid-column: 1 / -1; }
+                .d2-row-2 { grid-template-columns: 1fr; }
                 .d2-row-3 { grid-template-columns: 1fr; align-items: start; }
                 .d2-flow-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
                 .d2-flow-arrow { display: none; }
@@ -1000,14 +1014,9 @@
                 .d2-flow-grid {
                     grid-template-columns: 1fr;
                 }
-                .d3-car-slide {
-                    grid-template-columns: 1fr;
-                }
-                .d2-up-card { min-height: 98px; }
-                .d2-donut-label-group { display: none; }
-                .d2-donut-legend-mobile { display: grid; }
-                .d2-donut-svg { max-width: 220px; }
+                .d3-upcoming-sticky { position: static; }
                 .d3-stack-top { flex-wrap: wrap; gap: 4px; }
+                .d3-prog-summary { flex-wrap: wrap; }
             }
 
             @media print {
@@ -1015,6 +1024,7 @@
                 .d2-tooltip,
                 .d3-car-controls,
                 .d3-car-dots { display: none !important; }
+                .d3-upcoming-sticky { position: static !important; }
                 #dash-visual-root { break-inside: avoid; }
             }
         `;
@@ -1902,7 +1912,7 @@
         return `
             <div class="d2-row-1">
                 ${cards.map(c => `
-                    <div class="d2-kpi-card" data-tip="${esc(c.tip)}" onclick="${c.click}">
+                    <div class="d2-kpi-card" style="border-top:3px solid ${c.color};" data-tip="${esc(c.tip)}" onclick="${c.click}">
                         <div class="d2-kpi-title">${esc(c.title)}</div>
                         <div class="d2-kpi-mid">
                             <div class="d2-kpi-nums">
@@ -1914,6 +1924,293 @@
                         <div class="d2-kpi-foot">${c.foot}</div>
                     </div>
                 `).join('')}
+            </div>
+        `;
+    }
+
+    /**
+     * HÀNG 2.1: TIẾN ĐỘ 4 ĐẦU VIỆC (QĐ988)
+     */
+    function renderProgress4CardHTML(m, esc) {
+        const avgPct = Math.max(0, Math.min(100, Number(m.avgPct) || 0));
+        return `
+            <div class="d2-card">
+                <div class="d2-card-head">
+                    <div class="d2-card-title">TIẾN ĐỘ 4 ĐẦU VIỆC (QĐ988)</div>
+                    <button type="button" class="d2-card-link" onclick="switchTab('forms')">Biểu mẫu A4</button>
+                </div>
+                <div class="d2-prog-list">
+                    ${m.progress4.map(p => {
+                        const pctBar = Math.max(0, Math.min(100, Number(p.pct) || 0));
+                        const tip = `<strong>${esc(p.label)}</strong><br>Đã đạt: <strong>${fmtNum(p.done, 1)} / ${fmtNum(p.quota, 0)} ${esc(p.unit)}</strong> (${fmtNum(p.pct, 1)}%)<br>Bấm để mở Biểu mẫu A4`;
+                        return `
+                            <div class="d2-prog-item" data-tip="${esc(tip)}" onclick="switchTab('forms'); if(typeof selectForm==='function') selectForm('${p.targetForm}');">
+                                <div class="d2-prog-top">
+                                    <span class="d2-prog-lbl"><i class="d2-dot" style="background:${p.color};"></i>${esc(p.label)}</span>
+                                    <span class="d2-prog-val"><strong>${fmtNum(p.done, 1)}</strong> / ${fmtNum(p.quota, 0)} ${esc(p.unit)} (${fmtNum(p.pct, 1)}%)</span>
+                                </div>
+                                <div class="d2-prog-track">
+                                    <div class="d2-prog-fill" style="width:${pctBar.toFixed(1)}%; background:${p.color};"></div>
+                                </div>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+                <div class="d3-prog-summary">
+                    <span>Hoàn thành trung bình 4 đầu việc:</span>
+                    <div class="d3-prog-summary-bar"><div style="width:${avgPct}%;"></div></div>
+                    <strong style="color:#8B1A1A; font-size:12.5px;">${avgPct}%</strong>
+                </div>
+            </div>
+        `;
+    }
+
+    /**
+     * HÀNG 2.2: XU HƯỚNG GIỜ CHUẨN THEO THÁNG (2027) — Cột chồng + Đường xu hướng vàng
+     */
+    function buildSmoothPath(points) {
+        if (!points.length) return '';
+        if (points.length === 1) return `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
+        let d = `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
+        for (let i = 0; i < points.length - 1; i++) {
+            const p0 = points[i];
+            const p1 = points[i + 1];
+            const mx = (p0.x + p1.x) / 2;
+            d += ` C ${mx.toFixed(1)} ${p0.y.toFixed(1)}, ${mx.toFixed(1)} ${p1.y.toFixed(1)}, ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`;
+        }
+        return d;
+    }
+
+    function computeNiceYMax(rawMax) {
+        if (rawMax <= 10) return 10;
+        if (rawMax <= 20) return 20;
+        if (rawMax <= 40) return 40;
+        if (rawMax <= 80) return 80;
+        if (rawMax <= 120) return 120;
+        if (rawMax <= 200) return Math.ceil(rawMax / 50) * 50;
+        return Math.ceil(rawMax / 100) * 100;
+    }
+
+    function renderMonthlyTrendCardHTML(m, esc) {
+        const indices = monthViewMode === 'h2'
+            ? [6, 7, 8, 9, 10, 11]
+            : (monthViewMode === 'year' ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] : [0, 1, 2, 3, 4, 5]);
+
+        const isYear = monthViewMode === 'year';
+        const svgW = isYear ? 680 : 520;
+        const svgH = 222;
+        const padL = 40, padR = 16, padT = 26, padB = 34;
+        const plotW = svgW - padL - padR;
+        const plotH = svgH - padT - padB;
+        const baseY = padT + plotH;
+
+        const totals = indices.map(i => (m.monthly.direct[i] || 0) + (m.monthly.nckh[i] || 0) + (m.monthly.convert[i] || 0));
+        const yMax = computeNiceYMax(Math.max(10, ...totals));
+        const slotW = plotW / indices.length;
+        const barW = Math.min(isYear ? 28 : 42, slotW * 0.56);
+
+        let gridSVG = '';
+        for (let g = 0; g <= 4; g++) {
+            const val = (yMax / 4) * g;
+            const gy = baseY - (plotH * g) / 4;
+            gridSVG += `
+                <line x1="${padL}" y1="${gy.toFixed(1)}" x2="${svgW - padR}" y2="${gy.toFixed(1)}"
+                    stroke="${g === 0 ? '#CBD5E1' : '#EFEAE0'}" stroke-dasharray="${g === 0 ? '' : '3 3'}"></line>
+                <text x="${padL - 7}" y="${(gy + 3.5).toFixed(1)}" text-anchor="end" font-size="10" font-weight="600" fill="#64748B">${Math.round(val)}</text>
+            `;
+        }
+
+        const trendPts = [];
+        let barsSVG = '';
+        indices.forEach((mIdx, pos) => {
+            const dH = Number(m.monthly.direct[mIdx]) || 0;
+            const nH = Number(m.monthly.nckh[mIdx]) || 0;
+            const cH = Number(m.monthly.convert[mIdx]) || 0;
+            const nt = Number(m.monthly.nctt[mIdx]) || 0;
+            const dg = Number(m.monthly.dgtg[mIdx]) || 0;
+            const pureHrs = Math.round((dH + nH + cH) * 10) / 10;
+
+            const cxBar = padL + slotW * pos + slotW / 2;
+            const bx = cxBar - barW / 2;
+
+            const hDirect = (dH / yMax) * plotH;
+            const hNckh = (nH / yMax) * plotH;
+            const hConv = (cH / yMax) * plotH;
+
+            let yCursor = baseY;
+            let segs = '';
+            if (hDirect > 0) {
+                yCursor -= hDirect;
+                segs += `<rect x="${bx.toFixed(1)}" y="${yCursor.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(1, hDirect - 0.8).toFixed(1)}" rx="2.5" fill="${PALETTE.teal}"></rect>`;
+            }
+            if (hNckh > 0) {
+                yCursor -= hNckh;
+                segs += `<rect x="${bx.toFixed(1)}" y="${yCursor.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(1, hNckh - 0.8).toFixed(1)}" rx="2.5" fill="${PALETTE.coral}"></rect>`;
+            }
+            if (hConv > 0) {
+                yCursor -= hConv;
+                segs += `<rect x="${bx.toFixed(1)}" y="${yCursor.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(1, hConv - 0.8).toFixed(1)}" rx="2.5" fill="${PALETTE.amber}"></rect>`;
+            }
+
+            // Vạch đánh dấu nhỏ cho tháng có NCTT (tím) hoặc DG/TG (vàng đồng)
+            let markerDots = '';
+            if (nt > 0) markerDots += `<circle cx="${(cxBar - (dg > 0 ? 4.5 : 0)).toFixed(1)}" cy="${(baseY + 26).toFixed(1)}" r="2.8" fill="${PALETTE.purple}"></circle>`;
+            if (dg > 0) markerDots += `<circle cx="${(cxBar + (nt > 0 ? 4.5 : 0)).toFixed(1)}" cy="${(baseY + 26).toFixed(1)}" r="2.8" fill="${PALETTE.gold}"></circle>`;
+
+            const ptY = Math.max(padT, yCursor);
+            const valLabelSVG = pureHrs > 0
+                ? `<text x="${cxBar.toFixed(1)}" y="${Math.max(12, ptY - 9).toFixed(1)}" text-anchor="middle" font-size="${isYear ? '8.8' : '10'}" font-weight="800" fill="#475569">${fmtNum(pureHrs, 0)}${isYear ? '' : 'h'}</text>`
+                : '';
+
+            trendPts.push({ x: cxBar, y: ptY });
+            const lbl = isYear ? `T${mIdx + 1}` : `Tháng ${mIdx + 1}`;
+            const tip = `<strong>Tháng ${mIdx + 1}/2027</strong><br>Giờ đứng lớp: <strong>${fmtNum(dH, 1)}h</strong><br>NCKH: <strong>${fmtNum(nH, 1)}h</strong><br>Giờ quy đổi: <strong>${fmtNum(cH, 1)}h</strong><br>Tổng giờ chuẩn: <strong>${fmtNum(pureHrs, 1)}h</strong>${nt ? `<br>NCTT: ${fmtNum(nt, 0)} ngày` : ''}${dg ? `<br>DG/TG: ${fmtNum(dg, 0)} lần` : ''}`;
+
+            barsSVG += `
+                <g class="d2-bar-hit" data-tip="${esc(tip)}">
+                    <rect x="${(cxBar - slotW / 2).toFixed(1)}" y="${padT}" width="${slotW.toFixed(1)}" height="${plotH + 28}" fill="transparent"></rect>
+                    ${segs}
+                    ${valLabelSVG}
+                    <text x="${cxBar.toFixed(1)}" y="${(baseY + 16).toFixed(1)}" text-anchor="middle" font-size="${isYear ? '10' : '10.5'}" font-weight="700" fill="#475569">${lbl}</text>
+                    ${markerDots}
+                </g>
+            `;
+        });
+
+        const pathD = buildSmoothPath(trendPts);
+        const lineSVG = `
+            <path d="${pathD}" fill="none" stroke="${PALETTE.gold}" stroke-width="2.5" stroke-linecap="round" pointer-events="none"></path>
+            ${trendPts.map(pt => `<circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="3.6" fill="#FFFFFF" stroke="${PALETTE.gold}" stroke-width="2" pointer-events="none"></circle>`).join('')}
+        `;
+
+        return `
+            <div class="d2-card">
+                <div class="d2-card-head">
+                    <div class="d2-card-title">XU HƯỚNG GIỜ CHUẨN THEO THÁNG (2027)</div>
+                    <div class="d2-seg">
+                        <button type="button" class="d2-seg-btn ${monthViewMode === 'h1' ? 'active' : ''}" onclick="dashSetMonthView('h1')">T1–T6</button>
+                        <button type="button" class="d2-seg-btn ${monthViewMode === 'h2' ? 'active' : ''}" onclick="dashSetMonthView('h2')">T7–T12</button>
+                        <button type="button" class="d2-seg-btn ${monthViewMode === 'year' ? 'active' : ''}" onclick="dashSetMonthView('year')">12T</button>
+                    </div>
+                </div>
+                <div class="d2-trend-wrap">
+                    <div class="d2-trend-scroll">
+                        <svg viewBox="0 0 ${svgW} ${svgH}" style="width:100%; min-width:${isYear ? '520px' : '320px'}; height:auto; display:block;">
+                            ${gridSVG}
+                            ${barsSVG}
+                            ${lineSVG}
+                        </svg>
+                    </div>
+                    <div class="d2-trend-legend">
+                        <span><i class="d2-dot" style="background:${PALETTE.teal};"></i>Đứng lớp</span>
+                        <span><i class="d2-dot" style="background:${PALETTE.coral};"></i>NCKH</span>
+                        <span><i class="d2-dot" style="background:${PALETTE.amber};"></i>Quy đổi</span>
+                        <span><i class="d2-dot" style="background:${PALETTE.purple};"></i>NCTT</span>
+                        <span><i class="d2-dot" style="background:${PALETTE.gold};"></i>DG/TG</span>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    /**
+     * HÀNG 3.1: LỊCH GIẢNG SẮP TỚI — Băng trượt ngang có nút (◀ ▶) đẩy qua xem tiếp
+     */
+    function renderUpcomingCardHTML(m, esc) {
+        const list = m.upcoming || [];
+        const totalPages = Math.max(1, Math.ceil(list.length / UPCOMING_PER_PAGE));
+        upcomingTotalPages = totalPages;
+        if (upcomingPage >= totalPages) upcomingPage = totalPages - 1;
+        if (upcomingPage < 0) upcomingPage = 0;
+
+        let bodyHTML = '';
+        if (!list.length) {
+            bodyHTML = `
+                <div class="d2-empty">
+                    <div style="font-size:20px;">📅</div>
+                    <div>Chưa có lịch giảng sắp tới.</div>
+                    <div style="font-size:11px;">Vào <strong>LỊCH GIẢNG</strong> để tạo hoặc xem lịch đã ban hành.</div>
+                </div>
+            `;
+        } else {
+            const slides = [];
+            for (let p = 0; p < totalPages; p++) {
+                const chunk = list.slice(p * UPCOMING_PER_PAGE, (p + 1) * UPCOMING_PER_PAGE);
+                slides.push(`
+                    <div class="d3-car-slide">
+                        ${chunk.map(u => {
+                            const cls = `st-${u.state}`;
+                            const click = u.schedId
+                                ? `if(typeof selectSchedule==='function') selectSchedule('${esc(u.schedId)}'); switchTab('schedule');`
+                                : `switchTab('schedule');`;
+                            const tip = `<strong>${esc(u.dateLabel)}</strong>${u.classTag ? ' • ' + esc(u.classTag) : ''}<br>${esc(u.title)}<br>Giảng viên: <strong>${esc(u.lecturer)}</strong>`;
+                            return `
+                                <div class="d2-up-card ${cls}" data-tip="${esc(tip)}" onclick="${click}">
+                                    <div class="d3-up-top">
+                                        <span class="d2-up-date">${esc(u.dateLabel)}</span>
+                                        <span class="d2-up-badge ${cls}">${esc(u.statusLabel)}</span>
+                                    </div>
+                                    <div class="d2-up-title">${esc(u.title)}</div>
+                                    <div class="d3-up-foot">
+                                        <span class="d2-up-gv">• ${esc(u.lecturer)}</span>
+                                        ${u.classTag ? `<span class="d3-up-tag">${esc(u.classTag)}</span>` : ''}
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                `);
+            }
+
+            const dotsHTML = totalPages > 1
+                ? `<div class="d3-car-dots" id="d3-up-dots">
+                    ${Array.from({ length: totalPages }).map((_, i) =>
+                        `<button type="button" class="d3-car-dot ${i === upcomingPage ? 'active' : ''}" title="Trang ${i + 1}" onclick="dashUpcomingGo(${i})"></button>`
+                    ).join('')}
+                </div>`
+                : '';
+
+            bodyHTML = `
+                <div class="d3-car-viewport" id="d3-up-viewport">
+                    <div class="d3-car-track" id="d3-up-track" style="transform:translateX(-${upcomingPage * 100}%);">
+                        ${slides.join('')}
+                    </div>
+                </div>
+                ${dotsHTML}
+            `;
+        }
+
+        const navHTML = totalPages > 1
+            ? `<div class="d3-car-controls">
+                <button type="button" class="d3-car-btn" id="d3-up-prev" ${upcomingPage === 0 ? 'disabled' : ''} title="Lịch trước" onclick="dashUpcomingMove(-1)">◀</button>
+                <span class="d3-car-page" id="d3-up-page">${upcomingPage + 1}/${totalPages}</span>
+                <button type="button" class="d3-car-btn" id="d3-up-next" ${upcomingPage >= totalPages - 1 ? 'disabled' : ''} title="Xem tiếp lịch sau" onclick="dashUpcomingMove(1)">▶</button>
+            </div>`
+            : '';
+
+        const sc = m.schedCounts || { total: 0, approved: 0, pending: 0, draft: 0 };
+        const summaryHTML = `
+            <div class="d3-up-summary">
+                <span>Kho lịch (${sc.total}):</span>
+                <div class="d3-up-sum-pills">
+                    <span class="d2-pill-soft" style="background:#DBEAFE; color:#1D4ED8;">${sc.approved} đã duyệt</span>
+                    ${sc.pending > 0 ? `<span class="d2-pill-soft" style="background:#FEF3C7; color:#B45309;">${sc.pending} chờ ký</span>` : ''}
+                    ${sc.draft > 0 ? `<span class="d2-pill-soft" style="background:#F1F5F9; color:#475569;">${sc.draft} nháp</span>` : ''}
+                </div>
+            </div>
+        `;
+
+        return `
+            <div class="d2-card d3-upcoming-sticky">
+                <div class="d2-card-head">
+                    <div class="d2-card-title">LỊCH GIẢNG SẮP TỚI ${list.length ? `<span class="d2-pill-soft" style="background:#F4EFE6; color:#475569; margin-left:4px;">${list.length}</span>` : ''}</div>
+                    <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
+                        ${navHTML}
+                        <button type="button" class="d2-card-link" onclick="switchTab('schedule')">Xem chi tiết →</button>
+                    </div>
+                </div>
+                ${bodyHTML}
+                ${summaryHTML}
             </div>
         `;
     }
@@ -2566,27 +2863,6 @@
             el.addEventListener('mouseleave', hideTooltip);
         });
 
-        // Hiệu ứng cập nhật số ở tâm biểu đồ Donut khi rê chuột vào từng miếng màu
-        const cVal = root.querySelector('.d2-donut-center-val');
-        const cLbl = root.querySelector('.d2-donut-center-lbl');
-        const defVal = cVal ? (cVal.getAttribute('data-def') || '0') : '0';
-        const defLbl = cLbl ? (cLbl.getAttribute('data-def') || 'GIỜ CHUẨN') : 'GIỜ CHUẨN';
-
-        root.querySelectorAll('.d2-donut-slice').forEach(el => {
-            el.addEventListener('mouseenter', () => {
-                if (cVal && cLbl) {
-                    cVal.textContent = el.getAttribute('data-cval') || defVal;
-                    cLbl.textContent = (el.getAttribute('data-clbl') || defLbl).toUpperCase();
-                }
-            });
-            el.addEventListener('mouseleave', () => {
-                if (cVal && cLbl) {
-                    cVal.textContent = defVal;
-                    cLbl.textContent = defLbl;
-                }
-            });
-        });
-
         bindUpcomingSwipe();
     }
 
@@ -2631,7 +2907,6 @@
                 ${renderRow1HTML(m, esc)}
                 <div class="d2-row-2">
                     ${renderProgress4CardHTML(m, esc)}
-                    ${renderDonutCardHTML(m, esc)}
                     ${renderMonthlyTrendCardHTML(m, esc)}
                 </div>
                 <div class="d2-row-3">
@@ -2643,7 +2918,7 @@
 
             bindInteractions();
         } catch (err) {
-            console.warn('[addon-dashboard.js v3] Lỗi hiển thị:', err);
+            console.warn('[addon-dashboard.js v3.1] Lỗi hiển thị:', err);
         } finally {
             isRendering = false;
         }
@@ -2705,7 +2980,7 @@
             if (initAttempts <= 40) {
                 setTimeout(initDashboardAddon, 200);
             } else {
-                console.warn('[addon-dashboard.js v3] Chưa tìm thấy KHOA_APP sau 8 giây chờ.');
+                console.warn('[addon-dashboard.js v3.1] Chưa tìm thấy KHOA_APP sau 8 giây chờ.');
             }
             return;
         }
@@ -2850,6 +3125,6 @@
             });
         }
     } catch (err) {
-        console.error('[addon-dashboard.js v3] Lỗi khởi tạo:', err);
+        console.error('[addon-dashboard.js v3.1] Lỗi khởi tạo:', err);
     }
 })();
