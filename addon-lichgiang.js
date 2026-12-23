@@ -38,12 +38,17 @@
  * 15. (v6.4) Tối ưu Banner App trên điện thoại: đưa biểu tượng đám mây trạng thái
  *     (✓ xanh / vòng xoay / dấu "!") lên góc trên phải; "Năm 2027" căn chính giữa;
  *     chuông thông báo bên trái và nút tài khoản giảng viên sát phải trên cùng 1 hàng.
+ * 16. (v6.5) Vá 4 lỗi khiến bản v6.4 không chạy được: bổ sung 3 hằng số bị thiếu
+ *     (ADJUNCT_IDS, SPLIT_RATIO_KEY, DEFAULT_SPLIT_RATIO); hoàn thiện hàm
+ *     patchScheduleCardsBadges() bị cắt dở; xóa đoạn obsUser.observe() thừa cuối
+ *     installCore13Wrappers(); xóa khối CSS thừa sau @keyframes lgCloudSpin và
+ *     tách @media (max-width: 395px) ra ngoài để tên GV không bị cắt trên máy nhỏ.
  * =========================================================================
  */
 (function () {
     'use strict';
 
-    const VERSION_TAG = '6.4';
+    const VERSION_TAG = '6.5';
     const PDFJS_CDN_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
     const PDFJS_WORKER_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
@@ -52,15 +57,10 @@
     const PDF_BTN_TEXT = '📄 Nhập lịch có sẵn - PDF';
     const PDF_SHORT_LABEL = 'Lịch có sẵn (PDF)';
 
-    // Trạng thái khởi tạo & thao tác kéo thả / chọn cụm
-    let isInitialized = false;
-    let initAttempts = 0;
-    let selectedSessionIdxs = new Set();
-    let lastCheckedSessionIdx = null;
-    let dragSessionIdxs = [];
-    let autoKeepDatesOnMove = true;
-    let autoDragLessonGroup = true;
-    let isDraggingSplit = false;
+    // Các hằng số bắt buộc cho phân tách 13 GV cơ hữu & ghi nhớ tỷ lệ kéo khung A4
+    const ADJUNCT_IDS = new Set(['GV14', 'GV15', 'GV16']);
+    const SPLIT_RATIO_KEY = 'KHOA_XDD_SCHED_SPLIT_RATIO_V1';
+    const DEFAULT_SPLIT_RATIO = 0.45;
     let a4IsFitMode = true;
     let a4ResizeObserver = null;
     let schedSplitRatio = DEFAULT_SPLIT_RATIO;
@@ -602,8 +602,9 @@
 
                 /* Hàng dưới: Chuông (trái) — Năm 2027 (chính giữa) — Tài khoản GV (phải) */
                 .app-header .header-right {
+                    position: static !important;
                     display: grid !important;
-                    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) !important;
+                    grid-template-columns: minmax(36px, 1fr) auto minmax(0, 1fr) !important;
                     align-items: center !important;
                     gap: 5px !important;
                     width: 100% !important;
@@ -622,7 +623,7 @@
                     flex-shrink: 0 !important;
                 }
                 .app-header .notif-dropdown {
-                    top: 120px !important;
+                    top: 118px !important;
                 }
 
                 /* Rút gọn "Năm công tác: 2027" -> "Năm 2027" nằm chính giữa Banner */
@@ -630,6 +631,9 @@
                     grid-column: 2 !important;
                     grid-row: 1 !important;
                     justify-self: center !important;
+                    display: inline-flex !important;
+                    align-items: center !important;
+                    justify-content: center !important;
                     font-size: 0 !important;
                     line-height: 1 !important;
                     padding: 4px 10px !important;
@@ -638,11 +642,11 @@
                 }
                 .app-header .year-pill::after {
                     content: "Năm 2027";
-                    font-size: 11px;
-                    font-weight: 700;
-                    color: #FFFFFF;
-                    line-height: 1.25;
-                    white-space: nowrap;
+                    font-size: 11px !important;
+                    font-weight: 700 !important;
+                    color: #FFFFFF !important;
+                    line-height: 1.25 !important;
+                    white-space: nowrap !important;
                 }
                 .app-header .year-pill[data-short-year]::after {
                     content: attr(data-short-year);
@@ -653,12 +657,14 @@
                     grid-column: 3 !important;
                     grid-row: 1 !important;
                     justify-self: end !important;
+                    display: block !important;
                     width: auto !important;
                     max-width: 100% !important;
                     min-width: 0 !important;
                     font-size: 10.5px !important;
+                    line-height: 18px !important;
                     padding: 4px 8px !important;
-                    gap: 4px !important;
+                    text-align: center !important;
                     white-space: nowrap !important;
                     overflow: hidden !important;
                     text-overflow: ellipsis !important;
@@ -673,6 +679,8 @@
                     width: 34px !important;
                     height: 34px !important;
                     padding: 0 !important;
+                    margin: 0 !important;
+                    gap: 0 !important;
                     border-radius: 999px !important;
                     font-size: 0 !important;
                     line-height: 0 !important;
@@ -693,12 +701,12 @@
                 }
                 .app-header .cloud-pill::before {
                     content: "" !important;
-                    width: 24px !important;
-                    height: 24px !important;
+                    width: 23px !important;
+                    height: 23px !important;
                     display: block !important;
                     background-repeat: no-repeat !important;
                     background-position: center !important;
-                    background-size: 24px 24px !important;
+                    background-size: 23px 23px !important;
                     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M6.4 16.8H16.8A3.8 3.8 0 0 0 17.3 9.4A5.5 5.5 0 0 0 6.9 9.0A4.0 4.0 0 0 0 6.4 16.8Z' fill='%23FFFBEB' stroke='%23FBBF24' stroke-width='1.5' stroke-linejoin='round'/%3E%3Ccircle cx='17.8' cy='16.5' r='4.8' fill='%23F59E0B' stroke='%23FFFFFF' stroke-width='1.2'/%3E%3Cline x1='17.8' y1='13.7' x2='17.8' y2='16.6' stroke='%23FFFFFF' stroke-width='1.9' stroke-linecap='round'/%3E%3Ccircle cx='17.8' cy='19.1' r='0.95' fill='%23FFFFFF'/%3E%3C/svg%3E") !important;
                 }
                 .app-header .cloud-pill::after {
@@ -743,81 +751,34 @@
                     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M6.4 16.8H16.8A3.8 3.8 0 0 0 17.3 9.4A5.5 5.5 0 0 0 6.9 9.0A4.0 4.0 0 0 0 6.4 16.8Z' fill='%23FEF2F2' stroke='%23F87171' stroke-width='1.5' stroke-linejoin='round'/%3E%3Ccircle cx='17.8' cy='16.5' r='4.8' fill='%23EF4444' stroke='%23FFFFFF' stroke-width='1.2'/%3E%3Cline x1='17.8' y1='13.7' x2='17.8' y2='16.6' stroke='%23FFFFFF' stroke-width='1.9' stroke-linecap='round'/%3E%3Ccircle cx='17.8' cy='19.1' r='0.95' fill='%23FFFFFF'/%3E%3C/svg%3E") !important;
                 }
 
-                /* Tinh chỉnh thêm cho điện thoại màn hình nhỏ (<= 375px) */
-                @media (max-width: 375px) {
-                    .app-header .header-inner { padding: 10px 10px !important; }
-                    .app-header .cloud-pill { right: 10px !important; }
-                    .app-header .brand-school { font-size: 9.5px !important; }
-                    .app-header .brand-title { font-size: 14.5px !important; }
-                    .app-header .year-pill { padding: 4px 8px !important; }
-                    .app-header .year-pill::after { font-size: 10.5px; }
-                    .app-header .user-btn {
-                        font-size: 9.8px !important;
-                        padding: 4px 6px !important;
-                        gap: 3px !important;
-                    }
-                }
-
                 #sched-view-week .panel-head .toolbar,
                 #sched-view-my .panel-head .toolbar {
                     gap: 5px !important;
                     flex-wrap: wrap !important;
+                }
+            }
+
+            /* Tinh chỉnh thêm cho điện thoại màn hình nhỏ (<= 395px) — đặt ngoài khối 768px cho an toàn mọi WebView */
+            @media (max-width: 395px) {
+                .app-header .header-inner { padding: 10px 10px !important; }
+                .app-header .cloud-pill { right: 10px !important; }
+                .app-header .brand-school { font-size: 9.5px !important; }
+                .app-header .brand-title { font-size: 14.5px !important; }
+                .app-header .header-right {
+                    grid-template-columns: minmax(36px, 0.78fr) auto minmax(0, 1.22fr) !important;
+                    gap: 4px !important;
+                }
+                .app-header .year-pill { padding: 4px 8px !important; }
+                .app-header .year-pill::after { font-size: 10.5px !important; }
+                .app-header .user-btn {
+                    font-size: 9.8px !important;
+                    padding: 4px 7px !important;
                 }
             }
 
             @keyframes lgCloudSpin {
                 from { transform: rotate(0deg); }
                 to { transform: rotate(360deg); }
-            }
-                .app-header .brand {
-                    width: 100% !important;
-                    min-width: 0 !important;
-                }
-                .app-header .brand-text {
-                    min-width: 0 !important;
-                    overflow: hidden;
-                }
-                .app-header .brand-school {
-                    font-size: 10px !important;
-                    line-height: 1.25 !important;
-                }
-                .app-header .brand-title {
-                    font-size: 15.5px !important;
-                    line-height: 1.25 !important;
-                }
-                .app-header .header-right {
-                    width: 100% !important;
-                    max-width: 100% !important;
-                    flex-wrap: wrap !important;
-                    justify-content: space-between !important;
-                    align-items: center !important;
-                    gap: 6px !important;
-                    padding-top: 8px !important;
-                }
-                .app-header .cloud-pill,
-                .app-header .year-pill,
-                .app-header .user-btn {
-                    font-size: 11px !important;
-                    padding: 4px 8px !important;
-                    min-width: 0 !important;
-                    white-space: nowrap !important;
-                }
-                .app-header .user-btn {
-                    max-width: 48% !important;
-                    overflow: hidden !important;
-                    text-overflow: ellipsis !important;
-                }
-                .app-header .notif-bell-btn {
-                    width: 34px !important;
-                    height: 34px !important;
-                    flex-shrink: 0 !important;
-                }
-
-                #sched-view-week .panel-head .toolbar,
-                #sched-view-my .panel-head .toolbar {
-                    gap: 5px !important;
-                    flex-wrap: wrap !important;
-                }
             }
 
             /* === v6.2: Giao diện chuẩn hóa Cả Khoa theo Tuần & Lịch của cá nhân === */
@@ -2018,6 +1979,20 @@
                     if (sc.sourcePdfUrl && !card.querySelector('.ext-pdf-card-link')) {
                         const a = document.createElement('a');
                         a.className = 'btn btn-sm btn-blue ext-pdf-card-link';
+                        a.href = sc.sourcePdfUrl;
+                        a.target = '_blank';
+                        a.rel = 'noopener noreferrer';
+                        a.style.textDecoration = 'none';
+                        a.style.alignSelf = 'flex-start';
+                        a.style.marginTop = '2px';
+                        a.textContent = '📄 Mở PDF gốc';
+                        a.onclick = (e) => e.stopPropagation();
+                        card.appendChild(a);
+                    }
+                }
+            });
+        }
+
         function syncMobileBannerMeta() {
             const yearPill = document.querySelector('.app-header .year-pill');
             if (yearPill) {
@@ -4625,9 +4600,6 @@
             if (cloudPillEl && typeof MutationObserver !== 'undefined') {
                 const obsCloudMeta = new MutationObserver(() => syncMobileBannerMeta());
                 obsCloudMeta.observe(cloudPillEl, { childList: true, characterData: true, subtree: true });
-            }
-                });
-                obsUser.observe(userBtn, { childList: true, characterData: true, subtree: true });
             }
 
             window.addEventListener('resize', function () {
