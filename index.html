@@ -1440,6 +1440,143 @@
                 padding: 0 !important;
             }
         }
+         /* === ĐỔI 4 KHỐI KPI TỔNG QUAN SANG TÔNG ÁNH BẠC - XANH NAVY (Độc lập CSS) === */
+        #tab-overview #dash-visual-root .d2-kpi-card.d5-kpi-3d {
+            background: radial-gradient(ellipse at 50% 48%, #1E2F47 50%, #2B3D56 80%, #6A7B92 100%) !important;
+            border: 2.2px solid #E5EBF3 !important;
+            border-radius: 16px !important;
+            color: #FFFFFF !important;
+            box-shadow:
+                inset 0 0 18px 2px rgba(226, 232, 240, 0.36),
+                inset 0 2px 3px rgba(255, 255, 255, 0.62),
+                inset 0 -2px 4px rgba(203, 213, 225, 0.42),
+                0 9px 20px -6px rgba(15, 23, 42, 0.42),
+                0 3px 8px rgba(15, 23, 42, 0.2) !important;
+            transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, border-color 0.18s ease !important;
+        }
+
+        /* Ánh kim bạc mờ nhẹ phủ mép trên */
+        #tab-overview #dash-visual-root .d2-kpi-card.d5-kpi-3d::before {
+            content: "" !important;
+            position: absolute !important;
+            inset: 0 !important;
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.2) 0%, rgba(226, 232, 240, 0.04) 30%, transparent 62%, rgba(203, 213, 225, 0.14) 100%) !important;
+            pointer-events: none !important;
+        }
+
+        /* Tắt quầng tròn góc phải cũ để giữ nền ánh bạc gọn sạch đúng mẫu */
+        #tab-overview #dash-visual-root .d2-kpi-card.d5-kpi-3d::after {
+            display: none !important;
+        }
+
+        #tab-overview #dash-visual-root .d2-kpi-card.d5-kpi-3d:hover {
+            transform: translateY(-3px) !important;
+            border-color: #FFFFFF !important;
+            box-shadow:
+                inset 0 0 22px 3px rgba(241, 245, 249, 0.46),
+                inset 0 2px 4px rgba(255, 255, 255, 0.78),
+                0 14px 26px -6px rgba(15, 23, 42, 0.5) !important;
+        }
+
+        #tab-overview #dash-visual-root .d2-kpi-card.d5-kpi-3d:active {
+            transform: translateY(1px) !important;
+        }
+
+        /* Hộp icon viền kim loại bạc */
+        #tab-overview #dash-visual-root .d5-kpi-3d .d4-kpi-ico {
+            background: linear-gradient(145deg, rgba(241, 245, 249, 0.26), rgba(148, 163, 184, 0.1)) !important;
+            border: 1.5px solid rgba(226, 232, 240, 0.65) !important;
+            color: #F8FAFC !important;
+            box-shadow:
+                inset 0 1px 0 rgba(255, 255, 255, 0.55),
+                0 3px 8px rgba(0, 0, 0, 0.28) !important;
+        }
+
+        /* Tiêu đề: chữ đỏ đậm viền trắng sắc nét giống hệt mẫu ảnh */
+        #tab-overview #dash-visual-root .d5-kpi-3d .d2-kpi-title {
+            color: #991B1B !important;
+            font-size: 11.5px !important;
+            font-weight: 900 !important;
+            letter-spacing: 0.45px !important;
+            text-shadow:
+                -1px -1px 0 #FFFFFF,
+                 0   -1px 0 #FFFFFF,
+                 1px -1px 0 #FFFFFF,
+                -1px  0   0 #FFFFFF,
+                 1px  0   0 #FFFFFF,
+                -1px  1px 0 #FFFFFF,
+                 0    1px 0 #FFFFFF,
+                 1px  1px 0 #FFFFFF,
+                 0    2px 4px rgba(0, 0, 0, 0.55) !important;
+        }
+
+        /* Con số tổng chính: trắng sáng nổi bật; định mức: bạc sáng dịu */
+        #tab-overview #dash-visual-root .d5-kpi-3d .d2-kpi-main {
+            color: #FFFFFF !important;
+            text-shadow: 0 2px 5px rgba(0, 0, 0, 0.52) !important;
+        }
+
+        #tab-overview #dash-visual-root .d5-kpi-3d .d2-kpi-quota {
+            color: #CBD5E1 !important;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35) !important;
+        }
+
+        /* Vòng tròn %: rãnh bạc mờ, cung vàng ánh kim, số % trắng */
+        #tab-overview #dash-visual-root .d5-kpi-3d .d2-kpi-ring circle:first-of-type {
+            stroke: rgba(226, 232, 240, 0.26) !important;
+        }
+        #tab-overview #dash-visual-root .d5-kpi-3d .d2-kpi-ring circle.d2-kpi-ring-arc {
+            stroke: #F4D03F !important;
+        }
+        #tab-overview #dash-visual-root .d5-kpi-3d .d2-kpi-ring text {
+            fill: #FFFFFF !important;
+        }
+
+        /* 2 ô "Giờ đứng lớp" / "Giờ quy đổi": nền kính navy viền bạc, nhãn vàng tươi, số trắng */
+        #tab-overview #dash-visual-root .d5-kpi-3d .d3-teach-field {
+            background: rgba(15, 23, 42, 0.36) !important;
+            border: 1px solid rgba(226, 232, 240, 0.36) !important;
+            box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.28) !important;
+        }
+        #tab-overview #dash-visual-root .d5-kpi-3d .d3-teach-lbl {
+            color: #F4D03F !important;
+            font-weight: 800 !important;
+            text-shadow: 0 1.5px 3px rgba(0, 0, 0, 0.72) !important;
+        }
+        #tab-overview #dash-visual-root .d5-kpi-3d .d3-teach-val {
+            color: #FFFFFF !important;
+            text-shadow: 0 1.5px 3px rgba(0, 0, 0, 0.62) !important;
+        }
+
+        /* Thẻ nhỏ ở chân 3 ô NCKH, NCTT, Dự giờ - Thao giảng: đồng bộ chữ vàng viền bạc */
+        #tab-overview #dash-visual-root .d5-kpi-3d .d5-pill-glass {
+            background: rgba(15, 23, 42, 0.42) !important;
+            border: 1px solid rgba(226, 232, 240, 0.4) !important;
+            color: #F4D03F !important;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65) !important;
+        }
+
+        /* Tối ưu độ gọn chữ trên màn hình điện thoại */
+        @media (max-width: 768px) {
+            #tab-overview #dash-visual-root .d2-kpi-card.d5-kpi-3d {
+                border-width: 1.8px !important;
+                border-radius: 13px !important;
+            }
+            #tab-overview #dash-visual-root .d5-kpi-3d .d2-kpi-title {
+                font-size: 9.8px !important;
+                letter-spacing: 0.2px !important;
+                text-shadow:
+                    -0.8px -0.8px 0 #FFFFFF,
+                     0     -0.8px 0 #FFFFFF,
+                     0.8px -0.8px 0 #FFFFFF,
+                    -0.8px  0     0 #FFFFFF,
+                     0.8px  0     0 #FFFFFF,
+                    -0.8px  0.8px 0 #FFFFFF,
+                     0      0.8px 0 #FFFFFF,
+                     0.8px  0.8px 0 #FFFFFF,
+                     0      1.5px 3px rgba(0, 0, 0, 0.52) !important;
+            }
+        }
     </style>
 </head>
 <body>
