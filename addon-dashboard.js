@@ -44,23 +44,24 @@
 
     // Cấu hình tông màu 3D nổi khối cho 4 ô KPI đầu trang
     const KPI_3D_THEMES = {
-        teaching: {
-            top: '#C82333', mid: '#991B1B', bot: '#651010', bevel: '#450A0A',
-            glow: 'rgba(153, 27, 27, 0.36)', ring: '#FDE68A'
-        },
-        nckh: {
-            top: '#2563EB', mid: '#1D4ED8', bot: '#1E3A8A', bevel: '#112257',
-            glow: 'rgba(29, 78, 216, 0.34)', ring: '#BFDBFE'
-        },
-        nctt: {
-            top: '#10B981', mid: '#047857', bot: '#064E3B', bevel: '#022C22',
-            glow: 'rgba(4, 120, 87, 0.34)', ring: '#A7F3D0'
-        },
-        dgtg: {
-            top: '#8B5CF6', mid: '#6D28D9', bot: '#4C1D95', bevel: '#2E1065',
-            glow: 'rgba(109, 40, 217, 0.34)', ring: '#DDD6FE'
-        }
-    };
+     teaching: {
+         top: '#C82333', mid: '#991B1B', bot: '#651010', bevel: '#450A0A',
+         glow: 'rgba(153, 27, 27, 0.36)', ring: '#FDE68A'
+     },
+     nckh: {
+         top: '#C82333', mid: '#991B1B', bot: '#651010', bevel: '#450A0A',
+         glow: 'rgba(153, 27, 27, 0.36)', ring: '#FDE68A'
+     },
+     nctt: {
+         top: '#C82333', mid: '#991B1B', bot: '#651010', bevel: '#450A0A',
+         glow: 'rgba(153, 27, 27, 0.36)', ring: '#FDE68A'
+     },
+     dgtg: {
+         top: '#C82333', mid: '#991B1B', bot: '#651010', bevel: '#450A0A',
+         glow: 'rgba(153, 27, 27, 0.36)', ring: '#FDE68A'
+     }
+ };
+
 
     // Phân nhóm đầu việc khớp 100% với ô chọn Hạng mục gốc trong index.html
     const EXAM_GROUPS = new Set(['Chấm thi', 'Chấm Thu hoạch', 'Chấm thi TN', 'Chấm KLTN']);
