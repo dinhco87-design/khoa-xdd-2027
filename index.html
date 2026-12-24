@@ -1440,141 +1440,207 @@
                 padding: 0 !important;
             }
         }
-         /* === ĐỔI 4 KHỐI KPI TỔNG QUAN SANG TÔNG ÁNH BẠC - XANH NAVY (Độc lập CSS) === */
+        /* === ĐỔI 4 KHỐI KPI TỔNG QUAN SANG MẪU XANH NHẠT - NHÃN ĐỎ NỔI (Độc lập CSS) === */
+        #tab-overview #dash-visual-root .d2-row-1.d5-kpi-grid-3d {
+            padding-top: 22px !important;
+            row-gap: 32px !important;
+        }
+
         #tab-overview #dash-visual-root .d2-kpi-card.d5-kpi-3d {
-            background: radial-gradient(ellipse at 50% 48%, #1E2F47 50%, #2B3D56 80%, #6A7B92 100%) !important;
-            border: 2.2px solid #E5EBF3 !important;
-            border-radius: 16px !important;
-            color: #FFFFFF !important;
+            position: relative !important;
+            overflow: visible !important;
+            padding: 34px 15px 13px !important;
+            border: 2.5px solid transparent !important;
+            border-radius: 18px !important;
+            color: #1E293B !important;
+            background:
+                linear-gradient(155deg, #DCE8FF 0%, #CEE0FF 55%, #C0D5FA 100%) padding-box,
+                radial-gradient(circle at 100% 0%, #FCC2A6 0%, #E05252 44%, transparent 74%) border-box,
+                linear-gradient(125deg, #0F172A 0%, #1E293B 46%, #B91C1C 100%) border-box !important;
             box-shadow:
-                inset 0 0 18px 2px rgba(226, 232, 240, 0.36),
-                inset 0 2px 3px rgba(255, 255, 255, 0.62),
-                inset 0 -2px 4px rgba(203, 213, 225, 0.42),
-                0 9px 20px -6px rgba(15, 23, 42, 0.42),
-                0 3px 8px rgba(15, 23, 42, 0.2) !important;
-            transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, border-color 0.18s ease !important;
+                0 10px 22px -8px rgba(15, 23, 42, 0.22),
+                0 2px 6px rgba(15, 23, 42, 0.08) !important;
+            transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease !important;
         }
 
-        /* Ánh kim bạc mờ nhẹ phủ mép trên */
-        #tab-overview #dash-visual-root .d2-kpi-card.d5-kpi-3d::before {
-            content: "" !important;
-            position: absolute !important;
-            inset: 0 !important;
-            background: linear-gradient(135deg, rgba(255, 255, 255, 0.2) 0%, rgba(226, 232, 240, 0.04) 30%, transparent 62%, rgba(203, 213, 225, 0.14) 100%) !important;
-            pointer-events: none !important;
-        }
-
-        /* Tắt quầng tròn góc phải cũ để giữ nền ánh bạc gọn sạch đúng mẫu */
+        /* Tắt các lớp bóng chéo/quầng tròn cũ để không tràn ra ngoài khung */
+        #tab-overview #dash-visual-root .d2-kpi-card.d5-kpi-3d::before,
         #tab-overview #dash-visual-root .d2-kpi-card.d5-kpi-3d::after {
             display: none !important;
         }
 
         #tab-overview #dash-visual-root .d2-kpi-card.d5-kpi-3d:hover {
             transform: translateY(-3px) !important;
-            border-color: #FFFFFF !important;
+            border: 2.5px solid transparent !important;
             box-shadow:
-                inset 0 0 22px 3px rgba(241, 245, 249, 0.46),
-                inset 0 2px 4px rgba(255, 255, 255, 0.78),
-                0 14px 26px -6px rgba(15, 23, 42, 0.5) !important;
+                0 14px 26px -8px rgba(15, 23, 42, 0.3),
+                0 4px 10px rgba(139, 26, 26, 0.14) !important;
         }
 
         #tab-overview #dash-visual-root .d2-kpi-card.d5-kpi-3d:active {
             transform: translateY(1px) !important;
+            border-bottom-width: 2.5px !important;
         }
 
-        /* Hộp icon viền kim loại bạc */
-        #tab-overview #dash-visual-root .d5-kpi-3d .d4-kpi-ico {
-            background: linear-gradient(145deg, rgba(241, 245, 249, 0.26), rgba(148, 163, 184, 0.1)) !important;
-            border: 1.5px solid rgba(226, 232, 240, 0.65) !important;
-            color: #F8FAFC !important;
+        /* Nhãn tiêu đề đỏ đô bo tròn, viền kép vàng - kem nổi đè cạnh trên */
+        #tab-overview #dash-visual-root .d5-kpi-3d .d4-kpi-head {
+            position: absolute !important;
+            top: -19px !important;
+            left: 50% !important;
+            transform: translateX(-50%) !important;
+            width: calc(100% - 26px) !important;
+            min-height: 36px !important;
+            margin: 0 !important;
+            padding: 5px 12px !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            gap: 6px !important;
+            background: linear-gradient(180deg, #8A1E28 0%, #6D131C 100%) !important;
+            border: 2px solid #FDE047 !important;
+            border-radius: 14px !important;
             box-shadow:
-                inset 0 1px 0 rgba(255, 255, 255, 0.55),
-                0 3px 8px rgba(0, 0, 0, 0.28) !important;
+                0 0 0 3px #FFFDF5,
+                0 4px 10px rgba(15, 23, 42, 0.24) !important;
+            z-index: 3 !important;
         }
 
-        /* Tiêu đề: chữ đỏ đậm viền trắng sắc nét giống hệt mẫu ảnh */
+        /* Thu gọn icon để hòa hợp bên trong nhãn đỏ đô */
+        #tab-overview #dash-visual-root .d5-kpi-3d .d4-kpi-ico {
+            width: 19px !important;
+            height: 19px !important;
+            min-width: 19px !important;
+            padding: 0 !important;
+            background: transparent !important;
+            border: none !important;
+            box-shadow: none !important;
+            color: #FEF08A !important;
+        }
+        #tab-overview #dash-visual-root .d5-kpi-3d .d4-kpi-ico svg {
+            width: 16px !important;
+            height: 16px !important;
+        }
+
+        /* Tiêu đề: chữ trắng sáng viền đen sắc nét giống mẫu ảnh */
         #tab-overview #dash-visual-root .d5-kpi-3d .d2-kpi-title {
-            color: #991B1B !important;
-            font-size: 11.5px !important;
+            flex: 0 1 auto !important;
+            text-align: center !important;
+            font-size: 11px !important;
             font-weight: 900 !important;
-            letter-spacing: 0.45px !important;
-            text-shadow:
-                -1px -1px 0 #FFFFFF,
-                 0   -1px 0 #FFFFFF,
-                 1px -1px 0 #FFFFFF,
-                -1px  0   0 #FFFFFF,
-                 1px  0   0 #FFFFFF,
-                -1px  1px 0 #FFFFFF,
-                 0    1px 0 #FFFFFF,
-                 1px  1px 0 #FFFFFF,
-                 0    2px 4px rgba(0, 0, 0, 0.55) !important;
-        }
-
-        /* Con số tổng chính: trắng sáng nổi bật; định mức: bạc sáng dịu */
-        #tab-overview #dash-visual-root .d5-kpi-3d .d2-kpi-main {
+            letter-spacing: 0.35px !important;
+            line-height: 1.2 !important;
             color: #FFFFFF !important;
-            text-shadow: 0 2px 5px rgba(0, 0, 0, 0.52) !important;
+            text-shadow:
+                -1px -1px 0 #1A0507,
+                 0   -1px 0 #1A0507,
+                 1px -1px 0 #1A0507,
+                -1px  0   0 #1A0507,
+                 1px  0   0 #1A0507,
+                -1px  1px 0 #1A0507,
+                 0    1px 0 #1A0507,
+                 1px  1px 0 #1A0507,
+                 0    2px 3px rgba(0, 0, 0, 0.45) !important;
         }
 
+        /* Con số tổng chính: đỏ tươi ánh sáng vàng nhẹ; định mức: xanh navy dễ đọc */
+        #tab-overview #dash-visual-root .d5-kpi-3d .d2-kpi-main {
+            color: #DC2626 !important;
+            text-shadow:
+                0 0 6px rgba(254, 240, 138, 0.95),
+                0 1px 0 rgba(255, 255, 255, 0.9) !important;
+        }
         #tab-overview #dash-visual-root .d5-kpi-3d .d2-kpi-quota {
-            color: #CBD5E1 !important;
-            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35) !important;
+            color: #1E293B !important;
+            font-weight: 700 !important;
+            text-shadow: none !important;
         }
 
-        /* Vòng tròn %: rãnh bạc mờ, cung vàng ánh kim, số % trắng */
+        /* Vòng tròn % tương thích nền xanh sáng */
+        #tab-overview #dash-visual-root .d5-kpi-3d .d2-kpi-ring {
+            filter: none !important;
+        }
         #tab-overview #dash-visual-root .d5-kpi-3d .d2-kpi-ring circle:first-of-type {
-            stroke: rgba(226, 232, 240, 0.26) !important;
+            stroke: rgba(30, 41, 59, 0.16) !important;
         }
         #tab-overview #dash-visual-root .d5-kpi-3d .d2-kpi-ring circle.d2-kpi-ring-arc {
-            stroke: #F4D03F !important;
+            stroke: #B91C1C !important;
         }
         #tab-overview #dash-visual-root .d5-kpi-3d .d2-kpi-ring text {
-            fill: #FFFFFF !important;
+            fill: #7F1D1D !important;
         }
 
-        /* 2 ô "Giờ đứng lớp" / "Giờ quy đổi": nền kính navy viền bạc, nhãn vàng tươi, số trắng */
+        /* 2 ô "Giờ đứng lớp" / "Giờ quy đổi": nền trắng mờ, nhãn đỏ tươi viền sáng vàng */
         #tab-overview #dash-visual-root .d5-kpi-3d .d3-teach-field {
-            background: rgba(15, 23, 42, 0.36) !important;
-            border: 1px solid rgba(226, 232, 240, 0.36) !important;
-            box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.28) !important;
+            background: rgba(255, 255, 255, 0.56) !important;
+            border: 1px solid rgba(15, 23, 42, 0.14) !important;
+            box-shadow: none !important;
         }
         #tab-overview #dash-visual-root .d5-kpi-3d .d3-teach-lbl {
-            color: #F4D03F !important;
+            color: #DC2626 !important;
             font-weight: 800 !important;
-            text-shadow: 0 1.5px 3px rgba(0, 0, 0, 0.72) !important;
+            text-shadow:
+                0 0 6px rgba(253, 224, 71, 0.98),
+                0 0 2px #FEF08A !important;
+        }
+        #tab-overview #dash-visual-root .d5-kpi-3d .d3-teach-lbl .d2-dot {
+            background: #DC2626 !important;
         }
         #tab-overview #dash-visual-root .d5-kpi-3d .d3-teach-val {
-            color: #FFFFFF !important;
-            text-shadow: 0 1.5px 3px rgba(0, 0, 0, 0.62) !important;
+            color: #881337 !important;
+            font-weight: 900 !important;
+            text-shadow: 0 0 4px rgba(254, 240, 138, 0.7) !important;
         }
 
-        /* Thẻ nhỏ ở chân 3 ô NCKH, NCTT, Dự giờ - Thao giảng: đồng bộ chữ vàng viền bạc */
+        /* Thẻ nhỏ ở chân 3 ô NCKH, NCTT, Dự giờ - Thao giảng */
         #tab-overview #dash-visual-root .d5-kpi-3d .d5-pill-glass {
-            background: rgba(15, 23, 42, 0.42) !important;
-            border: 1px solid rgba(226, 232, 240, 0.4) !important;
-            color: #F4D03F !important;
-            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65) !important;
+            background: rgba(255, 255, 255, 0.62) !important;
+            border: 1px solid rgba(185, 28, 28, 0.25) !important;
+            color: #DC2626 !important;
+            text-shadow: 0 0 5px rgba(253, 224, 71, 0.9) !important;
+            box-shadow: none !important;
         }
 
-        /* Tối ưu độ gọn chữ trên màn hình điện thoại */
+        /* Tối ưu riêng cho màn hình điện thoại */
         @media (max-width: 768px) {
+            #tab-overview #dash-visual-root .d2-row-1.d5-kpi-grid-3d {
+                padding-top: 20px !important;
+                row-gap: 32px !important;
+            }
+            #tab-overview #dash-visual-root .d2-kpi-card.d5-kpi-3d,
+            #tab-overview #dash-visual-root .d2-kpi-card.d5-kpi-3d:hover,
+            #tab-overview #dash-visual-root .d2-kpi-card.d5-kpi-3d:active {
+                border-width: 2px !important;
+                border-radius: 15px !important;
+            }
             #tab-overview #dash-visual-root .d2-kpi-card.d5-kpi-3d {
-                border-width: 1.8px !important;
-                border-radius: 13px !important;
+                padding: 31px 10px 10px !important;
+            }
+            #tab-overview #dash-visual-root .d5-kpi-3d .d4-kpi-head {
+                top: -17px !important;
+                width: calc(100% - 14px) !important;
+                min-height: 34px !important;
+                padding: 4px 6px !important;
+                border-radius: 11px !important;
+                border-width: 1.5px !important;
+                box-shadow:
+                    0 0 0 2.5px #FFFDF5,
+                    0 3px 8px rgba(15, 23, 42, 0.22) !important;
+            }
+            #tab-overview #dash-visual-root .d5-kpi-3d .d4-kpi-ico {
+                display: none !important;
             }
             #tab-overview #dash-visual-root .d5-kpi-3d .d2-kpi-title {
-                font-size: 9.8px !important;
-                letter-spacing: 0.2px !important;
+                font-size: 9px !important;
+                letter-spacing: 0.15px !important;
                 text-shadow:
-                    -0.8px -0.8px 0 #FFFFFF,
-                     0     -0.8px 0 #FFFFFF,
-                     0.8px -0.8px 0 #FFFFFF,
-                    -0.8px  0     0 #FFFFFF,
-                     0.8px  0     0 #FFFFFF,
-                    -0.8px  0.8px 0 #FFFFFF,
-                     0      0.8px 0 #FFFFFF,
-                     0.8px  0.8px 0 #FFFFFF,
-                     0      1.5px 3px rgba(0, 0, 0, 0.52) !important;
+                    -0.7px -0.7px 0 #1A0507,
+                     0     -0.7px 0 #1A0507,
+                     0.7px -0.7px 0 #1A0507,
+                    -0.7px  0     0 #1A0507,
+                     0.7px  0     0 #1A0507,
+                    -0.7px  0.7px 0 #1A0507,
+                     0      0.7px 0 #1A0507,
+                     0.7px  0.7px 0 #1A0507 !important;
             }
         }
     </style>
