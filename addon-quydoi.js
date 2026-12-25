@@ -1,75 +1,33 @@
 /**
  * =========================================================================
  * GÓI MỞ RỘNG: GIỜ QUY ĐỔI QCCTNB 2026 & THIẾT KẾ LẠI TRANG TỰ NHẬP
- *              (addon-quydoi.js — v4.0 FULL)
+ *              (addon-quydoi.js — v4.2 FULL)
  * Trường Chính trị tỉnh Gia Lai — Khoa Xây dựng Đảng (Năm công tác 2027)
  * =========================================================================
  * Căn cứ: "DANH MỤC GIỜ QUY ĐỔI (Theo Quy chế chi tiêu nội bộ năm 2026)"
  *         (tệp Quy định giờ quy đổi của TCT Gia Lai.pdf — đủ 11 nhóm nhiệm vụ)
  *
- * Nâng cấp v4.0 FULL:
- *   1. Giữ nguyên đầy đủ 11 nhóm nhiệm vụ / 38 dòng định mức QCCTNB 2026
+ * Tổng hợp nâng cấp v4.2 FULL (sạch cú pháp 100%, không rút gọn):
+ *   1. Xóa sạch khối chú thích hở & vỏ bọc `(function () {` lặp đôi ở đầu tệp
+ *      (nguyên nhân chính gây SyntaxError ở bản v4.0/v4.1 khiến tệp ngừng chạy).
+ *   2. Khắc phục vòng lặp MutationObserver khi sắp xếp/lọc bảng nhật ký
+ *      (chỉ sắp xếp DOM khi thứ tự thay đổi & dùng takeRecords() bỏ mutation nội bộ).
+ *   3. Tích hợp đầy đủ 11 nhóm nhiệm vụ / 42 dòng định mức QCCTNB 2026
  *      (Chấm thi HP/TN 0,2 = 5 bài/tiết; Thu hoạch NCTT 0,25 = 4 bài/tiết;
- *      CNL GVC 43,5 / GV 40,5; BQL lớp BD <4 tuần; HĐ/Ban TN, TS, KL...).
- *   2. TẮT TRIỆT ĐỂ chế độ duyệt giờ tự nhập cá nhân cho Trưởng Khoa:
- *      - Mọi bản ghi Tự nhập (11 mục Quy đổi, NCKH, NCTT, Dự giờ, Thao giảng)
- *        tự động chuyển & lưu trạng thái "Đã duyệt" (hiển thị "✓ Đã ghi nhận").
- *      - Vô hiệu hóa toggleLogStatus / quickApproveLog, ẩn nút duyệt trên bảng.
- *      - Ẩn toàn bộ dòng duyệt giờ tự nhập trên Chuông thông báo 🔔 (bảo toàn
- *        nguyên vẹn duyệt Lịch giảng và Yêu cầu Quên mật khẩu).
- *   3. Thiết kế lại toàn bộ trang TỰ NHẬP GIỜ CÁ NHÂN (đồng bộ Dashboard):
- *      - Phông nền kem ngà sang trọng, dải ghi chú tự động hóa gọn sắc nét.
- *      - Khung 4 thẻ Kê khai nhanh 1 chạm (Quy đổi QCCTNB, NCKH, NCTT, DG/TG)
- *        mở thẳng đúng mẫu nhập trong hộp thoại.
- *      - 5 thẻ KPI tổng hợp (bấm từng thẻ để lọc nhanh) + dải thu gọn 4 cụm
- *        QCCTNB 2026 + bảng tra nhanh PDF & Xuất Excel (.xls).
- *      - Thanh lọc hợp nhất: 5 tab nhóm có bộ đếm, ô tìm kiếm tức thì, bộ lọc
- *        GV (chỉ Trưởng Khoa/GV13 thấy), hạng mục chi tiết & sắp xếp.
- *      - Hiển thị bảng thoáng đẹp trên máy tính & tự chuyển dạng thẻ dọc dễ
- *        chạm trên điện thoại (không tràn ngang).
+ *      CNL GVC 43,5 / GV 40,5; BQL lớp BD <4 tuần; HĐ/Ban TN, TS, KL...;
+ *      2 ô trống Trưởng ban/Ủy viên Ban đề thi TN mở tự nhập định mức).
+ *   4. TẮT TRIỆT ĐỂ chế độ chờ Trưởng Khoa duyệt giờ tự nhập cá nhân
+ *      (mọi bản ghi tự lưu "Đã duyệt" / "✓ Đã ghi nhận" & ẩn khỏi Chuông 🔔;
+ *      giữ nguyên duyệt Lịch giảng và Yêu cầu Quên mật khẩu).
+ *   5. Giao diện trang TỰ NHẬP GIỜ CÁ NHÂN đồng bộ Dashboard: 4 thẻ kê khai
+ *      nhanh 1 chạm, 5 thẻ KPI, 4 cụm QCCTNB 2026, 5 tab lọc + tìm kiếm tức thì
+ *      và tự chuyển dạng thẻ dọc gọn đẹp trên điện thoại.
  * =========================================================================
  */
 (function () {
     'use strict';
 
-    const VERSION_TAG = '4.0';
-
- * Trường Chính trị tỉnh Gia Lai — Khoa Xây dựng Đảng (Năm công tác 2027)
- * =========================================================================
- * Căn cứ: "DANH MỤC GIỜ QUY ĐỔI (Theo Quy chế chi tiêu nội bộ năm 2026)"
- *         (tệp Quy định giờ quy đổi của TCT Gia Lai.pdf — đủ 11 nhóm nhiệm vụ)
- *
- * Bản v3.0 FULL (đầy đủ 100%, không rút gọn, không chứa dữ liệu cá nhân):
- *   1. Vá dứt điểm 2 lỗi cú pháp còn sót từ bản v2.2 (lỗi đóng ngoặc ternary
- *      trong buildInlineQdHTML và lỗi khai báo lặp `const status` trong qdSaveEntry).
- *   2. Tích hợp trọn vẹn 11 nhóm nhiệm vụ quy đổi (38 dòng công việc/chức danh)
- *      theo đúng Quy chế chi tiêu nội bộ năm 2026 của TCT Gia Lai:
- *        - Nhóm 1: Thi học phần (Coi 0,5; Chấm 0,2 = 5 bài/tiết; Ra đề Viết 1,5 /
- *                  Vấn đáp 0,3 / Trắc nghiệm 2; Làm đáp án đã tính; Duyệt đề 0,5)
- *        - Nhóm 2: Nghiên cứu thực tế (HD 1,5/buổi tối đa 2 GV; Chấm TH 0,25 = 4 bài/tiết)
- *        - Nhóm 3: Chủ nhiệm lớp (15% giờ chuẩn ngạch: GVC 43,5 | GV 40,5)
- *        - Nhóm 4: Ban QL lớp BD dưới 4 tuần (TB 5; PB 4; UV 3 tiết/người/lớp)
- *        - Nhóm 5: Hội đồng thi tốt nghiệp — 4 buổi (CT 3; PCT 2; UV 1; TK/TT 2)
- *        - Nhóm 6: Ban đề thi tốt nghiệp — 3 buổi (TB & UV để trống PDF tự nhập; TT 2)
- *        - Nhóm 7: Ban coi thi tốt nghiệp — 4 buổi (TB 2; PTB 1,5; CBCT/GS 0,5)
- *        - Nhóm 8: Ban chấm thi tốt nghiệp — 2 buổi (TB 2; PTB 1,5; TT 2; TK 2; Chấm 0,2)
- *        - Nhóm 9: Hướng dẫn, HĐ chấm khóa luận — 2 buổi (CT 3; PCT 2; HD 8; TT 2; TK 2; Chấm 2)
- *        - Nhóm 10: Hội đồng tuyển sinh (CT 2; PCT 1,5; UV 1; TK 1,5)
- *        - Nhóm 11: Hội đồng xét tốt nghiệp (CT 2; PCT 1,5; UV 1; TK 1,5)
- *   3. Ánh xạ chuẩn vào đúng 11 value `lg.group` sẵn có của index.html &
- *      addon-dashboard.js để tự động cộng dồn vào Tổng quan, Biểu mẫu A4 và
- *      Thống kê chi tiết 13 GV mà không cần sửa lõi index.html.
- *   4. Tự động nhận diện ngạch GVC (43,5) / GV (40,5) cho mục Chủ nhiệm lớp.
- *   5. Hỗ trợ đọc & chỉnh sửa tương thích ngược các bản ghi v2 (QĐ 988: a–e).
- *   6. Mọi đầu việc tự nhập được tự động ghi nhận ngay ("Đã duyệt" / "Đã ghi nhận").
- *   7. Bổ sung hộp thoại "📖 Bảng tra nhanh 11 nhóm (PDF)", khung KPI tổng hợp
- *      toàn bộ 11 nhóm và Xuất Excel (.xls) đầy đủ cột.
- * =========================================================================
- */
-(function () {
-    'use strict';
-
-    const VERSION_TAG = '4.1';
+    const VERSION_TAG = '4.2';
 
     // Mã 3 giảng viên kiêm giảng tách khỏi nhóm 13 GV cơ hữu Khoa XDĐ
     const ADJUNCT_IDS = new Set(['GV14', 'GV15', 'GV16']);
@@ -519,6 +477,8 @@
     let isPatchingBell = false;
     let isFilteringRows = false;
     let searchDebounce = null;
+    let logsMutationObserver = null;
+    let bellMutationObserver = null;
 
     // =========================================================================
     // 1. NẠP CSS CHO TRANG TỰ NHẬP MỚI, BẢNG TÍNH QCCTNB 2026 & TRA CỨU PDF
@@ -1675,7 +1635,7 @@
             if (initAttempts <= 45) {
                 setTimeout(initQuyDoiAddon, 180);
             } else {
-                console.warn('[addon-quydoi.js v4.1] Chưa thấy dữ liệu KHOA_APP sau thời gian chờ.');
+                console.warn('[addon-quydoi.js v4.2] Chưa thấy dữ liệu KHOA_APP sau thời gian chờ.');
             }
             return;
         }
@@ -1792,7 +1752,7 @@
                 try {
                     saveState();
                 } catch (err) {
-                    console.warn('[addon-quydoi.js v4.0] Không lưu được trạng thái tự ghi nhận:', err);
+                    console.warn('[addon-quydoi.js v4.2] Không lưu được trạng thái tự ghi nhận:', err);
                 } finally {
                     isAutoApproving = false;
                 }
@@ -1860,6 +1820,8 @@
                     emptyNode.remove();
                 }
             } finally {
+                // Xóa các mutation do chính việc ẩn/hiện .notif-empty tạo ra
+                if (bellMutationObserver) bellMutationObserver.takeRecords();
                 isPatchingBell = false;
             }
         }
@@ -2439,7 +2401,7 @@
                     tr.querySelectorAll('td').length >= 8
                 );
 
-                // Sắp xếp lại các dòng dữ liệu theo chế độ chọn
+                // Sắp xếp lại các dòng dữ liệu chỉ khi thứ tự thực sự thay đổi (chống lặp observer)
                 if (dataRows.length > 1) {
                     const sorted = dataRows.slice().sort((a, b) => {
                         if (sortMode === 'date_asc') {
@@ -2457,7 +2419,10 @@
                         }
                         return (Number(a.getAttribute('data-orig-idx')) || 0) - (Number(b.getAttribute('data-orig-idx')) || 0);
                     });
-                    sorted.forEach(r => tbody.appendChild(r));
+                    const orderChanged = sorted.some((r, idx) => r !== dataRows[idx]);
+                    if (orderChanged) {
+                        sorted.forEach(r => tbody.appendChild(r));
+                    }
                 }
 
                 const kw = searchQuery.trim().toLowerCase();
@@ -2492,6 +2457,8 @@
                     tbody.appendChild(emptyTr);
                 }
             } finally {
+                // Xóa các mutation do chính bộ lọc/sắp xếp gây ra để không lặp vô hạn
+                if (logsMutationObserver) logsMutationObserver.takeRecords();
                 isFilteringRows = false;
             }
         }
@@ -2642,8 +2609,9 @@
                     }
                 });
             } catch (err) {
-                console.warn('[addon-quydoi.js v4.0] Lỗi hiển thị chi tiết:', err);
+                console.warn('[addon-quydoi.js v4.2] Lỗi hiển thị chi tiết:', err);
             } finally {
+                if (logsMutationObserver) logsMutationObserver.takeRecords();
                 isEnhancingLogs = false;
             }
 
@@ -3350,7 +3318,7 @@
                 qdRefreshFileChip();
                 showToast(`✅ Đã đính kèm tệp: ${file.name} (${formatBytes(estBytes)})`);
             } catch (err) {
-                console.error('[addon-quydoi.js v4.1] Lỗi tải tệp:', err);
+                console.error('[addon-quydoi.js v4.2] Lỗi tải tệp:', err);
                 showToast('Không thể đính kèm tệp này. Thầy thử lại hoặc dán Link Google Drive nhé!');
             }
         }
@@ -3920,6 +3888,7 @@
                     }, 35);
                 });
                 obs.observe(tbody, { childList: true });
+                logsMutationObserver = obs;
             }
 
             // Luôn ẩn mục duyệt giờ tự nhập trên Chuông khi danh sách chuông thay đổi
@@ -3929,6 +3898,7 @@
                     if (!isPatchingBell) setTimeout(patchHeadNotifNoLogApproval, 20);
                 });
                 obsBell.observe(notifList, { childList: true });
+                bellMutationObserver = obsBell;
             }
 
             document.addEventListener('keydown', (e) => {
@@ -4001,6 +3971,6 @@
             });
         }
     } catch (err) {
-        console.error('[addon-quydoi.js v4.1] Lỗi nạp gói mở rộng:', err);
+        console.error('[addon-quydoi.js v4.2] Lỗi nạp gói mở rộng:', err);
     }
 })();
