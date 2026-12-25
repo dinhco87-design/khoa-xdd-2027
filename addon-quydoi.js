@@ -69,7 +69,7 @@
 (function () {
     'use strict';
 
-    const VERSION_TAG = '3.0';
+    const VERSION_TAG = '4.1';
 
     // Mã 3 giảng viên kiêm giảng tách khỏi nhóm 13 GV cơ hữu Khoa XDĐ
     const ADJUNCT_IDS = new Set(['GV14', 'GV15', 'GV16']);
@@ -1675,7 +1675,7 @@
             if (initAttempts <= 45) {
                 setTimeout(initQuyDoiAddon, 180);
             } else {
-                console.warn('[addon-quydoi.js v3.0] Chưa thấy dữ liệu KHOA_APP sau thời gian chờ.');
+                console.warn('[addon-quydoi.js v4.1] Chưa thấy dữ liệu KHOA_APP sau thời gian chờ.');
             }
             return;
         }
@@ -2651,288 +2651,6 @@
         }
 
         // =====================================================================
-        // 4. KHUNG TỔNG HỢP KPI 11 NHÓM & BẢNG TRA CỨU NHANH PDF (QCCTNB 2026)
-        // =====================================================================
-        function ensureButtonsAndPanelDOM() {
-            const oldOvBtn = document.getElementById('btn-qd-open-overview');
-            if (oldOvBtn) oldOvBtn.remove();
-            const oldLogBtn = document.getElementById('btn-qd-open-logs');
-            if (oldLogBtn) oldLogBtn.remove();
-
-            ensureGroupOptionsAndLabels(document.getElementById('log-filter-group'));
-
-            const logsTab = document.getElementById('tab-logs');
-            const logsPanel = logsTab ? logsTab.querySelector('.panel') : null;
-            if (logsTab && logsPanel && !document.getElementById('qd-summary-panel')) {
-                const box = document.createElement('div');
-                box.id = 'qd-summary-panel';
-                box.className = 'qd-summary-panel';
-                logsTab.insertBefore(box, logsPanel);
-            }
-        }
-
-        function renderQdSummaryPanel() {
-            ensureButtonsAndPanelDOM();
-            const box = document.getElementById('qd-summary-panel');
-            if (!box) return;
-
-            const st = getState();
-            const u = getCurrentUser();
-            if (!st || !u) return;
-
-            const filterGvEl = document.getElementById('log-filter-gv');
-            const filterGrpEl = document.getElementById('log-filter-group');
-            const curGrp = filterGrpEl ? (filterGrpEl.value || 'ALL') : 'ALL';
-            const canAll = canSelectAnyLecturer();
-            const scopeGv = (canAll && filterGvEl) ? (filterGvEl.value || 'ALL') : u.id;
-
-            const coreIds = new Set(getCoreLecturers().map(l => l.id));
-            const matching = (st.logs || []).filter(lg => {
-                if (!lg || !CONVERT_GROUPS.has(lg.group)) return false;
-                if (!coreIds.has(lg.gvId)) return false;
-                if (scopeGv !== 'ALL' && lg.gvId !== scopeGv) return false;
-                return true;
-            });
-
-            let hThiHp = 0, cThiHp = 0;
-            let hNcttQd = 0, cNcttQd = 0;
-            let hCnl = 0, cCnl = 0;
-            let hTnKl = 0, cTnKl = 0;
-
-            matching.forEach(lg => {
-                const hrs = getLogHours(lg);
-                if (lg.group === 'Ra đề thi' || lg.group === 'Coi/Giám sát thi' || lg.group === 'Chấm thi') {
-                    hThiHp += hrs; cThiHp++;
-                } else if (lg.group === 'Hướng dẫn NCTT' || lg.group === 'Chấm Thu hoạch') {
-                    hNcttQd += hrs; cNcttQd++;
-                } else if (lg.group === 'Chủ nhiệm Lớp') {
-                    hCnl += hrs; cCnl++;
-                } else {
-                    hTnKl += hrs; cTnKl++;
-                }
-            });
-
-            const total = hThiHp + hNcttQd + hCnl + hTnKl;
-            const scopeText = scopeGv === 'ALL'
-                ? 'Toàn Khoa (13 GV cơ hữu)'
-                : ((getCoreLecturers().find(l => l.id === scopeGv) || u).name || '');
-
-            const isThiActive = ['Ra đề thi', 'Coi/Giám sát thi', 'Chấm thi'].includes(curGrp);
-            const isNcttActive = ['Hướng dẫn NCTT', 'Chấm Thu hoạch'].includes(curGrp);
-            const isCnlActive = curGrp === 'Chủ nhiệm Lớp';
-            const isTnKlActive = ['UVHĐ chấm TN', 'Chấm thi TN', 'Hướng dẫn KL', 'UVHĐ chấm KL', 'Chấm KLTN'].includes(curGrp);
-
-            box.innerHTML = `
-                <div class="qd-summary-head">
-                    <div>
-                        <div class="qd-summary-title">🧮 TỔNG HỢP 11 NHÓM GIỜ QUY ĐỔI (QCCTNB 2026 — TCT Gia Lai)</div>
-                        <div style="font-size:11.5px; color:#64748B;">Phạm vi: <strong>${esc(scopeText)}</strong> • Bấm <strong>+ Tự nhập đầu việc</strong> chọn bất kỳ mục quy đổi nào để tự tính giờ (tự ghi nhận ngay)</div>
-                    </div>
-                    <div class="toolbar">
-                        ${CONVERT_GROUPS.has(curGrp) ? `<button type="button" class="btn btn-sm" onclick="qdFilterByGroup('ALL')">✕ Bỏ lọc</button>` : ''}
-                        <button type="button" class="btn btn-sm btn-blue" onclick="qdOpenRefTable()">📖 Bảng định mức PDF</button>
-                        <button type="button" class="btn btn-sm btn-green" onclick="qdExportExcel()">⬇ Xuất Excel (.xls)</button>
-                    </div>
-                </div>
-                <div class="qd-kpi-row">
-                    <div class="qd-kpi-item is-clickable ${isThiActive ? 'is-active' : ''}" title="Chạm để lọc nhóm Thi học phần" onclick="qdFilterByGroup('Chấm thi')">
-                        <div class="qd-kpi-lbl">1. Thi học phần</div>
-                        <div class="qd-kpi-val">${fmtNumVN(hThiHp, 2)}h</div>
-                        <div class="qd-kpi-sub">${cThiHp} đợt (Coi, Chấm, Ra/Duyệt đề)</div>
-                    </div>
-                    <div class="qd-kpi-item is-clickable ${isNcttActive ? 'is-active' : ''}" title="Chạm để lọc Chấm thu hoạch NCTT" onclick="qdFilterByGroup('Chấm Thu hoạch')">
-                        <div class="qd-kpi-lbl">2. NCTT (HD &amp; TH)</div>
-                        <div class="qd-kpi-val">${fmtNumVN(hNcttQd, 2)}h</div>
-                        <div class="qd-kpi-sub">${cNcttQd} đợt (HD 1,5 • Chấm 0,25)</div>
-                    </div>
-                    <div class="qd-kpi-item is-clickable ${isCnlActive ? 'is-active' : ''}" title="Chạm để lọc Chủ nhiệm lớp & BQL lớp BD" onclick="qdFilterByGroup('Chủ nhiệm Lớp')">
-                        <div class="qd-kpi-lbl">3–4. CNL &amp; BQL BD</div>
-                        <div class="qd-kpi-val">${fmtNumVN(hCnl, 2)}h</div>
-                        <div class="qd-kpi-sub">${cCnl} lớp (15% • TB/PB/UV)</div>
-                    </div>
-                    <div class="qd-kpi-item is-clickable ${isTnKlActive ? 'is-active' : ''}" title="Chạm để lọc HĐ/Ban TN, TS, Xét TN & Khóa luận" onclick="qdFilterByGroup('UVHĐ chấm TN')">
-                        <div class="qd-kpi-lbl">5–11. TN, TS &amp; KL</div>
-                        <div class="qd-kpi-val">${fmtNumVN(hTnKl, 2)}h</div>
-                        <div class="qd-kpi-sub">${cTnKl} đợt (HĐ/Ban TN, TS, KL)</div>
-                    </div>
-                    <div class="qd-kpi-item is-clickable" style="background:#FEF2F2;" title="Chạm để xem tất cả hạng mục" onclick="qdFilterByGroup('ALL')">
-                        <div class="qd-kpi-lbl" style="color:#991B1B;">Tổng giờ quy đổi</div>
-                        <div class="qd-kpi-val is-main">${fmtNumVN(total, 2)}h</div>
-                        <div class="qd-kpi-sub">${matching.length} bản ghi • Đã ghi nhận</div>
-                    </div>
-                </div>
-                <div class="qd-summary-foot">
-                    <span><strong>Điểm mới QCCTNB 2026:</strong> Chấm thi HP/TN = <strong>0,2 tiết/bài/lượt (5 bài = 1 tiết)</strong> &nbsp;|&nbsp; Thu hoạch NCTT = <strong>0,25 (4 bài = 1 tiết)</strong> &nbsp;|&nbsp; CNL = <strong>GVC 43,5 / GV 40,5</strong></span>
-                    <span style="font-size:11px; color:#64748B;">Chạm từng ô để lọc nhanh</span>
-                </div>
-            `;
-        }
-
-        function qdFilterByGroup(groupVal) {
-            const sel = document.getElementById('log-filter-group');
-            if (!sel) return;
-            sel.value = groupVal || 'ALL';
-            sel.dispatchEvent(new Event('change'));
-        }
-
-        function qdQuickFilterExamLogs() {
-            qdFilterByGroup('Chấm thi');
-        }
-
-        function qdOpenRefTable() {
-            const ov = ensurePreviewOverlayDOM();
-            const titleEl = document.getElementById('qd-preview-title');
-            const dlEl = document.getElementById('qd-preview-dl');
-            const bodyEl = document.getElementById('qd-preview-body');
-
-            if (titleEl) titleEl.textContent = '📖 Bảng định mức 11 nhóm giờ quy đổi (QCCTNB 2026 — TCT Gia Lai)';
-            if (dlEl) dlEl.style.display = 'none';
-
-            if (bodyEl) {
-                const rows = QC_GROUPS.map(g => {
-                    const header = `
-                        <tr class="is-grp">
-                            <td style="text-align:center;">${esc(g.stt)}</td>
-                            <td colspan="4">${esc(g.name)} <span style="font-weight:600; font-size:11px; color:#475569;">— ${esc(g.note || '')}</span></td>
-                        </tr>
-                    `;
-                    const items = g.items.map(it => `
-                        <tr class="${it.manualRate ? 'is-missing' : ''}">
-                            <td></td>
-                            <td><strong>${esc(it.title)}</strong></td>
-                            <td style="text-align:center; font-weight:700; color:${it.manualRate ? '#B45309' : '#0F172A'};">
-                                ${it.manualRate ? 'Trống PDF' : fmtNumVN(it.rate, 2)}
-                            </td>
-                            <td>${esc(it.unit)}</td>
-                            <td>${esc(it.desc)}</td>
-                        </tr>
-                    `).join('');
-                    return header + items;
-                }).join('');
-
-                bodyEl.innerHTML = `
-                    <div class="qd-ref-table-wrap">
-                        <table class="qd-ref-table">
-                            <thead>
-                                <tr>
-                                    <th style="width:42px; text-align:center;">STT</th>
-                                    <th>Công việc / Chức danh</th>
-                                    <th style="width:88px; text-align:center;">Định mức</th>
-                                    <th style="width:140px;">Đơn vị tính</th>
-                                    <th>Cách xác định / Ghi chú</th>
-                                </tr>
-                            </thead>
-                            <tbody>${rows}</tbody>
-                        </table>
-                        <div style="padding:8px 10px; font-size:11.5px; color:#64748B; background:#F8FAFC;">
-                            * Lưu ý: Dòng <em>Làm đáp án</em> (Nhóm 1) đã được tính chung trong định mức Ra đề thi. Hai dòng tô vàng ở Nhóm 6 (<em>Trưởng ban, Ủy viên Ban đề thi TN</em>) để trống trong tệp PDF gốc nên khi chọn sẽ cho phép tự nhập định mức.
-                        </div>
-                    </div>
-                `;
-            }
-            ov.classList.add('open');
-        }
-
-        // =====================================================================
-        // 5. HIỂN THỊ CHI TIẾT CÔNG THỨC, LINK, TỆP QĐ & NÚT SỬA TRÊN BẢNG
-        // =====================================================================
-        function enhanceLogsTableRows() {
-            if (isEnhancingLogs) return;
-            const tbody = document.getElementById('logs-table-body');
-            if (!tbody) return;
-            const st = getState();
-            if (!st || !Array.isArray(st.logs)) return;
-
-            isEnhancingLogs = true;
-            try {
-                const qdLogs = st.logs.filter(l => l && l.qdCalc && l.id);
-                if (!qdLogs.length) return;
-
-                Array.from(tbody.querySelectorAll('tr')).forEach(tr => {
-                    if (tr.getAttribute('data-qd-enhanced') === '1') return;
-
-                    const html = tr.innerHTML || '';
-                    const matched = qdLogs.find(l => html.includes(`'${l.id}'`) || html.includes(`"${l.id}"`));
-                    if (!matched) return;
-
-                    tr.setAttribute('data-qd-enhanced', '1');
-                    const qd = matched.qdCalc;
-                    const tds = tr.querySelectorAll('td');
-                    if (tds.length < 8) return;
-
-                    const detailCell = tds[3];
-                    const metaDiv = document.createElement('div');
-                    metaDiv.className = 'qd-row-meta';
-
-                    if (qd.version === 3) {
-                        const info = getItemInfo(qd.itemKey);
-                        const qtyVal = qd.qty !== undefined ? qd.qty : qd.totalPapers;
-                        const extraLine = info.item.mode === 'grading'
-                            ? `${fmtNumVN(qtyVal, 1)} ${esc(info.item.itemUnit || 'bài')} • ${fmtNumVN(qd.gradersCount, 0)} người • ${fmtNumVN(qd.rounds, 0)} lượt • ĐM ${fmtNumVN(qd.rate, 2)}`
-                            : (info.item.mode === 'per_class_team'
-                                ? `${fmtNumVN(qtyVal, 2)} lớp • ĐM ${fmtNumVN(qd.rate, 2)} tiết/người/lớp`
-                                : `${fmtNumVN(qtyVal, 2)} (${esc(info.item.unit)}) • ĐM ${fmtNumVN(qd.rate, 2)}`);
-                        metaDiv.innerHTML = `
-                            <div><strong>[${esc(info.group.stt)}] ${esc(info.item.title)}</strong>${qd.className ? ` • Lớp: <strong>${esc(qd.className)}</strong>` : ''}</div>
-                            <div>${extraLine}</div>
-                            <div><code>${esc(qd.formulaText)} = ${fmtNumVN(qd.personalHours, 2)} tiết</code></div>
-                        `;
-                    } else {
-                        // Tương thích ngược các bản ghi v2 (QĐ 988: a–e)
-                        metaDiv.innerHTML = `
-                            <div><strong>${esc(qd.ruleLabel || 'QĐ 988')}</strong>${qd.className ? ` • Lớp: <strong>${esc(qd.className)}</strong>` : ''}</div>
-                            <div><code>${esc(qd.formulaText || '')} = ${fmtNumVN(qd.personalHours, 2)} giờ</code></div>
-                        `;
-                    }
-                    detailCell.appendChild(metaDiv);
-
-                    const proofCell = tds[4];
-                    const chips = [];
-                    const existingTxt = proofCell.textContent || '';
-                    if (qd.decisionNo && !existingTxt.includes(qd.decisionNo)) {
-                        chips.push(`<div style="font-size:11px; font-weight:700; color:#334155; margin-bottom:2px;">📄 ${esc(qd.decisionNo)}</div>`);
-                    }
-                    const safeUrl = sanitizeHttpUrl(qd.proofUrl);
-                    const hasUrlAlready = safeUrl && Array.from(proofCell.querySelectorAll('a')).some(a => (a.getAttribute('href') || '').trim() === safeUrl);
-                    if (safeUrl && !hasUrlAlready) {
-                        chips.push(`<a href="${esc(safeUrl)}" target="_blank" rel="noopener noreferrer" class="qd-proof-chip">↗ Link QĐ/DS</a>`);
-                    }
-                    if (qd.proofFileData) {
-                        chips.push(`<button type="button" class="qd-proof-chip is-file" onclick="qdPreviewExistingLogFile('${esc(matched.id)}')">📎 ${esc((qd.proofFileName || 'Xem tệp').slice(0, 22))}</button>`);
-                    }
-                    if (chips.length) {
-                        const proofWrap = document.createElement('div');
-                        proofWrap.innerHTML = chips.join('');
-                        proofCell.appendChild(proofWrap);
-                    }
-
-                    const qtyCell = tds[5];
-                    if (qtyCell && qd.personalHours > 0) {
-                        qtyCell.innerHTML = `<strong>${fmtNumVN(qd.personalHours, 2)} giờ</strong>`;
-                    }
-
-                    const actCell = tds[tds.length - 1];
-                    const u = getCurrentUser();
-                    const canEditThis = !!(u && (canSelectAnyLecturer() || matched.gvId === u.id));
-                    if (canEditThis && !actCell.querySelector('.btn-qd-edit')) {
-                        const editBtn = document.createElement('button');
-                        editBtn.type = 'button';
-                        editBtn.className = 'btn-icon btn-qd-edit';
-                        editBtn.title = 'Mở lại & chỉnh sửa ngay trong hộp thoại Tự nhập';
-                        editBtn.textContent = '✏️';
-                        editBtn.style.marginRight = '3px';
-                        editBtn.onclick = () => qdEditLog(matched.id);
-                        actCell.insertBefore(editBtn, actCell.firstChild);
-                    }
-                });
-            } catch (err) {
-                console.warn('[addon-quydoi.js v3.0] Lỗi hiển thị chi tiết:', err);
-            } finally {
-                isEnhancingLogs = false;
-            }
-        }
-
-        // =====================================================================
         // 6. TÍCH HỢP BẢNG TÍNH QCCTNB 2026 VÀO HỘP THOẠI "+ TỰ NHẬP" GỐC
         // =====================================================================
         function setModalWideQd(isWide) {
@@ -3632,7 +3350,7 @@
                 qdRefreshFileChip();
                 showToast(`✅ Đã đính kèm tệp: ${file.name} (${formatBytes(estBytes)})`);
             } catch (err) {
-                console.error('[addon-quydoi.js v3.0] Lỗi tải tệp:', err);
+                console.error('[addon-quydoi.js v4.1] Lỗi tải tệp:', err);
                 showToast('Không thể đính kèm tệp này. Thầy thử lại hoặc dán Link Google Drive nhé!');
             }
         }
@@ -4283,6 +4001,6 @@
             });
         }
     } catch (err) {
-        console.error('[addon-quydoi.js v4.0] Lỗi nạp gói mở rộng:', err);
+        console.error('[addon-quydoi.js v4.1] Lỗi nạp gói mở rộng:', err);
     }
 })();
