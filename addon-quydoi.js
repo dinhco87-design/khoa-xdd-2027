@@ -1,13 +1,15 @@
 /**
  * =========================================================================
- * GÓI MỞ RỘNG: TỰ NHẬP GIỜ CÁ NHÂN & QUY ĐỔI QCCTNB 2026 (addon-quydoi.js — v4.8 FULL)
+ * GÓI MỞ RỘNG: TỰ NHẬP GIỜ CÁ NHÂN & QUY ĐỔI QCCTNB 2026 (addon-quydoi.js — v4.9 FULL)
  * Khoa Xây dựng Đảng — Trường Chính trị tỉnh Gia Lai (Năm công tác 2027)
  * =========================================================================
  * Bản ĐẦY ĐỦ 100% — KHÔNG rút gọn, KHÔNG chứa dữ liệu cá nhân/SĐT cứng.
  *
  * Tính năng tích hợp đầy đủ:
- *  1. Giao diện tinh giản 4 nút hạng mục kiểu Capsule (2x2 trên Laptop,
- *     1 cột rộng thoáng trên điện thoại 320px–640px):
+ *  1. Giao diện tinh giản 4 nút hạng mục kiểu Capsule nén gọn:
+ *       - Laptop (> 900px): 4 nút trên đúng 1 hàng ngang
+ *       - Điện thoại / Tablet dọc (<= 900px): 2 hàng x 2 cột
+ *         (Hàng trên: GIỜ QUY ĐỔI | GIỜ NCKH — Hàng dưới: NGÀY NCTT | DỰ GIỜ & TG)
  *       - GIỜ QUY ĐỔI   (bản ghi / giờ)
  *       - GIỜ NCKH      (công trình / giờ)
  *       - NGÀY NCTT     (đợt / ngày)
@@ -40,7 +42,7 @@
 (function () {
     'use strict';
 
-    const VERSION_TAG = '4.8';
+    const VERSION_TAG = '4.9';
     const ADJUNCT_IDS = new Set(['GV14', 'GV15', 'GV16']);
     const MAX_RAW_FILE_BYTES = 900 * 1024; // 900 KB cho PDF / tệp gốc
 
@@ -946,19 +948,22 @@
             }
 
             /* -------------------------------------------------
-               LƯỚI 4 NÚT HẠNG MỤC KIỂU CAPSULE TINH GIẢN (2x2)
+               LƯỚI 4 NÚT HẠNG MỤC KIỂU CAPSULE NÉN GỌN
+               - Laptop (> 900px): 4 mục / 1 hàng ngang
+               - Điện thoại / Tablet dọc (<= 900px): 2 hàng x 2 cột
                ------------------------------------------------- */
             #qd-quick-panel {
-                margin-bottom: 18px;
+                margin-bottom: 16px;
                 min-width: 0;
                 max-width: 100%;
             }
             .qd-quick-grid {
                 display: grid;
-                grid-template-columns: repeat(2, minmax(0, 1fr));
-                gap: 15px 18px;
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+                gap: 10px;
                 width: 100%;
                 min-width: 0;
+                align-items: stretch;
             }
             #qd-quick-panel .qd-quick-card {
                 -webkit-appearance: none;
@@ -967,14 +972,15 @@
                 box-sizing: border-box;
                 position: relative;
                 width: 100%;
+                height: 100%;
                 min-width: 0;
-                min-height: 82px;
+                min-height: 58px;
                 display: flex;
                 flex-direction: row;
                 align-items: center;
                 justify-content: space-between;
-                gap: 14px;
-                padding: 10px 12px 10px 10px;
+                gap: 8px;
+                padding: 7px 8px 7px 7px;
                 border-radius: 999px;
                 border: 1.5px solid #D2D8E0;
                 background: linear-gradient(180deg, #FFFFFF 0%, #FBFBFD 100%);
@@ -983,7 +989,7 @@
                 cursor: pointer;
                 font-variant-numeric: tabular-nums;
                 box-shadow:
-                    0 4px 12px rgba(15, 23, 42, 0.08),
+                    0 3px 10px rgba(15, 23, 42, 0.07),
                     inset 0 1px 0 rgba(255, 255, 255, 0.96);
                 transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s ease, border-color 0.16s ease;
             }
@@ -992,13 +998,13 @@
                     transform: translateY(-2px);
                     border-color: #C81E2B;
                     box-shadow:
-                        0 10px 22px rgba(153, 27, 27, 0.14),
+                        0 8px 18px rgba(153, 27, 27, 0.14),
                         inset 0 1px 0 #FFFFFF;
                 }
             }
             #qd-quick-panel .qd-quick-card:active {
-                transform: translateY(0) scale(0.992);
-                box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
+                transform: translateY(0) scale(0.99);
+                box-shadow: 0 2px 5px rgba(15, 23, 42, 0.12);
             }
             #qd-quick-panel .qd-quick-card:focus-visible {
                 outline: 2.5px solid #1E73BE;
@@ -1007,9 +1013,10 @@
 
             /* Nút tròn đỏ dấu + trắng */
             .qd-quick-ico {
-                flex: 0 0 56px;
-                width: 56px;
-                height: 56px;
+                box-sizing: border-box;
+                flex: 0 0 clamp(34px, 2.9vw, 42px);
+                width: clamp(34px, 2.9vw, 42px);
+                height: clamp(34px, 2.9vw, 42px);
                 border-radius: 50%;
                 background: linear-gradient(135deg, #8A030A 0%, #C81018 50%, #E82329 100%);
                 color: #FFFFFF;
@@ -1017,12 +1024,12 @@
                 align-items: center;
                 justify-content: center;
                 box-shadow:
-                    0 3px 9px rgba(153, 27, 27, 0.34),
+                    0 2px 7px rgba(153, 27, 27, 0.32),
                     inset 0 1px 2px rgba(255, 255, 255, 0.28);
             }
             .qd-quick-ico svg {
-                width: 58%;
-                height: 58%;
+                width: 56%;
+                height: 56%;
                 display: block;
             }
 
@@ -1033,15 +1040,15 @@
                 display: flex;
                 flex-direction: column;
                 justify-content: center;
-                gap: 4px;
+                gap: 3px;
             }
             .qd-quick-title {
                 display: block;
                 font-family: "Barlow Condensed", "Roboto Condensed", "Arial Narrow", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-                font-size: 23px;
+                font-size: clamp(14.5px, 1.25vw, 18px);
                 font-weight: 800;
                 line-height: 1.05;
-                letter-spacing: 0.35px;
+                letter-spacing: 0.25px;
                 color: #0E1F38;
                 text-transform: uppercase;
                 white-space: nowrap;
@@ -1051,14 +1058,14 @@
             .qd-quick-line {
                 display: block;
                 width: 100%;
-                height: 2px;
+                height: 1.8px;
                 border-radius: 2px;
                 background: linear-gradient(90deg, #1E73BE 0%, #3B82F6 100%);
             }
             .qd-quick-cnt {
                 display: block;
                 font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
-                font-size: 14px;
+                font-size: clamp(10.5px, 0.85vw, 12px);
                 font-weight: 700;
                 line-height: 1.2;
                 color: #9A5E5E;
@@ -1069,17 +1076,18 @@
 
             /* Nhãn pill nền hồng cam - viền vàng - chữ xanh dương */
             .qd-quick-badge {
+                box-sizing: border-box;
                 flex: 0 0 auto;
-                min-width: 132px;
-                height: 52px;
-                padding: 0 18px;
+                min-width: clamp(64px, 5.8vw, 88px);
+                height: clamp(34px, 2.9vw, 42px);
+                padding: 0 clamp(8px, 0.85vw, 12px);
                 border-radius: 999px;
                 background: radial-gradient(ellipse at 50% 45%, #FFEADB 0%, #FBCBA8 68%, #F2B088 100%);
-                border: 3.5px solid #F7EB85;
+                border: 2.5px solid #F7EB85;
                 box-shadow:
                     0 0 0 1px rgba(212, 184, 62, 0.42),
-                    inset 0 2px 5px rgba(255, 255, 255, 0.68),
-                    inset 0 -2px 6px rgba(190, 102, 56, 0.22);
+                    inset 0 2px 4px rgba(255, 255, 255, 0.68),
+                    inset 0 -2px 5px rgba(190, 102, 56, 0.2);
                 display: inline-flex;
                 align-items: center;
                 justify-content: center;
@@ -1087,10 +1095,10 @@
             .qd-quick-val {
                 display: block;
                 font-family: "Barlow Condensed", "Roboto Condensed", "Arial Narrow", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-                font-size: 23px;
+                font-size: clamp(14.5px, 1.25vw, 18px);
                 font-weight: 800;
                 line-height: 1;
-                letter-spacing: 0.2px;
+                letter-spacing: 0.15px;
                 color: #006CB5;
                 white-space: nowrap;
                 text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
@@ -1379,88 +1387,112 @@
                 cursor: pointer;
                 transition: all 0.14s ease;
             }
-            .qd-dgtg-btn.active {
-                background: #6D28D9;
-                border-color: #6D28D9;
-                color: #FFFFFF;
-                box-shadow: 0 3px 10px rgba(109, 40, 217, 0.25);
-            }
-
-            .qd-proof-box {
-                border: 1px dashed #CBD5E1;
-                background: #FFFFFF;
-                border-radius: 8px;
-                padding: 9px 10px;
-                margin-bottom: 12px;
-            }
-            .qd-ref-table {
-                width: 100%;
-                border-collapse: collapse;
-                font-size: 12px;
-            }
-            .qd-ref-table th {
-                background: #0F172A;
-                color: #FFFFFF;
-                padding: 7px 8px;
-                text-align: left;
-                position: sticky;
-                top: 0;
-                z-index: 2;
-            }
-            .qd-ref-table td {
-                padding: 6.5px 8px;
-                border-bottom: 1px solid #E2E8F0;
-                vertical-align: middle;
-            }
-            .qd-ref-grp td {
-                background: #FEF2F2;
-                color: #8B1A1A;
-                font-weight: 800;
-                font-size: 12px;
-            }
-
-            /* Responsive Tablet & Laptop màn hình hẹp */
-            @media (max-width: 1024px) {
-                .qd-quick-grid { gap: 12px; }
+            /* Laptop màn hình vừa/nhỏ (<= 1220px): giữ 4 mục gọn trên 1 hàng, không tràn chữ */
+            @media (max-width: 1220px) {
+                .qd-quick-grid { gap: 8px; }
                 #qd-quick-panel .qd-quick-card {
-                    min-height: 70px;
-                    padding: 9px 10px 9px 9px;
-                    gap: 10px;
+                    min-height: 54px;
+                    padding: 6px 6px 6px 6px;
+                    gap: 6px;
                 }
-                .qd-quick-ico { flex-basis: 46px; width: 46px; height: 46px; }
-                .qd-quick-title { font-size: 18.5px; letter-spacing: 0.2px; }
-                .qd-quick-cnt { font-size: 12.5px; }
+                .qd-quick-ico { flex-basis: 32px; width: 32px; height: 32px; }
+                .qd-quick-title { font-size: 14.5px; letter-spacing: 0.1px; }
+                .qd-quick-cnt { font-size: 10.5px; }
                 .qd-quick-badge {
-                    min-width: 102px;
-                    height: 44px;
-                    padding: 0 13px;
-                    border-width: 3px;
+                    min-width: 58px;
+                    height: 32px;
+                    padding: 0 8px;
+                    border-width: 2px;
                 }
-                .qd-quick-val { font-size: 18.5px; }
+                .qd-quick-val { font-size: 14.5px; }
             }
 
-            /* Responsive Điện thoại */
-            @media (max-width: 768px) {
+            /* Máy tính bảng dọc (<= 900px): chuyển sang 2 hàng x 2 cột thoáng đẹp */
+            @media (max-width: 900px) {
                 .qd-quick-grid {
                     grid-template-columns: repeat(2, minmax(0, 1fr));
                     gap: 10px;
                 }
                 #qd-quick-panel .qd-quick-card {
-                    min-height: 62px;
-                    padding: 8px 9px 8px 8px;
-                    gap: 8px;
+                    min-height: 60px;
+                    padding: 7px 9px 7px 8px;
+                    gap: 9px;
                 }
-                .qd-quick-ico { flex-basis: 40px; width: 40px; height: 40px; }
-                .qd-quick-title { font-size: 16px; letter-spacing: 0.15px; }
-                .qd-quick-line { height: 1.5px; }
-                .qd-quick-cnt { font-size: 11.5px; }
+                .qd-quick-ico { flex-basis: 38px; width: 38px; height: 38px; }
+                .qd-quick-title { font-size: 17px; letter-spacing: 0.2px; }
+                .qd-quick-cnt { font-size: 12px; }
                 .qd-quick-badge {
-                    min-width: 84px;
-                    height: 40px;
-                    padding: 0 10px;
+                    min-width: 78px;
+                    height: 38px;
+                    padding: 0 11px;
                     border-width: 2.5px;
                 }
-                .qd-quick-val { font-size: 16px; }
+                .qd-quick-val { font-size: 17px; }
+            }
+
+            /* Điện thoại (<= 768px): GIỮ 2 hàng x 2 cột rõ nét
+               Hàng trên: GIỜ QUY ĐỔI | GIỜ NCKH — Hàng dưới: NGÀY NCTT | DỰ GIỜ & TG */
+            @media (max-width: 768px) {
+                #qd-quick-panel { margin-bottom: 14px; }
+                .qd-quick-grid {
+                    grid-template-columns: repeat(2, minmax(0, 1fr));
+                    gap: 8px;
+                }
+                #qd-quick-panel .qd-quick-card {
+                    display: grid;
+                    grid-template-columns: 28px minmax(0, 1fr) auto;
+                    grid-template-rows: auto 2px auto;
+                    grid-template-areas:
+                        "ico title title"
+                        "ico line  line"
+                        "cnt cnt   badge";
+                    column-gap: 7px;
+                    row-gap: 3px;
+                    align-items: center;
+                    min-height: 74px;
+                    padding: 8px 8px 8px 8px;
+                    border-radius: 18px;
+                }
+                .qd-quick-ico {
+                    grid-area: ico;
+                    align-self: center;
+                    width: 28px;
+                    height: 28px;
+                }
+                .qd-quick-mid {
+                    display: contents;
+                }
+                .qd-quick-title {
+                    grid-area: title;
+                    align-self: end;
+                    font-size: 14.5px;
+                    letter-spacing: 0.15px;
+                    line-height: 1.05;
+                }
+                .qd-quick-line {
+                    grid-area: line;
+                    align-self: start;
+                    height: 1.8px;
+                }
+                .qd-quick-cnt {
+                    grid-area: cnt;
+                    align-self: center;
+                    margin-top: 4px;
+                    font-size: 11px;
+                }
+                .qd-quick-badge {
+                    grid-area: badge;
+                    align-self: center;
+                    justify-self: end;
+                    margin-top: 4px;
+                    min-width: 56px;
+                    height: 28px;
+                    padding: 0 9px;
+                    border-width: 2px;
+                }
+                .qd-quick-val {
+                    font-size: 14px;
+                }
 
                 #qd-ctrl-row,
                 #qd-ctrl-row.no-gv-filter {
@@ -1509,50 +1541,26 @@
                 .qd-table td.qd-td-empty::before { display: none; }
             }
 
-            /* Điện thoại màn hình dọc (320px–640px): xếp 1 cột capsule đúng mẫu */
-            @media (max-width: 640px) {
-                .qd-quick-grid {
-                    grid-template-columns: minmax(0, 1fr);
-                    gap: 10px;
-                    max-width: 480px;
-                    margin: 0 auto;
-                }
-                #qd-quick-panel .qd-quick-card {
-                    min-height: 66px;
-                    padding: 9px 10px 9px 9px;
-                    gap: 11px;
-                }
-                .qd-quick-ico { flex-basis: 46px; width: 46px; height: 46px; }
-                .qd-quick-mid { gap: 3px; }
-                .qd-quick-title { font-size: 19.5px; letter-spacing: 0.25px; }
-                .qd-quick-line { height: 2px; }
-                .qd-quick-cnt { font-size: 13px; }
-                .qd-quick-badge {
-                    min-width: 98px;
-                    height: 46px;
-                    padding: 0 14px;
-                    border-width: 3px;
-                }
-                .qd-quick-val { font-size: 19px; }
-            }
-
+            /* Điện thoại màn hình rất hẹp (<= 360px): giữ nguyên 2 hàng x 2 cột, thu nhẹ viền/chữ */
             @media (max-width: 360px) {
+                .qd-quick-grid { gap: 6px; }
                 #qd-quick-panel .qd-quick-card {
-                    min-height: 58px;
-                    padding: 7px 8px 7px 7px;
-                    gap: 8px;
+                    grid-template-columns: 24px minmax(0, 1fr) auto;
+                    column-gap: 5px;
+                    min-height: 68px;
+                    padding: 7px 6px 7px 6px;
+                    border-radius: 15px;
                 }
-                .qd-quick-ico { flex-basis: 40px; width: 40px; height: 40px; }
-                .qd-quick-title { font-size: 16.5px; letter-spacing: 0.1px; }
-                .qd-quick-line { height: 1.5px; }
-                .qd-quick-cnt { font-size: 11.5px; }
+                .qd-quick-ico { width: 24px; height: 24px; }
+                .qd-quick-title { font-size: 13px; letter-spacing: 0.05px; }
+                .qd-quick-cnt { font-size: 10px; margin-top: 3px; }
                 .qd-quick-badge {
-                    min-width: 78px;
-                    height: 38px;
-                    padding: 0 9px;
-                    border-width: 2.5px;
+                    min-width: 48px;
+                    height: 25px;
+                    padding: 0 7px;
+                    margin-top: 3px;
                 }
-                .qd-quick-val { font-size: 15.5px; }
+                .qd-quick-val { font-size: 12.5px; }
             }
         `;
     }
