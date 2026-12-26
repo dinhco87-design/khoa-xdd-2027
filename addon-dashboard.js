@@ -1,6 +1,6 @@
 /**
  * =========================================================================
- * GÓI MỞ RỘNG: TRANG TỔNG QUAN ĐIỀU HÀNH (addon-dashboard.js — v4.0 FULL)
+ * GÓI MỞ RỘNG: TRANG TỔNG QUAN ĐIỀU HÀNH (addon-dashboard.js — v4.1 FULL)
  * Khoa Xây dựng Đảng — Trường Chính trị tỉnh Gia Lai (Năm công tác 2027)
  * =========================================================================
  * Thiết kế lại hoàn toàn theo chuẩn Quản trị Hành chính Tối giản:
@@ -27,7 +27,7 @@
 (function () {
     'use strict';
 
-    const VERSION_TAG = '4.0';
+    const VERSION_TAG = '4.1';
     const ADJUNCT_IDS = new Set(['GV14', 'GV15', 'GV16']);
 
     // Hệ màu hành chính trung tính & trang trọng (Executive Minimalist)
@@ -63,7 +63,7 @@
     let isAutoApprovingLogs = false;
     let isPatchingBell = false;
     let tooltipEl = null;
-
+    let lastRenderedWeekSlots = [];
     // =========================================================================
     // 1. NẠP CSS PHONG CÁCH TỐI GIẢN, PHẲNG & CHUYÊN NGHIỆP (TIỀN TỐ .dx-*)
     // =========================================================================
@@ -601,46 +601,124 @@
                 padding: 16px 0;
             }
 
-            /* Dạng danh sách ngày gọn cho điện thoại */
+            /* Bảng lưới tuần siêu gọn cho điện thoại (hiển thị trọn cả tuần, không cắt dòng) */
             .dx-wk-mobile {
                 display: none;
-                flex-direction: column;
-                gap: 8px;
-                max-height: 360px;
-                overflow-y: auto;
-            }
-            .dx-wk-day-box {
+                width: 100%;
                 border: 1px solid #E2E8F0;
                 border-radius: 8px;
                 overflow: hidden;
             }
-            .dx-wk-day-box.is-today { border-color: #7F1D1D; }
-            .dx-wk-day-hdr {
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-                padding: 6px 10px;
-                background: #F8FAFC;
-                border-bottom: 1px solid #E2E8F0;
-                font-size: 11.5px;
-                font-weight: 600;
-                color: #0F172A;
+            .dx-wm-table {
+                width: 100%;
+                table-layout: fixed;
+                border-collapse: collapse;
+                font-size: 10px;
             }
-            .dx-wk-day-box.is-today .dx-wk-day-hdr {
+            .dx-wm-table th {
+                background: #F8FAFC;
+                color: #475569;
+                font-size: 10.5px;
+                font-weight: 700;
+                text-align: center;
+                padding: 5px 4px;
+                border-bottom: 1px solid #E2E8F0;
+                border-right: 1px solid #E2E8F0;
+                line-height: 1.2;
+            }
+            .dx-wm-table th:last-child,
+            .dx-wm-table td:last-child { border-right: none; }
+            .dx-wm-table .dx-wm-day-col {
+                width: 42px;
+                vertical-align: middle;
+                text-align: center;
+                padding: 4px 2px;
+                background: #F8FAFC;
+            }
+            .dx-wm-table tbody tr {
+                border-bottom: 1px solid #E2E8F0;
+            }
+            .dx-wm-table tbody tr:last-child { border-bottom: none; }
+            .dx-wm-table tbody tr.is-today .dx-wm-day-col {
                 background: #FEF2F2;
                 color: #7F1D1D;
+                box-shadow: inset 2.5px 0 0 #7F1D1D;
             }
-            .dx-wk-day-cols {
-                display: grid;
-                grid-template-columns: repeat(2, minmax(0, 1fr));
-                gap: 6px;
-                padding: 6px 8px;
+            .dx-wm-table tbody tr.is-today td { background: #FFFCFC; }
+            .dx-wm-table td {
+                padding: 4px;
+                vertical-align: top;
+                border-right: 1px solid #E2E8F0;
+                background: #FFFFFF;
+                min-width: 0;
             }
-            .dx-wk-day-lbl {
-                font-size: 10px;
-                font-weight: 600;
+            .dx-wm-table tbody tr.is-empty-day td {
+                padding: 3px 4px;
+                vertical-align: middle;
+            }
+            .dx-wm-dname {
+                display: block;
+                font-size: 10.5px;
+                font-weight: 700;
+                color: #0F172A;
+                line-height: 1.15;
+            }
+            .dx-wm-table tbody tr.is-today .dx-wm-dname { color: #7F1D1D; }
+            .dx-wm-ddate {
+                display: block;
+                font-size: 9px;
+                font-weight: 500;
                 color: #64748B;
-                margin-bottom: 4px;
+                margin-top: 1px;
+                line-height: 1.1;
+            }
+            .dx-wm-chip {
+                -webkit-appearance: none;
+                appearance: none;
+                display: block;
+                width: 100%;
+                text-align: left;
+                font-family: inherit;
+                padding: 3px 4px;
+                margin: 0 0 3px 0;
+                border-radius: 4px;
+                background: #F8FAFC;
+                border: 1px solid #E2E8F0;
+                border-left: 2.5px solid #475569;
+                font-size: 9.8px;
+                font-weight: 600;
+                color: #0F172A;
+                line-height: 1.25;
+                letter-spacing: -0.15px;
+                word-break: break-word;
+                cursor: pointer;
+                transition: background 0.12s ease;
+            }
+            .dx-wm-chip:last-child { margin-bottom: 0; }
+            .dx-wm-chip:active { background: #E2E8F0; }
+            .dx-wm-chip.is-mine {
+                background: #FEF2F2;
+                border-color: #FECACA;
+            }
+            .dx-wm-chip.is-conflict {
+                background: #FEF2F2;
+                border-color: #FCA5A5;
+            }
+            .dx-wm-warn {
+                color: #991B1B;
+                font-weight: 800;
+            }
+            .dx-wm-empty {
+                color: #CBD5E1;
+                text-align: center;
+                font-size: 10.5px;
+                line-height: 1.2;
+            }
+            .dx-wm-hint {
+                display: none;
+                font-size: 10.5px;
+                color: #94A3B8;
+                font-style: italic;
             }
 
             .dx-wk-foot {
@@ -896,11 +974,21 @@
                 .dx-kpi-sub { font-size: 10.8px; }
 
                 .dx-wk-desktop { display: none !important; }
-                .dx-wk-mobile { display: flex !important; }
+                .dx-wk-mobile { display: block !important; }
+                .dx-wm-hint { display: inline !important; }
                 .dx-card-head { padding: 11px 13px; }
                 .dx-card-body { padding: 12px 13px; }
                 .dx-ledger th, .dx-ledger td { padding: 8px 9px; font-size: 12px; }
                 .dx-gv-cell { min-width: 150px; }
+            }
+
+            @media (max-width: 360px) {
+                .dx-wm-table .dx-wm-day-col { width: 38px; }
+                .dx-wm-chip {
+                    font-size: 9.1px;
+                    padding: 2.5px 3px;
+                    letter-spacing: -0.2px;
+                }
             }
 
             @media print {
@@ -1160,6 +1248,126 @@
             if (parent && parent !== raw) return `${parent} (tiếp theo)`;
         }
         return raw;
+    }
+
+    function fmtTinyDayCode(iso) {
+        const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+        if (!m) return '';
+        const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0);
+        const map = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+        return map[d.getDay()] || '';
+    }
+
+    // Mã hóa tên lớp ngắn gọn cho điện thoại: "TCLLCT-K6A" -> "K6A", "CCLLCT-K2" -> "CC.K2"
+    function encodeClassCode(rawName, shortCls) {
+        const base = String(shortCls || formatShortClassName(rawName) || '').trim();
+        if (!base) return 'Lớp';
+        const kMatch = base.match(/(?:^|[-–\s])K(\d+[A-Z0-9]*)(?=$|[-–\s(])/i);
+        if (kMatch) {
+            const kCode = 'K' + kMatch[1].toUpperCase();
+            if (/^CCLLCT/i.test(base)) return `CC.${kCode}`;
+            if (/^SCLLCT/i.test(base)) return `SC.${kCode}`;
+            return kCode;
+        }
+        const compact = base
+            .replace(/^lớp\s+/i, '')
+            .replace(/bồi\s*dưỡng/gi, 'BD')
+            .replace(/\([^)]*\)/g, '')
+            .replace(/\s+/g, ' ')
+            .trim();
+        return compact.length > 10 ? compact.slice(0, 9) + '…' : compact;
+    }
+
+    function extractNameTokens(rawName) {
+        const cleaned = String(rawName || '')
+            .replace(/\([^)]*\)/g, '')
+            .replace(/^\d+\.\s*/, '')
+            .replace(/\b(PGS|GS|TS|ThS|CN|GVC|GV)\b\.?\s*/gi, '')
+            .replace(/đ\/c\.?\s*/gi, '')
+            .replace(/\s+/g, ' ')
+            .trim();
+        return cleaned ? cleaned.split(' ') : [];
+    }
+
+    // Tự động rút gọn tên gọi chính ("Cơ", "Yến"...) và thêm chữ lót viết tắt nếu bị trùng tên
+    function buildShortLecturerMap(entries, staffRows) {
+        const pureToTokens = {};
+        const addName = (raw) => {
+            if (!raw || /tự nghiên cứu|phòng qlđt|ban coi thi/i.test(String(raw))) return;
+            const tokens = extractNameTokens(raw);
+            if (!tokens.length) return;
+            const pure = tokens.join(' ').toLowerCase();
+            if (!pureToTokens[pure]) pureToTokens[pure] = tokens;
+        };
+        (Array.isArray(staffRows) ? staffRows : []).forEach(r => addName(r && r.name));
+        (Array.isArray(entries) ? entries : []).forEach(e => addName(e && e.gvDisplay));
+
+        const givenBuckets = {};
+        Object.keys(pureToTokens).forEach(pure => {
+            const tokens = pureToTokens[pure];
+            const gKey = tokens[tokens.length - 1].toLowerCase();
+            if (!givenBuckets[gKey]) givenBuckets[gKey] = [];
+            givenBuckets[gKey].push(pure);
+        });
+
+        const shortMap = {};
+        Object.keys(givenBuckets).forEach(gKey => {
+            const list = givenBuckets[gKey];
+            if (list.length === 1) {
+                const t = pureToTokens[list[0]];
+                shortMap[list[0]] = t[t.length - 1];
+            } else {
+                const midMap = {};
+                list.forEach(pure => {
+                    const t = pureToTokens[pure];
+                    const midInit = t.length >= 2 ? t[t.length - 2].charAt(0).toUpperCase() : '';
+                    const key = midInit + '.' + t[t.length - 1];
+                    if (!midMap[key]) midMap[key] = [];
+                    midMap[key].push(pure);
+                });
+                Object.keys(midMap).forEach(key => {
+                    if (midMap[key].length === 1) {
+                        shortMap[midMap[key][0]] = key;
+                    } else {
+                        midMap[key].forEach(pure => {
+                            const t = pureToTokens[pure];
+                            const famInit = t[0] ? t[0].charAt(0).toUpperCase() : '';
+                            shortMap[pure] = `${famInit}.${key}`;
+                        });
+                    }
+                });
+            }
+        });
+        return shortMap;
+    }
+
+    function encodeShortLecturerName(gvDisplay, shortMap) {
+        const raw = String(gvDisplay || '').trim();
+        if (!raw || raw === '—' || /tự nghiên cứu/i.test(raw)) return '';
+        if (/phòng qlđt/i.test(raw)) return 'QLĐT';
+        if (/ban coi thi/i.test(raw)) return 'Coi thi';
+        const tokens = extractNameTokens(raw);
+        if (!tokens.length) return '';
+        const pure = tokens.join(' ').toLowerCase();
+        return (shortMap && shortMap[pure]) ? shortMap[pure] : tokens[tokens.length - 1];
+    }
+
+    // Mã hóa 1 ô lịch tuần điện thoại: "K6A-B.II.Bài 7, Cơ" / "K5B-B.II.Bài 5, Yến"
+    function encodeMobileSlotText(e, isHead, shortMap) {
+        const cls = encodeClassCode(e.fullClassName, e.shortCls);
+        const hp = String(e.displayHp || '').trim();
+        const les = String(e.shortLesson || 'Buổi').replace(/\s+\(tt\)$/i, '(tt)');
+        const headCode = `${cls}-${hp ? hp + '.' : ''}${les}`;
+
+        if (isHead) {
+            const gvShort = encodeShortLecturerName(e.gvDisplay, shortMap);
+            return gvShort ? `${headCode}, ${gvShort}` : headCode;
+        }
+        // Chế độ cá nhân: thay tên mình bằng mã phòng/cơ sở gọn để tiện xem nhanh
+        const roomShort = e.room
+            ? String(e.room).replace(/giảng\s*đường\s*/gi, 'GĐ').replace(/\s+/g, '')
+            : (String(e.campusTag || '').includes('LTT') ? 'LTT' : (String(e.campusTag || '').includes('TBH') ? 'TBH' : ''));
+        return roomShort ? `${headCode}, ${roomShort}` : headCode;
     }
 
     function ensureDashWeekMonday(m) {
@@ -1538,33 +1746,48 @@
             </div>
         `;
 
+        const shortGvMap = buildShortLecturerMap(allEntries, m.staffRows);
+        lastRenderedWeekSlots = weekEntries;
+
+        const renderMobileChipHTML = (e) => {
+            const accent = getHpAccentColor(e.displayHp);
+            const encoded = encodeMobileSlotText(e, isHead, shortGvMap);
+            const slotIdx = lastRenderedWeekSlots.indexOf(e);
+            const clsList = ['dx-wm-chip'];
+            if (isHead && e.isMine) clsList.push('is-mine');
+            if (e.hasConflict) clsList.push('is-conflict');
+            return `<button type="button" class="${clsList.join(' ')}" style="border-left-color:${accent};" onclick="dashOpenMobileSlot(${slotIdx})">${esc(encoded)}${e.hasConflict ? ' <span class="dx-wm-warn">!</span>' : ''}</button>`;
+        };
+
         const mobileHTML = `
             <div class="dx-wk-mobile">
-                ${weekDays.map(d => {
-                    const sang = weekEntries.filter(e => e.date === d && e.session === 'S');
-                    const chieu = weekEntries.filter(e => e.date === d && e.session === 'C');
-                    const cnt = sang.length + chieu.length;
-                    return `
-                        <div class="dx-wk-day-box ${d === todayISO ? 'is-today' : ''}">
-                            <div class="dx-wk-day-hdr">
-                                <span>${esc(fmtShortDayWord(d))}, ${esc(fmtDdMmYyyy(d))}</span>
-                                <span style="font-size:10.5px; color:#64748B;">${cnt} buổi</span>
-                            </div>
-                            ${cnt ? `
-                                <div class="dx-wk-day-cols">
-                                    <div>
-                                        <div class="dx-wk-day-lbl">Sáng</div>
-                                        ${sang.length ? sang.map(renderSlotHTML).join('') : '<span style="color:#CBD5E1; font-size:11px;">—</span>'}
-                                    </div>
-                                    <div>
-                                        <div class="dx-wk-day-lbl">Chiều</div>
-                                        ${chieu.length ? chieu.map(renderSlotHTML).join('') : '<span style="color:#CBD5E1; font-size:11px;">—</span>'}
-                                    </div>
-                                </div>
-                            ` : '<div style="padding:6px 10px; font-size:11px; color:#94A3B8;">Không có buổi giảng</div>'}
-                        </div>
-                    `;
-                }).join('')}
+                <table class="dx-wm-table">
+                    <thead>
+                        <tr>
+                            <th class="dx-wm-day-col">Thứ</th>
+                            <th>Sáng</th>
+                            <th>Chiều</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${weekDays.map(d => {
+                            const sang = weekEntries.filter(e => e.date === d && e.session === 'S');
+                            const chieu = weekEntries.filter(e => e.date === d && e.session === 'C');
+                            const isToday = d === todayISO;
+                            const isEmpty = !sang.length && !chieu.length;
+                            return `
+                                <tr class="${isToday ? 'is-today' : ''} ${isEmpty ? 'is-empty-day' : ''}">
+                                    <th class="dx-wm-day-col">
+                                        <span class="dx-wm-dname">${esc(fmtTinyDayCode(d))}</span>
+                                        <span class="dx-wm-ddate">${esc(fmtDdMm(d))}</span>
+                                    </th>
+                                    <td>${sang.length ? sang.map(renderMobileChipHTML).join('') : '<div class="dx-wm-empty">—</div>'}</td>
+                                    <td>${chieu.length ? chieu.map(renderMobileChipHTML).join('') : '<div class="dx-wm-empty">—</div>'}</td>
+                                </tr>
+                            `;
+                        }).join('')}
+                    </tbody>
+                </table>
             </div>
         `;
 
@@ -1601,6 +1824,7 @@
                     ${mobileHTML}
                     <div class="dx-wk-foot">
                         <div class="dx-wk-legend">${legendItems}</div>
+                        <span class="dx-wm-hint">Chạm ô để xem chi tiết</span>
                         <button type="button" class="dx-text-link" onclick="switchTab('schedule'); if(typeof setSchedViewFromDropdown==='function') setSchedViewFromDropdown('${targetView}'); else if(typeof setSchedView==='function') setSchedView('${targetView}');">Xem toàn bộ lịch →</button>
                     </div>
                 </div>
@@ -2376,6 +2600,48 @@
         if (schedId && typeof window.setSchedViewFromDropdown === 'function') window.setSchedViewFromDropdown('list');
     }
 
+    // Chạm 1 ô mã hóa trên điện thoại sẽ mở bottom sheet xem đầy đủ bài giảng, phòng học & nút mở lịch
+    function dashOpenMobileSlot(slotIdx) {
+        const e = lastRenderedWeekSlots[Number(slotIdx)];
+        if (!e) return;
+        const APP = window.KHOA_APP;
+        if (!APP || typeof APP.openModal !== 'function') {
+            if (e.schedId) dashOpenScheduleFromWeek(e.schedId);
+            return;
+        }
+        const esc = APP.esc;
+        const mBox = document.querySelector('#app-modal .modal-box');
+        if (mBox) mBox.classList.remove('lg-modal-wide', 'qd-modal-wide');
+
+        const sessTxt = e.session === 'C' ? 'Chiều' : 'Sáng';
+        const statusCls = getStatusClass(e.status);
+        const targetView = isHeadOverviewScope(APP, APP.getCurrentUser()) ? 'week' : 'my';
+        const openBtn = e.schedId
+            ? `<button type="button" class="btn btn-primary" style="width:100%;" onclick="if(window.KHOA_APP&&KHOA_APP.closeModal) KHOA_APP.closeModal(); dashOpenScheduleFromWeek('${esc(e.schedId)}')">Mở phiếu Lịch giảng →</button>`
+            : `<button type="button" class="btn btn-primary" style="width:100%;" onclick="if(window.KHOA_APP&&KHOA_APP.closeModal) KHOA_APP.closeModal(); switchTab('schedule'); if(typeof setSchedViewFromDropdown==='function') setSchedViewFromDropdown('${targetView}'); else if(typeof setSchedView==='function') setSchedView('${targetView}');">Xem toàn bộ lịch →</button>`;
+
+        APP.openModal(`${fmtShortDayWord(e.date)}, ${fmtDdMmYyyy(e.date)} · ${sessTxt}`, `
+            <div style="display:flex; flex-direction:column; gap:10px; font-size:13px; color:#1E293B; line-height:1.5;">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+                    <strong style="font-size:15px; color:#0F172A;">Lớp ${esc(e.fullClassName || e.shortCls)}</strong>
+                    <span class="dx-status ${statusCls}">${esc(e.status)}</span>
+                </div>
+                <div style="padding:9px 11px; border-radius:8px; background:#F8FAFC; border:1px solid #E2E8F0; border-left:3px solid ${getHpAccentColor(e.displayHp)};">
+                    <div style="font-size:11.5px; font-weight:700; color:#64748B; margin-bottom:2px;">Học phần ${esc(e.displayHp)}${e.hours ? ' · ' + esc(e.hours) + ' tiết' : ''}</div>
+                    <div style="font-weight:700; color:#7F1D1D;">${esc(e.fullLesson)}</div>
+                </div>
+                <div style="display:grid; grid-template-columns:92px 1fr; gap:5px 8px; font-size:12.5px;">
+                    <span style="color:#64748B; font-weight:600;">Giảng viên:</span>
+                    <strong>${esc(e.gvDisplay)}</strong>
+                    <span style="color:#64748B; font-weight:600;">Địa điểm:</span>
+                    <span>${esc(e.campusTag)}${e.room ? ' · ' + esc(e.room) : ''}</span>
+                </div>
+                ${e.hasConflict ? `<div style="padding:8px 10px; border-radius:7px; background:#FEF2F2; border:1px solid #FECACA; color:#991B1B; font-size:12px; font-weight:600;">Cảnh báo: ${esc(e.conflictText || 'Trùng buổi giảng')}</div>` : ''}
+                <div style="margin-top:4px;">${openBtn}</div>
+            </div>
+        `);
+    }
+
     function dashToggleDemo() {
         isDemoMode = !isDemoMode;
         dashWeekMondayISO = '';
@@ -2429,6 +2695,7 @@
             dashShiftWeek,
             dashJumpWeek,
             dashOpenScheduleFromWeek,
+            dashOpenMobileSlot,
             renderDashboard
         });
 
