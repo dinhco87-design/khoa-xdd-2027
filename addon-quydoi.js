@@ -1,33 +1,28 @@
 /**
  * =========================================================================
- * GÓI MỞ RỘNG: GIỜ QUY ĐỔI QCCTNB 2026 & THIẾT KẾ LẠI TRANG TỰ NHẬP
- *              (addon-quydoi.js — v4.2 FULL)
+ * GÓI MỞ RỘNG: GIỜ QUY ĐỔI QCCTNB 2026 & GIAO DIỆN TỰ NHẬP TỐI GIẢN POS
+ *              (addon-quydoi.js — v4.3 FULL)
  * Trường Chính trị tỉnh Gia Lai — Khoa Xây dựng Đảng (Năm công tác 2027)
  * =========================================================================
  * Căn cứ: "DANH MỤC GIỜ QUY ĐỔI (Theo Quy chế chi tiêu nội bộ năm 2026)"
  *         (tệp Quy định giờ quy đổi của TCT Gia Lai.pdf — đủ 11 nhóm nhiệm vụ)
  *
- * Tổng hợp nâng cấp v4.2 FULL (sạch cú pháp 100%, không rút gọn):
- *   1. Xóa sạch khối chú thích hở & vỏ bọc `(function () {` lặp đôi ở đầu tệp
- *      (nguyên nhân chính gây SyntaxError ở bản v4.0/v4.1 khiến tệp ngừng chạy).
- *   2. Khắc phục vòng lặp MutationObserver khi sắp xếp/lọc bảng nhật ký
- *      (chỉ sắp xếp DOM khi thứ tự thay đổi & dùng takeRecords() bỏ mutation nội bộ).
- *   3. Tích hợp đầy đủ 11 nhóm nhiệm vụ / 42 dòng định mức QCCTNB 2026
- *      (Chấm thi HP/TN 0,2 = 5 bài/tiết; Thu hoạch NCTT 0,25 = 4 bài/tiết;
- *      CNL GVC 43,5 / GV 40,5; BQL lớp BD <4 tuần; HĐ/Ban TN, TS, KL...;
- *      2 ô trống Trưởng ban/Ủy viên Ban đề thi TN mở tự nhập định mức).
- *   4. TẮT TRIỆT ĐỂ chế độ chờ Trưởng Khoa duyệt giờ tự nhập cá nhân
- *      (mọi bản ghi tự lưu "Đã duyệt" / "✓ Đã ghi nhận" & ẩn khỏi Chuông 🔔;
- *      giữ nguyên duyệt Lịch giảng và Yêu cầu Quên mật khẩu).
- *   5. Giao diện trang TỰ NHẬP GIỜ CÁ NHÂN đồng bộ Dashboard: 4 thẻ kê khai
- *      nhanh 1 chạm, 5 thẻ KPI, 4 cụm QCCTNB 2026, 5 tab lọc + tìm kiếm tức thì
- *      và tự chuyển dạng thẻ dọc gọn đẹp trên điện thoại.
+ * Tổng hợp nâng cấp v4.3:
+ *   1. Tinh giản tối đa trang TỰ NHẬP theo phong cách phần mềm bán hàng (POS):
+ *      - Ẩn toàn bộ dải thông báo xanh, 5 ô KPI rời, khung phân rã 4 cụm,
+ *        dải định mức vàng và nút "+ Tự nhập đầu việc" trùng lặp.
+ *      - Chỉ giữ 4 ô hạng mục lớn xếp lưới 2×2 thoáng sạch (kèm con số tổng
+ *        nhỏ gọn ngay trên từng ô: Quy đổi, NCKH, NCTT, Dự giờ & Thao giảng).
+ *      - Gập gọn bảng lịch sử vào 1 thanh duy nhất "Lịch sử đã nhập (N) ▾"
+ *        (mặc định ẩn; bấm mới mở ra xem, lọc, sửa, xóa).
+ *   2. Giữ nguyên 100% logic v4.2: đủ 11 nhóm / 42 dòng định mức QCCTNB 2026,
+ *      tắt duyệt giờ tự nhập cho Trưởng Khoa, xem trước tệp & chống lặp observer.
  * =========================================================================
  */
 (function () {
     'use strict';
 
-    const VERSION_TAG = '4.2';
+    const VERSION_TAG = '4.3';
 
     // Mã 3 giảng viên kiêm giảng tách khỏi nhóm 13 GV cơ hữu Khoa XDĐ
     const ADJUNCT_IDS = new Set(['GV14', 'GV15', 'GV16']);
@@ -471,7 +466,8 @@
     let activeMainCategory = 'ALL'; // 'ALL' | 'CONVERT' | 'NCKH' | 'NCTT' | 'DGTG'
     let searchQuery = '';
     let sortMode = 'date_desc';     // 'date_desc' | 'date_asc' | 'qty_desc'
-    let showQdBreakdown = true;
+    let showQdBreakdown = false;
+    let showLogsHistory = false;    // Ẩn mặc định lịch sử để chỉ hiển thị gọn 4 hạng mục
     let pendingForceGroup = null;
     let isAutoApproving = false;
     let isPatchingBell = false;
@@ -491,128 +487,123 @@
             document.head.appendChild(style);
         }
         style.textContent = `
-            /* Nền kem ngà đồng bộ Dashboard khi mở trang TỰ NHẬP */
+            /* =================================================
+               GIAO DIỆN TỐI GIẢN POS — CHỈ GIỮ 4 HẠNG MỤC CHÍNH
+               ================================================= */
             #shell-scroll.logs-cream-bg {
-                background: #FAF6EE !important;
+                background: #F7F6F2 !important;
             }
             #tab-logs.active {
-                background: #FAF6EE;
+                background: #F7F6F2;
+            }
+            #tab-logs .section-head,
+            #qd-quick-hub,
+            #qd-history-toggle-bar,
+            #tab-logs .qd-table-panel {
+                width: 100%;
+                max-width: 920px;
+                margin-left: auto;
+                margin-right: auto;
+                box-sizing: border-box;
             }
             #tab-logs .section-head {
-                margin-bottom: 12px;
+                margin-top: 4px;
+                margin-bottom: 18px;
                 align-items: center;
+                gap: 10px;
             }
             #tab-logs .section-title {
                 display: flex;
-                flex-wrap: wrap;
                 align-items: center;
                 gap: 8px;
                 font-size: 21px;
-                color: #1E1B18;
-                letter-spacing: 0.2px;
-            }
-            .qd-auto-pill {
-                display: inline-flex;
-                align-items: center;
-                gap: 4px;
-                padding: 3px 9px;
-                border-radius: 999px;
-                background: #ECFDF5;
-                border: 1px solid #6EE7B7;
-                color: #047857;
-                font-size: 10.5px;
                 font-weight: 800;
-                letter-spacing: 0.2px;
-                text-transform: uppercase;
+                color: #111827;
+                letter-spacing: -0.2px;
             }
             #tab-logs .section-sub {
-                color: #6B6258;
+                font-size: 12.8px;
+                color: #64748B;
                 margin-top: 3px;
             }
             #tab-logs .qd-head-toolbar {
                 display: flex;
-                flex-wrap: wrap;
                 align-items: center;
                 gap: 7px;
             }
-
-            /* Dải thông báo tự động hóa (tắt chế độ chờ Trưởng Khoa duyệt) */
-            .qd-info-banner {
-                display: flex;
-                align-items: flex-start;
-                gap: 10px;
-                padding: 10px 14px;
-                margin-bottom: 14px;
-                border-radius: 12px;
-                background: linear-gradient(135deg, #ECFDF5 0%, #F0FDF4 100%);
-                border: 1px solid #A7F3D0;
-                border-left: 4px solid #059669;
-                color: #065F46;
-                font-size: 12.2px;
-                line-height: 1.48;
-                box-shadow: 0 2px 8px rgba(5, 150, 105, 0.06);
+            /* Ẩn nút "+ Tự nhập đầu việc" trùng lặp vì 4 ô lớn là lối nhập chính */
+            #tab-logs .qd-head-toolbar > .btn-primary {
+                display: none !important;
             }
-            .qd-info-banner-ico {
-                width: 26px;
-                height: 26px;
-                border-radius: 8px;
-                background: #D1FAE5;
-                color: #047857;
-                display: inline-flex;
-                align-items: center;
-                justify-content: center;
-                flex-shrink: 0;
-                margin-top: 1px;
+            /* Hai nút phụ tinh tế dạng outline nhẹ */
+            #tab-logs .qd-head-toolbar #btn-qd-head-ref,
+            #tab-logs .qd-head-toolbar #btn-qd-head-xls {
+                background: #FFFFFF;
+                border: 1px solid #DFD9CE;
+                color: #334155;
+                font-size: 12px;
+                font-weight: 600;
+                padding: 6.5px 12px;
+                border-radius: 9px;
+                box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+                transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+            }
+            #tab-logs .qd-head-toolbar #btn-qd-head-ref:hover,
+            #tab-logs .qd-head-toolbar #btn-qd-head-xls:hover {
+                border-color: #94A3B8;
+                color: #0F172A;
+                background: #FAF9F6;
+            }
+
+            /* Ẩn hoàn toàn các khối gây rối: banner xanh, 5 KPI rời, phân rã 4 cụm, dải định mức */
+            #tab-logs .qd-info-banner,
+            #tab-logs .qd-auto-pill,
+            #tab-logs #qd-summary-panel {
+                display: none !important;
             }
 
             /* -------------------------------------------------
-               KHU VỰC 1: 4 THẺ KÊ KHAI NHANH 1 CHẠM
+               LƯỚI 2×2 — 4 HẠNG MỤC NHẬP CHUẨN POS HIỆN ĐẠI
                ------------------------------------------------- */
             .qd-quick-hub {
-                margin-bottom: 14px;
-            }
-            .qd-quick-label {
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-                gap: 8px;
-                font-size: 11px;
-                font-weight: 800;
-                text-transform: uppercase;
-                letter-spacing: 0.45px;
-                color: #6B6258;
-                margin-bottom: 7px;
+                margin-bottom: 18px;
             }
             .qd-quick-grid {
                 display: grid;
-                grid-template-columns: repeat(4, minmax(0, 1fr));
-                gap: 11px;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 15px;
             }
             .qd-quick-card {
                 position: relative;
-                display: flex;
+                display: grid;
+                grid-template-columns: 54px minmax(0, 1fr) auto;
                 align-items: center;
-                gap: 10px;
-                padding: 11px 13px;
-                border-radius: 13px;
+                gap: 16px;
+                padding: 22px 24px;
+                border-radius: 16px;
                 background: #FFFFFF;
-                border: 1px solid #ECE5D8;
-                border-left: 4px solid var(--qc-color, #8B1A1A);
+                border: 1.5px solid #EAE5DC;
                 text-align: left;
                 cursor: pointer;
                 min-width: 0;
-                box-shadow: 0 2px 10px rgba(80, 55, 25, 0.045);
-                transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+                box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03), 0 1px 2px rgba(15, 23, 42, 0.02);
+                transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+                            box-shadow 0.16s ease,
+                            border-color 0.16s ease;
             }
             .qd-quick-card:hover {
                 transform: translateY(-2px);
                 border-color: var(--qc-color, #8B1A1A);
-                box-shadow: 0 8px 18px rgba(80, 55, 25, 0.1);
+                box-shadow: 0 12px 28px -12px rgba(15, 23, 42, 0.16);
+            }
+            .qd-quick-card:active {
+                transform: translateY(0);
+                box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
             }
             .qd-quick-ico {
-                width: 38px;
-                height: 38px;
-                border-radius: 11px;
+                width: 54px;
+                height: 54px;
+                border-radius: 14px;
                 background: var(--qc-bg, #FEF2F2);
                 color: var(--qc-color, #8B1A1A);
                 display: inline-flex;
@@ -620,232 +611,155 @@
                 justify-content: center;
                 flex-shrink: 0;
             }
+            .qd-quick-ico svg {
+                width: 24px;
+                height: 24px;
+            }
             .qd-quick-info {
-                flex: 1;
+                display: flex;
+                flex-direction: column;
+                gap: 4px;
                 min-width: 0;
             }
             .qd-quick-title {
-                font-size: 12.8px;
+                display: block;
+                font-size: 16px;
                 font-weight: 800;
-                color: #0F172A;
+                color: #111827;
                 line-height: 1.25;
-                white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
+                letter-spacing: -0.15px;
             }
             .qd-quick-sub {
-                font-size: 11px;
+                display: block;
+                font-size: 12.5px;
                 color: #64748B;
-                margin-top: 2px;
+                line-height: 1.35;
                 white-space: nowrap;
                 overflow: hidden;
                 text-overflow: ellipsis;
             }
-            .qd-quick-plus {
-                width: 24px;
-                height: 24px;
-                border-radius: 50%;
+            .qd-pos-meta {
+                display: inline-flex;
+                align-items: center;
+                gap: 10px;
+                flex-shrink: 0;
+            }
+            .qd-pos-val {
+                display: inline-flex;
+                align-items: center;
+                padding: 4px 10px;
+                border-radius: 999px;
                 background: var(--qc-bg, #FEF2F2);
                 color: var(--qc-color, #8B1A1A);
-                font-size: 15px;
-                font-weight: 900;
+                font-size: 12.5px;
+                font-weight: 800;
+                font-variant-numeric: tabular-nums;
+                white-space: nowrap;
+            }
+            .qd-quick-plus {
+                width: 34px;
+                height: 34px;
+                border-radius: 50%;
+                background: #F4F3EF;
+                color: #475569;
+                font-size: 19px;
+                font-weight: 700;
+                line-height: 1;
                 display: inline-flex;
                 align-items: center;
                 justify-content: center;
                 flex-shrink: 0;
+                transition: background 0.15s ease, color 0.15s ease;
+            }
+            .qd-quick-card:hover .qd-quick-plus {
+                background: var(--qc-color, #8B1A1A);
+                color: #FFFFFF;
             }
 
             /* -------------------------------------------------
-               KHU VỰC 2: 5 THẺ KPI TỔNG HỢP + 4 CỤM QCCTNB 2026
+               THANH GẬP GỌN "LỊCH SỬ ĐÃ NHẬP" (MẶC ĐỊNH ĐÓNG)
                ------------------------------------------------- */
-            .qd-summary-panel {
-                margin-bottom: 14px;
-            }
-            .qd-kpi-cards {
-                display: grid;
-                grid-template-columns: repeat(5, minmax(0, 1fr));
-                gap: 11px;
-                margin-bottom: 10px;
-            }
-            .qd-kpi-card {
-                position: relative;
-                overflow: hidden;
-                background: #FFFFFF;
-                border: 1px solid #ECE5D8;
-                border-top: 3.5px solid var(--kp-color, #8B1A1A);
+            .qd-history-bar {
+                width: 100%;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 10px;
+                padding: 12px 18px;
+                margin-bottom: 12px;
                 border-radius: 13px;
-                padding: 12px 13px 11px;
-                cursor: pointer;
-                min-width: 0;
-                box-shadow: 0 2px 10px rgba(80, 55, 25, 0.05);
-                transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
-            }
-            .qd-kpi-card:hover {
-                transform: translateY(-2px);
-                box-shadow: 0 7px 16px rgba(80, 55, 25, 0.09);
-            }
-            .qd-kpi-card.is-active {
-                background: #FFFDF7;
-                border-color: var(--kp-color, #8B1A1A);
-                box-shadow: 0 0 0 2px var(--kp-ring, rgba(139, 26, 26, 0.22)), 0 6px 14px rgba(80, 55, 25, 0.08);
-            }
-            .qd-kpi-top {
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-                gap: 6px;
-                margin-bottom: 5px;
-            }
-            .qd-kpi-lbl {
-                font-size: 10.2px;
-                font-weight: 800;
-                text-transform: uppercase;
-                letter-spacing: 0.3px;
-                color: #475569;
-                line-height: 1.25;
-            }
-            .qd-kpi-dot {
-                width: 9px;
-                height: 9px;
-                border-radius: 50%;
-                background: var(--kp-color, #8B1A1A);
-                flex-shrink: 0;
-            }
-            .qd-kpi-val {
-                font-size: 22px;
-                font-weight: 800;
-                color: var(--kp-color, #0F172A);
-                line-height: 1.15;
-                font-variant-numeric: tabular-nums;
-                white-space: nowrap;
-            }
-            .qd-kpi-sub {
-                font-size: 10.8px;
-                color: #64748B;
-                margin-top: 3px;
-                white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
-            }
-
-            /* Dải thu gọn 4 cụm chi tiết QCCTNB 2026 */
-            .qd-breakdown-card {
                 background: #FFFFFF;
-                border: 1px solid #ECE5D8;
-                border-radius: 12px;
-                overflow: hidden;
-                box-shadow: 0 2px 8px rgba(80, 55, 25, 0.04);
+                border: 1px solid #EAE5DC;
+                color: #334155;
+                font-size: 13px;
+                font-weight: 700;
+                cursor: pointer;
+                box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+                transition: border-color 0.14s ease, background 0.14s ease;
             }
-            .qd-breakdown-head {
-                display: flex;
-                flex-wrap: wrap;
+            .qd-history-bar:hover {
+                border-color: #CBD5E1;
+                background: #FCFCFA;
+            }
+            .qd-history-left {
+                display: inline-flex;
                 align-items: center;
-                justify-content: space-between;
                 gap: 8px;
-                padding: 8px 13px;
-                background: #FAF6EE;
-                border-bottom: 1px solid #EDE5D7;
-                font-size: 12px;
             }
-            .qd-breakdown-title {
-                font-weight: 800;
+            .qd-history-title {
                 color: #1E293B;
+                font-weight: 700;
+            }
+            .qd-history-cnt {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                min-width: 22px;
+                height: 20px;
+                padding: 0 7px;
+                border-radius: 999px;
+                background: #F1EFEA;
+                color: #475569;
+                font-size: 11px;
+                font-weight: 800;
+                font-variant-numeric: tabular-nums;
+            }
+            .qd-history-right {
                 display: inline-flex;
                 align-items: center;
                 gap: 6px;
-            }
-            .qd-breakdown-toggle {
-                border: 1px solid #DFD4BE;
-                background: #FFFFFF;
-                color: #8B1A1A;
-                border-radius: 999px;
-                padding: 2.5px 9px;
-                font-size: 11px;
-                font-weight: 700;
-                cursor: pointer;
-            }
-            .qd-breakdown-body {
-                display: grid;
-                grid-template-columns: repeat(4, minmax(0, 1fr));
-                border-bottom: 1px solid #F1ECE2;
-            }
-            .qd-cluster-cell {
-                padding: 9px 12px;
-                border-right: 1px solid #F1ECE2;
-                cursor: pointer;
-                transition: background 0.14s ease;
-                min-width: 0;
-            }
-            .qd-cluster-cell:last-child { border-right: none; }
-            .qd-cluster-cell:hover { background: #FEF2F2; }
-            .qd-cluster-cell.is-active {
-                background: #FEF3C7;
-                box-shadow: inset 0 -3px 0 #8B1A1A;
-            }
-            .qd-cluster-lbl {
-                font-size: 10.5px;
-                font-weight: 700;
-                color: #475569;
-                white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
-            }
-            .qd-cluster-val {
-                font-size: 16px;
-                font-weight: 800;
-                color: #0F172A;
-                margin-top: 2px;
-                font-variant-numeric: tabular-nums;
-            }
-            .qd-cluster-sub {
-                font-size: 10.3px;
+                font-size: 12px;
+                font-weight: 600;
                 color: #64748B;
-                white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
             }
-            .qd-rate-strip {
-                display: flex;
-                flex-wrap: wrap;
-                align-items: center;
-                justify-content: space-between;
-                gap: 6px 12px;
-                padding: 6.5px 13px;
-                background: #FFFBEB;
-                font-size: 11px;
-                color: #78350F;
-            }
-            .qd-rate-chips {
-                display: flex;
-                flex-wrap: wrap;
-                align-items: center;
-                gap: 5px;
-            }
-            .qd-rate-chip {
+            .qd-history-chev {
                 display: inline-block;
-                padding: 1.5px 7px;
-                border-radius: 6px;
-                background: rgba(255, 255, 255, 0.8);
-                border: 1px solid #FDE68A;
-                font-size: 10.5px;
-                font-weight: 700;
-                color: #92400E;
+                font-size: 12px;
+                transition: transform 0.18s ease;
+            }
+            .qd-history-bar.is-open .qd-history-chev {
+                transform: rotate(180deg);
             }
 
             /* -------------------------------------------------
-               KHU VỰC 3: BẢNG NHẬT KÝ & THANH LỌC HỢP NHẤT
+               BẢNG NHẬT KÝ (CHỈ HIỂN THỊ KHI NGƯỜI DÙNG BẤM MỞ)
                ------------------------------------------------- */
             #tab-logs .qd-table-panel {
-                border: 1px solid #ECE5D8;
+                display: none;
+                border: 1px solid #EAE5DC;
                 border-radius: 14px;
-                box-shadow: 0 3px 14px rgba(80, 55, 25, 0.055);
+                box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
                 overflow: hidden;
                 background: #FFFFFF;
+                margin-bottom: 18px;
+            }
+            #tab-logs .qd-table-panel.is-open {
+                display: block;
             }
             .qd-filter-bar {
-                padding: 11px 14px;
+                padding: 12px 14px;
                 background: #FFFFFF;
-                border-bottom: 1px solid #ECE5D8;
+                border-bottom: 1px solid #EFECE6;
                 display: flex;
                 flex-direction: column;
                 gap: 10px;
@@ -867,10 +781,10 @@
                 display: inline-flex;
                 align-items: center;
                 gap: 5px;
-                padding: 6px 11px;
+                padding: 5.5px 11px;
                 border-radius: 999px;
-                border: 1px solid #E2D9C8;
-                background: #FAF6EE;
+                border: 1px solid #E5E0D6;
+                background: #F8F7F4;
                 color: #475569;
                 font-size: 11.8px;
                 font-weight: 700;
@@ -886,7 +800,6 @@
                 background: #8B1A1A;
                 border-color: #8B1A1A;
                 color: #FFFFFF;
-                box-shadow: 0 2px 7px rgba(139, 26, 26, 0.25);
             }
             .qd-tab-cnt {
                 display: inline-block;
@@ -903,7 +816,7 @@
             }
             .qd-row-stat {
                 font-size: 11.5px;
-                font-weight: 700;
+                font-weight: 600;
                 color: #64748B;
                 white-space: nowrap;
             }
@@ -931,7 +844,7 @@
                 padding: 6.5px 10px 6.5px 30px;
                 font-size: 12.5px;
                 border-radius: 8px;
-                border-color: #CBD5E1;
+                border-color: #E2E8F0;
                 background: #F8FAFC;
             }
             #qd-search-input:focus {
@@ -942,34 +855,34 @@
             #qd-filter-bar #log-filter-group,
             #qd-sort-select {
                 width: auto !important;
-                max-width: 220px;
+                max-width: 210px;
                 padding: 6.5px 10px;
                 font-size: 12.2px;
                 border-radius: 8px;
-                border-color: #CBD5E1;
+                border-color: #E2E8F0;
                 background: #FFFFFF;
             }
 
-            /* Bảng dữ liệu khoa học */
+            /* Bảng dữ liệu sạch thoáng */
             #tab-logs .qd-table-panel .data-table th {
-                background: #F4EFE6;
-                color: #1E293B;
-                font-size: 11px;
-                font-weight: 800;
+                background: #F8F7F4;
+                color: #475569;
+                font-size: 10.8px;
+                font-weight: 700;
                 text-transform: uppercase;
                 letter-spacing: 0.3px;
-                border-bottom: 1.5px solid #DFD4BE;
+                border-bottom: 1px solid #E8E3D9;
                 padding: 10px 10px;
             }
             #tab-logs .qd-table-panel .data-table tbody tr {
                 transition: background 0.12s ease;
             }
             #tab-logs .qd-table-panel .data-table tbody tr:hover {
-                background: #FCF9F2;
+                background: #FAF9F6;
             }
             #tab-logs .qd-table-panel .data-table td {
                 padding: 10px 10px;
-                border-bottom: 1px solid #F1ECE2;
+                border-bottom: 1px solid #F1EFEA;
                 vertical-align: top;
                 font-size: 12.4px;
             }
@@ -991,7 +904,7 @@
                 padding: 2.5px 8px;
                 border-radius: 999px;
                 font-size: 10.8px;
-                font-weight: 800;
+                font-weight: 700;
                 background: #ECFDF5;
                 color: #047857;
                 border: 1px solid #A7F3D0;
@@ -1325,49 +1238,88 @@
             /* -------------------------------------------------
                RESPONSIVE: TABLET & THẺ DỌC GỌN ĐẸP TRÊN ĐIỆN THOẠI
                ------------------------------------------------- */
-            @media (max-width: 1080px) {
-                .qd-quick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-                .qd-kpi-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-                .qd-breakdown-body { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-                .qd-cluster-cell:nth-child(2n) { border-right: none; }
-                .qd-cluster-cell { border-bottom: 1px solid #F1ECE2; }
-            }
-
             @media (max-width: 768px) {
-                #tab-logs .section-title { font-size: 18.5px; }
+                #tab-logs .section-head {
+                    margin-bottom: 14px;
+                }
+                #tab-logs .section-title {
+                    font-size: 19px;
+                }
+                #tab-logs .section-sub {
+                    font-size: 12px;
+                }
                 #tab-logs .qd-head-toolbar {
                     width: 100%;
                     display: grid;
                     grid-template-columns: repeat(2, minmax(0, 1fr));
-                    gap: 6px;
+                    gap: 8px;
                 }
-                #tab-logs .qd-head-toolbar .btn-primary {
-                    grid-column: 1 / -1;
-                    order: -1;
-                    padding: 9px 12px;
+                #tab-logs .qd-head-toolbar #btn-qd-head-ref,
+                #tab-logs .qd-head-toolbar #btn-qd-head-xls {
+                    width: 100%;
+                    padding: 8px 10px;
                 }
+
+                /* Lưới 2×2 vuông vức, thoáng mắt trên điện thoại giống phần mềm bán hàng */
                 .qd-quick-grid {
                     grid-template-columns: repeat(2, minmax(0, 1fr));
-                    gap: 8px;
+                    gap: 10px;
                 }
                 .qd-quick-card {
-                    padding: 9px 10px;
-                    gap: 8px;
+                    display: grid;
+                    grid-template-columns: auto minmax(0, 1fr);
+                    grid-template-rows: auto auto;
+                    align-items: start;
+                    gap: 12px 8px;
+                    padding: 15px 13px 14px;
+                    border-radius: 14px;
                 }
-                .qd-quick-ico { width: 32px; height: 32px; border-radius: 9px; }
-                .qd-quick-title { font-size: 11.5px; }
-                .qd-quick-sub { font-size: 10px; }
-                .qd-quick-plus { display: none; }
-
-                .qd-kpi-cards {
-                    grid-template-columns: repeat(2, minmax(0, 1fr));
-                    gap: 8px;
+                .qd-quick-ico {
+                    grid-column: 1;
+                    grid-row: 1;
+                    width: 40px;
+                    height: 40px;
+                    border-radius: 11px;
                 }
-                .qd-kpi-card { padding: 10px 11px; }
-                .qd-kpi-card:last-child { grid-column: 1 / -1; }
-                .qd-kpi-val { font-size: 19px; }
+                .qd-quick-ico svg {
+                    width: 20px;
+                    height: 20px;
+                }
+                .qd-pos-meta {
+                    grid-column: 2;
+                    grid-row: 1;
+                    justify-self: end;
+                    align-self: center;
+                }
+                .qd-pos-val {
+                    font-size: 11.2px;
+                    padding: 3px 8px;
+                }
+                .qd-quick-plus {
+                    display: none;
+                }
+                .qd-quick-info {
+                    grid-column: 1 / -1;
+                    grid-row: 2;
+                    gap: 3px;
+                }
+                .qd-quick-title {
+                    font-size: 13.5px;
+                    line-height: 1.25;
+                }
+                .qd-quick-sub {
+                    font-size: 11px;
+                    white-space: normal;
+                    display: -webkit-box;
+                    -webkit-line-clamp: 2;
+                    -webkit-box-orient: vertical;
+                }
 
-                .qd-breakdown-body { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+                .qd-history-bar {
+                    padding: 11px 14px;
+                    font-size: 12.5px;
+                }
+
                 .qd-seg-tabs {
                     flex-wrap: nowrap;
                     overflow-x: auto;
@@ -1923,62 +1875,171 @@
             }
 
             // 3. Khung 4 thẻ Kê khai nhanh 1 chạm
+        function syncHistoryVisibility() {
+            const logsTab = document.getElementById('tab-logs');
+            const logsPanel = logsTab ? logsTab.querySelector('.panel') : null;
+            const bar = document.getElementById('qd-history-toggle-bar');
+            const lbl = document.getElementById('qd-history-lbl');
+            if (logsPanel) logsPanel.classList.toggle('is-open', showLogsHistory);
+            if (bar) {
+                bar.classList.toggle('is-open', showLogsHistory);
+                bar.setAttribute('aria-expanded', showLogsHistory ? 'true' : 'false');
+            }
+            if (lbl) lbl.textContent = showLogsHistory ? 'Thu gọn' : 'Xem danh sách';
+        }
+
+        function qdToggleHistory() {
+            showLogsHistory = !showLogsHistory;
+            syncHistoryVisibility();
+            if (showLogsHistory) {
+                enhanceLogsTableRows();
+                const bar = document.getElementById('qd-history-toggle-bar');
+                if (bar) {
+                    setTimeout(() => bar.scrollIntoView({ behavior: 'smooth', block: 'start' }), 40);
+                }
+            }
+        }
+
+        function ensureButtonsAndPanelDOM() {
+            const logsTab = document.getElementById('tab-logs');
+            if (!logsTab) return;
+            const logsPanel = logsTab.querySelector('.panel');
+            if (!logsPanel) return;
+            logsPanel.classList.add('qd-table-panel');
+
+            syncLogsPageBackground();
+
+            // 1. Tiêu đề tối giản & 2 nút phụ nhẹ nhàng (Bảng ĐM, Xuất Excel)
+            const secHead = logsTab.querySelector('.section-head');
+            if (secHead) {
+                const titleEl = secHead.querySelector('.section-title');
+                if (titleEl && !titleEl.getAttribute('data-qd-v43-title')) {
+                    titleEl.textContent = 'TỰ NHẬP';
+                    titleEl.setAttribute('data-qd-v43-title', '1');
+                }
+                const subEl = secHead.querySelector('.section-sub');
+                if (subEl) {
+                    subEl.textContent = 'Chọn hạng mục cần kê khai — số liệu tự động ghi nhận ngay.';
+                }
+                const headToolbar = secHead.querySelector('.toolbar');
+                if (headToolbar) {
+                    headToolbar.classList.add('qd-head-toolbar');
+                    let btnRef = document.getElementById('btn-qd-head-ref');
+                    if (!btnRef) {
+                        btnRef = document.createElement('button');
+                        btnRef.type = 'button';
+                        btnRef.id = 'btn-qd-head-ref';
+                        btnRef.className = 'btn';
+                        btnRef.onclick = qdOpenRefTable;
+                        headToolbar.insertBefore(btnRef, headToolbar.firstChild);
+                    }
+                    btnRef.textContent = 'Bảng ĐM';
+
+                    let btnXls = document.getElementById('btn-qd-head-xls');
+                    if (!btnXls) {
+                        btnXls = document.createElement('button');
+                        btnXls.type = 'button';
+                        btnXls.id = 'btn-qd-head-xls';
+                        btnXls.className = 'btn';
+                        btnXls.onclick = qdExportExcel;
+                        if (btnRef.nextSibling) headToolbar.insertBefore(btnXls, btnRef.nextSibling);
+                        else headToolbar.insertBefore(btnXls, headToolbar.firstChild);
+                    }
+                    btnXls.textContent = 'Xuất Excel';
+                }
+            }
+
+            // 2. Ẩn hẳn dải thông báo chữ dài gốc
+            const origInfo = Array.from(logsTab.children).find(el =>
+                el.tagName === 'DIV' && el !== secHead && /giờ giảng trực tiếp trên lớp/i.test(el.textContent || '')
+            );
+            if (origInfo) {
+                origInfo.className = 'qd-info-banner';
+                origInfo.style.display = 'none';
+            }
+
+            // Ẩn khung KPI cũ nếu có sót lại trong DOM
+            const oldSummary = document.getElementById('qd-summary-panel');
+            if (oldSummary) oldSummary.style.display = 'none';
+
+            // 3. Lưới 2×2 — CHỈ 4 HẠNG MỤC CẦN NHẬP (phong cách POS sạch sẽ)
             if (!document.getElementById('qd-quick-hub')) {
                 const hub = document.createElement('div');
                 hub.id = 'qd-quick-hub';
                 hub.className = 'qd-quick-hub';
                 hub.innerHTML = `
-                    <div class="qd-quick-label">
-                        <span>⚡ Kê khai nhanh 1 chạm</span>
-                        <span style="font-weight:600; text-transform:none; letter-spacing:0; color:#64748B;">Chạm để mở đúng biểu mẫu nhập liệu</span>
-                    </div>
                     <div class="qd-quick-grid">
                         <button type="button" class="qd-quick-card" style="--qc-color:#8B1A1A; --qc-bg:#FEF2F2;" onclick="qdOpenQuickModal('Chấm thi', 'g1_cham')">
                             <span class="qd-quick-ico">${getQuickIconSVG('calc')}</span>
-                            <div class="qd-quick-info">
-                                <div class="qd-quick-title">Quy đổi QCCTNB 2026</div>
-                                <div class="qd-quick-sub">11 nhóm: Chấm/Coi/Ra đề, CNL, TN, KL</div>
-                            </div>
-                            <span class="qd-quick-plus">+</span>
+                            <span class="qd-quick-info">
+                                <span class="qd-quick-title">Giờ quy đổi</span>
+                                <span class="qd-quick-sub">Thi, chấm bài, CNL, HĐ, khóa luận</span>
+                            </span>
+                            <span class="qd-pos-meta">
+                                <span class="qd-pos-val" id="qd-tile-val-convert">0h</span>
+                                <span class="qd-quick-plus">+</span>
+                            </span>
                         </button>
                         <button type="button" class="qd-quick-card" style="--qc-color:#1D4ED8; --qc-bg:#EFF6FF;" onclick="qdOpenQuickModal('NCKH', null)">
                             <span class="qd-quick-ico">${getQuickIconSVG('nckh')}</span>
-                            <div class="qd-quick-info">
-                                <div class="qd-quick-title">Nghiên cứu khoa học</div>
-                                <div class="qd-quick-sub">Tự chia giờ theo mã QĐ 988</div>
-                            </div>
-                            <span class="qd-quick-plus">+</span>
+                            <span class="qd-quick-info">
+                                <span class="qd-quick-title">Nghiên cứu khoa học</span>
+                                <span class="qd-quick-sub">Đề tài, bài báo, tham luận (QĐ 988)</span>
+                            </span>
+                            <span class="qd-pos-meta">
+                                <span class="qd-pos-val" id="qd-tile-val-nckh">0h</span>
+                                <span class="qd-quick-plus">+</span>
+                            </span>
                         </button>
                         <button type="button" class="qd-quick-card" style="--qc-color:#047857; --qc-bg:#ECFDF5;" onclick="qdOpenQuickModal('NCTT', null)">
                             <span class="qd-quick-ico">${getQuickIconSVG('nctt')}</span>
-                            <div class="qd-quick-info">
-                                <div class="qd-quick-title">Nghiên cứu thực tế</div>
-                                <div class="qd-quick-sub">Tự đếm ngày &amp; báo trùng lịch</div>
-                            </div>
-                            <span class="qd-quick-plus">+</span>
+                            <span class="qd-quick-info">
+                                <span class="qd-quick-title">Nghiên cứu thực tế</span>
+                                <span class="qd-quick-sub">Các đợt thực tế cơ sở</span>
+                            </span>
+                            <span class="qd-pos-meta">
+                                <span class="qd-pos-val" id="qd-tile-val-nctt">0 ngày</span>
+                                <span class="qd-quick-plus">+</span>
+                            </span>
                         </button>
                         <button type="button" class="qd-quick-card" style="--qc-color:#6D28D9; --qc-bg:#F5F3FF;" onclick="qdOpenQuickModal('Dự giờ', null)">
                             <span class="qd-quick-ico">${getQuickIconSVG('dgtg')}</span>
-                            <div class="qd-quick-info">
-                                <div class="qd-quick-title">Dự giờ &amp; Thao giảng</div>
-                                <div class="qd-quick-sub">Ghi nhận số lần thực hiện</div>
-                            </div>
-                            <span class="qd-quick-plus">+</span>
+                            <span class="qd-quick-info">
+                                <span class="qd-quick-title">Dự giờ &amp; Thao giảng</span>
+                                <span class="qd-quick-sub">Ghi nhận số lần thực hiện</span>
+                            </span>
+                            <span class="qd-pos-meta">
+                                <span class="qd-pos-val" id="qd-tile-val-dgtg">0 lần</span>
+                                <span class="qd-quick-plus">+</span>
+                            </span>
                         </button>
                     </div>
                 `;
                 logsTab.insertBefore(hub, logsPanel);
             }
 
-            // 4. Khung KPI tổng hợp 5 ô + 4 cụm QCCTNB 2026 (nằm riêng để không mất focus ô tìm kiếm)
-            if (!document.getElementById('qd-summary-panel')) {
-                const box = document.createElement('div');
-                box.id = 'qd-summary-panel';
-                box.className = 'qd-summary-panel';
-                logsTab.insertBefore(box, logsPanel);
+            // 4. Thanh gập gọn Lịch sử đã nhập (mặc định đóng)
+            if (!document.getElementById('qd-history-toggle-bar')) {
+                const bar = document.createElement('button');
+                bar.type = 'button';
+                bar.id = 'qd-history-toggle-bar';
+                bar.className = 'qd-history-bar';
+                bar.setAttribute('aria-expanded', 'false');
+                bar.onclick = qdToggleHistory;
+                bar.innerHTML = `
+                    <span class="qd-history-left">
+                        <span class="qd-history-title">Lịch sử đã nhập</span>
+                        <span class="qd-history-cnt" id="qd-history-cnt">0</span>
+                    </span>
+                    <span class="qd-history-right">
+                        <span id="qd-history-lbl">Xem danh sách</span>
+                        <span class="qd-history-chev" id="qd-history-chev">▾</span>
+                    </span>
+                `;
+                logsTab.insertBefore(bar, logsPanel);
             }
 
-            // 5. Thanh tab phân nhóm, tìm kiếm tức thì & lọc hợp nhất đặt đầu bảng
+            // 5. Thanh lọc nằm bên trong bảng lịch sử (chỉ xuất hiện khi người dùng mở lịch sử)
             let filterBar = document.getElementById('qd-filter-bar');
             if (!filterBar) {
                 filterBar = document.createElement('div');
@@ -1988,7 +2049,7 @@
                     <div class="qd-tab-row">
                         <div class="qd-seg-tabs" id="qd-seg-tabs">
                             <button type="button" class="qd-seg-tab active" data-cat="ALL" onclick="qdSetMainCategory('ALL')">Tất cả <span class="qd-tab-cnt" id="qd-cnt-ALL">0</span></button>
-                            <button type="button" class="qd-seg-tab" data-cat="CONVERT" onclick="qdSetMainCategory('CONVERT')">Quy đổi (11 nhóm) <span class="qd-tab-cnt" id="qd-cnt-CONVERT">0</span></button>
+                            <button type="button" class="qd-seg-tab" data-cat="CONVERT" onclick="qdSetMainCategory('CONVERT')">Quy đổi <span class="qd-tab-cnt" id="qd-cnt-CONVERT">0</span></button>
                             <button type="button" class="qd-seg-tab" data-cat="NCKH" onclick="qdSetMainCategory('NCKH')">NCKH <span class="qd-tab-cnt" id="qd-cnt-NCKH">0</span></button>
                             <button type="button" class="qd-seg-tab" data-cat="NCTT" onclick="qdSetMainCategory('NCTT')">NCTT <span class="qd-tab-cnt" id="qd-cnt-NCTT">0</span></button>
                             <button type="button" class="qd-seg-tab" data-cat="DGTG" onclick="qdSetMainCategory('DGTG')">Dự giờ &amp; TG <span class="qd-tab-cnt" id="qd-cnt-DGTG">0</span></button>
@@ -1998,7 +2059,7 @@
                     <div class="qd-ctrl-row" id="qd-ctrl-row">
                         <div class="qd-search-wrap">
                             <span class="qd-search-ico">🔍</span>
-                            <input type="search" class="input" id="qd-search-input" placeholder="Tìm nhanh tên lớp, nội dung, số QĐ, tên giảng viên..." oninput="qdOnSearchInput(this.value)">
+                            <input type="search" class="input" id="qd-search-input" placeholder="Tìm tên lớp, nội dung, số QĐ..." oninput="qdOnSearchInput(this.value)">
                         </div>
                         <select class="select" id="qd-sort-select" title="Sắp xếp danh sách" onchange="qdOnSortChange(this.value)">
                             <option value="date_desc">Mới nhất trước</option>
@@ -2011,7 +2072,7 @@
                 logsPanel.insertBefore(filterBar, logsPanel.firstChild);
             }
 
-            // Chuyển an toàn 2 thẻ lọc gốc (#log-filter-gv, #log-filter-group) vào thanh lọc hợp nhất
+            // Chuyển an toàn 2 thẻ lọc gốc (#log-filter-gv, #log-filter-group) vào thanh lọc bên trong lịch sử
             const ctrlRow = document.getElementById('qd-ctrl-row');
             const sortEl = document.getElementById('qd-sort-select');
             const gvFilter = document.getElementById('log-filter-gv');
@@ -2027,11 +2088,9 @@
                 if (ctrlRow && grpFilter && !gvFilter.closest('#qd-ctrl-row')) {
                     ctrlRow.insertBefore(gvFilter, grpFilter);
                 }
-                // Giảng viên thường chỉ xem bản ghi cá nhân nên ẩn bớt ô chọn GV cho gọn
                 gvFilter.style.display = canSelectAnyLecturer() ? '' : 'none';
             }
 
-            // Gắn sự kiện đồng bộ tab khi người dùng đổi dropdown chi tiết
             if (grpFilter && !grpFilter.__qdSyncBound) {
                 grpFilter.__qdSyncBound = true;
                 grpFilter.addEventListener('change', () => {
@@ -2046,6 +2105,8 @@
                     syncFilterTabUI();
                 });
             }
+
+            syncHistoryVisibility();
         }
 
         function syncFilterTabUI() {
@@ -2063,16 +2124,12 @@
 
         function renderQdSummaryPanel() {
             ensureButtonsAndPanelDOM();
-            const box = document.getElementById('qd-summary-panel');
-            if (!box) return;
 
             const st = getState();
             const u = getCurrentUser();
             if (!st || !u) return;
 
             const filterGvEl = document.getElementById('log-filter-gv');
-            const filterGrpEl = document.getElementById('log-filter-group');
-            const curGrp = filterGrpEl ? (filterGrpEl.value || 'ALL') : 'ALL';
             const canAll = canSelectAnyLecturer();
             const scopeGv = (canAll && filterGvEl) ? (filterGvEl.value || 'ALL') : u.id;
 
@@ -2083,29 +2140,15 @@
                 return true;
             });
 
-            let hThiHp = 0, cThiHp = 0;
-            let hNcttQd = 0, cNcttQd = 0;
-            let hCnl = 0, cCnl = 0;
-            let hTnKl = 0, cTnKl = 0;
+            let totalConvert = 0, cConvertAll = 0;
             let hNckh = 0, cNckh = 0;
             let dNctt = 0, cNctt = 0;
             let cDg = 0, cTg = 0;
-            let cConvertAll = 0;
 
             scopedLogs.forEach(lg => {
                 const grp = String(lg.group || '').trim();
                 if (CONVERT_GROUPS.has(grp)) {
-                    const hrs = getLogHours(lg);
-                    cConvertAll++;
-                    if (grp === 'Ra đề thi' || grp === 'Coi/Giám sát thi' || grp === 'Chấm thi') {
-                        hThiHp += hrs; cThiHp++;
-                    } else if (grp === 'Hướng dẫn NCTT' || grp === 'Chấm Thu hoạch') {
-                        hNcttQd += hrs; cNcttQd++;
-                    } else if (grp === 'Chủ nhiệm Lớp') {
-                        hCnl += hrs; cCnl++;
-                    } else {
-                        hTnKl += hrs; cTnKl++;
-                    }
+                    totalConvert += getLogHours(lg); cConvertAll++;
                 } else if (grp === 'NCKH') {
                     hNckh += getLogHours(lg); cNckh++;
                 } else if (grp === 'NCTT') {
@@ -2117,117 +2160,25 @@
                 }
             });
 
-            const totalConvert = hThiHp + hNcttQd + hCnl + hTnKl;
             const cDgtg = cDg + cTg;
-            const scopeText = scopeGv === 'ALL'
-                ? 'Toàn Khoa (13 GV cơ hữu)'
-                : ((getCoreLecturers().find(l => l.id === scopeGv) || u).name || '');
+            const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
 
-            // Cập nhật số đếm trên 5 tab lọc
-            const setCnt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = String(v); };
-            setCnt('qd-cnt-ALL', scopedLogs.length);
-            setCnt('qd-cnt-CONVERT', cConvertAll);
-            setCnt('qd-cnt-NCKH', cNckh);
-            setCnt('qd-cnt-NCTT', cNctt);
-            setCnt('qd-cnt-DGTG', cDgtg);
+            // Cập nhật con số nhỏ gọn trực tiếp trên 4 ô POS
+            setTxt('qd-tile-val-convert', `${fmtNumVN(totalConvert, 2)}h`);
+            setTxt('qd-tile-val-nckh', `${fmtNumVN(hNckh, 1)}h`);
+            setTxt('qd-tile-val-nctt', `${fmtNumVN(dNctt, 0)} ngày`);
+            setTxt('qd-tile-val-dgtg', `${cDgtg} lần`);
+
+            // Cập nhật số dòng trên thanh Lịch sử đã nhập & 5 tab lọc bên trong
+            setTxt('qd-history-cnt', String(scopedLogs.length));
+            setTxt('qd-cnt-ALL', String(scopedLogs.length));
+            setTxt('qd-cnt-CONVERT', String(cConvertAll));
+            setTxt('qd-cnt-NCKH', String(cNckh));
+            setTxt('qd-cnt-NCTT', String(cNctt));
+            setTxt('qd-cnt-DGTG', String(cDgtg));
+
             syncFilterTabUI();
-
-            const isThiActive = ['Ra đề thi', 'Coi/Giám sát thi', 'Chấm thi'].includes(curGrp);
-            const isNcttQdActive = ['Hướng dẫn NCTT', 'Chấm Thu hoạch'].includes(curGrp);
-            const isCnlActive = curGrp === 'Chủ nhiệm Lớp';
-            const isTnKlActive = ['UVHĐ chấm TN', 'Chấm thi TN', 'Hướng dẫn KL', 'UVHĐ chấm KL', 'Chấm KLTN'].includes(curGrp);
-
-            box.innerHTML = `
-                <div class="qd-kpi-cards">
-                    <div class="qd-kpi-card ${activeMainCategory === 'CONVERT' ? 'is-active' : ''}" style="--kp-color:#8B1A1A; --kp-ring:rgba(139,26,26,0.22);" onclick="qdSetMainCategory('CONVERT')">
-                        <div class="qd-kpi-top">
-                            <span class="qd-kpi-lbl">Giờ quy đổi (11 nhóm)</span>
-                            <span class="qd-kpi-dot"></span>
-                        </div>
-                        <div class="qd-kpi-val">${fmtNumVN(totalConvert, 2)}h</div>
-                        <div class="qd-kpi-sub">${cConvertAll} bản ghi QCCTNB 2026</div>
-                    </div>
-                    <div class="qd-kpi-card ${activeMainCategory === 'NCKH' ? 'is-active' : ''}" style="--kp-color:#1D4ED8; --kp-ring:rgba(29,78,216,0.2);" onclick="qdSetMainCategory('NCKH')">
-                        <div class="qd-kpi-top">
-                            <span class="qd-kpi-lbl">Nghiên cứu khoa học</span>
-                            <span class="qd-kpi-dot"></span>
-                        </div>
-                        <div class="qd-kpi-val">${fmtNumVN(hNckh, 1)}h</div>
-                        <div class="qd-kpi-sub">${cNckh} đề tài / bài viết</div>
-                    </div>
-                    <div class="qd-kpi-card ${activeMainCategory === 'NCTT' ? 'is-active' : ''}" style="--kp-color:#047857; --kp-ring:rgba(4,120,87,0.2);" onclick="qdSetMainCategory('NCTT')">
-                        <div class="qd-kpi-top">
-                            <span class="qd-kpi-lbl">Nghiên cứu thực tế</span>
-                            <span class="qd-kpi-dot"></span>
-                        </div>
-                        <div class="qd-kpi-val">${fmtNumVN(dNctt, 0)} ngày</div>
-                        <div class="qd-kpi-sub">${cNctt} đợt thực tế cơ sở</div>
-                    </div>
-                    <div class="qd-kpi-card ${activeMainCategory === 'DGTG' ? 'is-active' : ''}" style="--kp-color:#6D28D9; --kp-ring:rgba(109,40,217,0.2);" onclick="qdSetMainCategory('DGTG')">
-                        <div class="qd-kpi-top">
-                            <span class="qd-kpi-lbl">Dự giờ &amp; Thao giảng</span>
-                            <span class="qd-kpi-dot"></span>
-                        </div>
-                        <div class="qd-kpi-val">${cDgtg} lần</div>
-                        <div class="qd-kpi-sub">Dự giờ: ${cDg} • Thao giảng: ${cTg}</div>
-                    </div>
-                    <div class="qd-kpi-card ${activeMainCategory === 'ALL' ? 'is-active' : ''}" style="--kp-color:#0F766E; --kp-ring:rgba(15,118,110,0.2);" onclick="qdSetMainCategory('ALL')">
-                        <div class="qd-kpi-top">
-                            <span class="qd-kpi-lbl">Tổng hồ sơ tự nhập</span>
-                            <span class="qd-kpi-dot"></span>
-                        </div>
-                        <div class="qd-kpi-val">${scopedLogs.length} dòng</div>
-                        <div class="qd-kpi-sub">100% Đã ghi nhận • ${esc(scopeText)}</div>
-                    </div>
-                </div>
-
-                <div class="qd-breakdown-card">
-                    <div class="qd-breakdown-head">
-                        <div class="qd-breakdown-title">
-                            <span>🧮 Phân rã 4 cụm Giờ quy đổi (QCCTNB 2026 — TCT Gia Lai)</span>
-                            <span style="font-size:11px; font-weight:600; color:#64748B;">• ${esc(scopeText)}</span>
-                        </div>
-                        <button type="button" class="qd-breakdown-toggle" onclick="qdToggleBreakdown()">
-                            ${showQdBreakdown ? '▲ Thu gọn' : '▼ Mở chi tiết'}
-                        </button>
-                    </div>
-                    ${showQdBreakdown ? `
-                        <div class="qd-breakdown-body">
-                            <div class="qd-cluster-cell ${isThiActive ? 'is-active' : ''}" title="Lọc nhóm Thi học phần" onclick="qdFilterByGroup('Chấm thi')">
-                                <div class="qd-cluster-lbl">1. Thi học phần</div>
-                                <div class="qd-cluster-val">${fmtNumVN(hThiHp, 2)}h</div>
-                                <div class="qd-cluster-sub">${cThiHp} đợt (Coi, Chấm, Ra/Duyệt đề)</div>
-                            </div>
-                            <div class="qd-cluster-cell ${isNcttQdActive ? 'is-active' : ''}" title="Lọc nhóm NCTT (HD & Chấm thu hoạch)" onclick="qdFilterByGroup('Chấm Thu hoạch')">
-                                <div class="qd-cluster-lbl">2. NCTT (HD &amp; Thu hoạch)</div>
-                                <div class="qd-cluster-val">${fmtNumVN(hNcttQd, 2)}h</div>
-                                <div class="qd-cluster-sub">${cNcttQd} đợt (HD 1,5 • Chấm 0,25)</div>
-                            </div>
-                            <div class="qd-cluster-cell ${isCnlActive ? 'is-active' : ''}" title="Lọc Chủ nhiệm lớp & BQL lớp BD" onclick="qdFilterByGroup('Chủ nhiệm Lớp')">
-                                <div class="qd-cluster-lbl">3–4. CNL &amp; BQL lớp BD</div>
-                                <div class="qd-cluster-val">${fmtNumVN(hCnl, 2)}h</div>
-                                <div class="qd-cluster-sub">${cCnl} lớp (15% • TB/PB/UV)</div>
-                            </div>
-                            <div class="qd-cluster-cell ${isTnKlActive ? 'is-active' : ''}" title="Lọc HĐ/Ban TN, Tuyển sinh & Khóa luận" onclick="qdFilterByGroup('UVHĐ chấm TN')">
-                                <div class="qd-cluster-lbl">5–11. TN, TS &amp; Khóa luận</div>
-                                <div class="qd-cluster-val">${fmtNumVN(hTnKl, 2)}h</div>
-                                <div class="qd-cluster-sub">${cTnKl} đợt (HĐ/Ban TN, TS, KL)</div>
-                            </div>
-                        </div>
-                        <div class="qd-rate-strip">
-                            <div class="qd-rate-chips">
-                                <strong>Định mức nhanh:</strong>
-                                <span class="qd-rate-chip">Chấm HP/TN: 0,2 (5 bài = 1t)</span>
-                                <span class="qd-rate-chip">Thu hoạch: 0,25 (4 bài = 1t)</span>
-                                <span class="qd-rate-chip">Coi thi: 0,5</span>
-                                <span class="qd-rate-chip">CNL: GVC 43,5 / GV 40,5</span>
-                                <span class="qd-rate-chip">HD KL: 8t/KL</span>
-                            </div>
-                            <button type="button" style="border:none; background:transparent; color:#8B1A1A; font-size:11px; font-weight:800; cursor:pointer; text-decoration:underline;" onclick="qdOpenRefTable()">Xem trọn 11 nhóm PDF →</button>
-                        </div>
-                    ` : ''}
-                </div>
-            `;
+            syncHistoryVisibility();
         }
 
         function qdToggleBreakdown() {
@@ -2237,6 +2188,7 @@
 
         function qdSetMainCategory(cat) {
             activeMainCategory = cat || 'ALL';
+            showLogsHistory = true;
             const grpSel = document.getElementById('log-filter-group');
             if (grpSel) {
                 if (cat === 'NCKH') grpSel.value = 'NCKH';
@@ -2294,6 +2246,7 @@
         function qdFilterByGroup(groupVal) {
             const sel = document.getElementById('log-filter-group');
             if (!sel) return;
+            showLogsHistory = true;
             activeMainCategory = groupVal === 'ALL' ? 'ALL' : getCategoryBucket(groupVal);
             sel.value = groupVal || 'ALL';
             sel.dispatchEvent(new Event('change'));
@@ -3928,6 +3881,7 @@
         Object.assign(window, {
             openQuyDoiModal,
             qdOpenQuickModal,
+            qdToggleHistory,
             qdSetMainCategory,
             qdOnSearchInput,
             qdOnSortChange,
