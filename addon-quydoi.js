@@ -1,28 +1,31 @@
 /**
  * =========================================================================
  * GÓI MỞ RỘNG: GIỜ QUY ĐỔI QCCTNB 2026 & GIAO DIỆN TỰ NHẬP TỐI GIẢN POS
- *              (addon-quydoi.js — v4.3 FULL)
+ *              (addon-quydoi.js — v4.4 FULL)
  * Trường Chính trị tỉnh Gia Lai — Khoa Xây dựng Đảng (Năm công tác 2027)
  * =========================================================================
  * Căn cứ: "DANH MỤC GIỜ QUY ĐỔI (Theo Quy chế chi tiêu nội bộ năm 2026)"
  *         (tệp Quy định giờ quy đổi của TCT Gia Lai.pdf — đủ 11 nhóm nhiệm vụ)
  *
- * Tổng hợp nâng cấp v4.3:
- *   1. Tinh giản tối đa trang TỰ NHẬP theo phong cách phần mềm bán hàng (POS):
+ * Tổng hợp nâng cấp v4.4:
+ *   1. Vá dứt điểm lỗi cú pháp chí mạng (SyntaxError) từ bản v4.3: xóa đoạn
+ *      hàm ensureButtonsAndPanelDOM() cũ của v4.2 còn sót bị cắt dở và thiếu
+ *      dấu đóng `}` ngay phía trên syncHistoryVisibility().
+ *   2. Tinh giản tối đa trang TỰ NHẬP theo phong cách phần mềm bán hàng (POS):
  *      - Ẩn toàn bộ dải thông báo xanh, 5 ô KPI rời, khung phân rã 4 cụm,
  *        dải định mức vàng và nút "+ Tự nhập đầu việc" trùng lặp.
  *      - Chỉ giữ 4 ô hạng mục lớn xếp lưới 2×2 thoáng sạch (kèm con số tổng
  *        nhỏ gọn ngay trên từng ô: Quy đổi, NCKH, NCTT, Dự giờ & Thao giảng).
  *      - Gập gọn bảng lịch sử vào 1 thanh duy nhất "Lịch sử đã nhập (N) ▾"
  *        (mặc định ẩn; bấm mới mở ra xem, lọc, sửa, xóa).
- *   2. Giữ nguyên 100% logic v4.2: đủ 11 nhóm / 42 dòng định mức QCCTNB 2026,
+ *   3. Giữ nguyên 100% logic: đủ 11 nhóm / 42 dòng định mức QCCTNB 2026,
  *      tắt duyệt giờ tự nhập cho Trưởng Khoa, xem trước tệp & chống lặp observer.
  * =========================================================================
  */
 (function () {
     'use strict';
 
-    const VERSION_TAG = '4.3';
+    const VERSION_TAG = '4.4';
 
     // Mã 3 giảng viên kiêm giảng tách khỏi nhóm 13 GV cơ hữu Khoa XDĐ
     const ADJUNCT_IDS = new Set(['GV14', 'GV15', 'GV16']);
@@ -1587,7 +1590,7 @@
             if (initAttempts <= 45) {
                 setTimeout(initQuyDoiAddon, 180);
             } else {
-                console.warn('[addon-quydoi.js v4.2] Chưa thấy dữ liệu KHOA_APP sau thời gian chờ.');
+                console.warn(`[addon-quydoi.js v${VERSION_TAG}] Chưa thấy dữ liệu KHOA_APP sau thời gian chờ.`);
             }
             return;
         }
@@ -1704,7 +1707,7 @@
                 try {
                     saveState();
                 } catch (err) {
-                    console.warn('[addon-quydoi.js v4.2] Không lưu được trạng thái tự ghi nhận:', err);
+                    console.warn(`[addon-quydoi.js v${VERSION_TAG}] Không lưu được trạng thái tự ghi nhận:`, err);
                 } finally {
                     isAutoApproving = false;
                 }
@@ -1808,73 +1811,6 @@
             }
         }
 
-        function ensureButtonsAndPanelDOM() {
-            const logsTab = document.getElementById('tab-logs');
-            if (!logsTab) return;
-            const logsPanel = logsTab.querySelector('.panel');
-            if (!logsPanel) return;
-            logsPanel.classList.add('qd-table-panel');
-
-            syncLogsPageBackground();
-
-            // 1. Nâng cấp tiêu đề & thanh nút gọn bên phải
-            const secHead = logsTab.querySelector('.section-head');
-            if (secHead) {
-                const titleEl = secHead.querySelector('.section-title');
-                if (titleEl && !titleEl.getAttribute('data-qd-v4-title')) {
-                    titleEl.innerHTML = `TỰ NHẬP GIỜ CÁ NHÂN <span class="qd-auto-pill">✓ Tự động ghi nhận</span>`;
-                    titleEl.setAttribute('data-qd-v4-title', '1');
-                }
-                const subEl = secHead.querySelector('.section-sub');
-                if (subEl) {
-                    subEl.textContent = 'Kê khai 11 nhóm giờ quy đổi (QCCTNB 2026), NCKH, NCTT & Dự giờ – Thao giảng • Không cần chờ Trưởng Khoa duyệt';
-                }
-                const headToolbar = secHead.querySelector('.toolbar');
-                if (headToolbar) {
-                    headToolbar.classList.add('qd-head-toolbar');
-                    if (!document.getElementById('btn-qd-head-ref')) {
-                        const btnRef = document.createElement('button');
-                        btnRef.type = 'button';
-                        btnRef.id = 'btn-qd-head-ref';
-                        btnRef.className = 'btn btn-blue';
-                        btnRef.textContent = '📖 Bảng ĐM PDF';
-                        btnRef.onclick = qdOpenRefTable;
-                        headToolbar.insertBefore(btnRef, headToolbar.firstChild);
-                    }
-                    if (!document.getElementById('btn-qd-head-xls')) {
-                        const btnXls = document.createElement('button');
-                        btnXls.type = 'button';
-                        btnXls.id = 'btn-qd-head-xls';
-                        btnXls.className = 'btn btn-green';
-                        btnXls.textContent = '⬇ Xuất Excel';
-                        btnXls.onclick = qdExportExcel;
-                        const refBtn = document.getElementById('btn-qd-head-ref');
-                        if (refBtn && refBtn.nextSibling) {
-                            headToolbar.insertBefore(btnXls, refBtn.nextSibling);
-                        } else {
-                            headToolbar.insertBefore(btnXls, headToolbar.firstChild);
-                        }
-                    }
-                }
-            }
-
-            // 2. Nâng cấp dải lưu ý gốc thành banner xanh ngọc (tắt chế độ chờ duyệt)
-            const origInfo = Array.from(logsTab.children).find(el =>
-                el.tagName === 'DIV' && el !== secHead && /giờ giảng trực tiếp trên lớp/i.test(el.textContent || '')
-            );
-            if (origInfo && !origInfo.getAttribute('data-qd-v4-banner')) {
-                origInfo.className = 'qd-info-banner';
-                origInfo.removeAttribute('style');
-                origInfo.setAttribute('data-qd-v4-banner', '1');
-                origInfo.innerHTML = `
-                    <span class="qd-info-banner-ico">${getQuickIconSVG('check')}</span>
-                    <div>
-                        <strong>Chế độ tự động ghi nhận đang bật:</strong> Mọi đầu việc tự nhập (11 nhóm quy đổi QCCTNB 2026, NCKH, NCTT, Dự giờ, Thao giảng) được <strong>cộng thẳng vào Tổng quan &amp; Biểu mẫu A4 ngay khi lưu</strong> — đã tắt bước chờ Trưởng Khoa phê duyệt. <em>Riêng giờ đứng lớp trên lớp tự đồng bộ từ Lịch giảng đã duyệt (không cần tự nhập).</em>
-                    </div>
-                `;
-            }
-
-            // 3. Khung 4 thẻ Kê khai nhanh 1 chạm
         function syncHistoryVisibility() {
             const logsTab = document.getElementById('tab-logs');
             const logsPanel = logsTab ? logsTab.querySelector('.panel') : null;
@@ -2562,7 +2498,7 @@
                     }
                 });
             } catch (err) {
-                console.warn('[addon-quydoi.js v4.2] Lỗi hiển thị chi tiết:', err);
+                console.warn(`[addon-quydoi.js v${VERSION_TAG}] Lỗi hiển thị chi tiết:`, err);
             } finally {
                 if (logsMutationObserver) logsMutationObserver.takeRecords();
                 isEnhancingLogs = false;
@@ -3271,7 +3207,7 @@
                 qdRefreshFileChip();
                 showToast(`✅ Đã đính kèm tệp: ${file.name} (${formatBytes(estBytes)})`);
             } catch (err) {
-                console.error('[addon-quydoi.js v4.2] Lỗi tải tệp:', err);
+                console.error(`[addon-quydoi.js v${VERSION_TAG}] Lỗi tải tệp:`, err);
                 showToast('Không thể đính kèm tệp này. Thầy thử lại hoặc dán Link Google Drive nhé!');
             }
         }
@@ -3689,8 +3625,6 @@
         }
 
         // =====================================================================
-        // 10. GẮN WRAPPER & OBSERVER AN TOÀN
-        // =====================================================================
         // 10. GẮN WRAPPER, TẮT DUYỆT GIỜ TỰ NHẬP & OBSERVER AN TOÀN
         // =====================================================================
         function resetModalStateOnClose() {
@@ -3925,6 +3859,6 @@
             });
         }
     } catch (err) {
-        console.error('[addon-quydoi.js v4.2] Lỗi nạp gói mở rộng:', err);
+        console.error(`[addon-quydoi.js v${VERSION_TAG}] Lỗi nạp gói mở rộng:`, err);
     }
 })();
