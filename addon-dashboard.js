@@ -1,42 +1,38 @@
 /**
  * =========================================================================
- * GÓI MỞ RỘNG: TRANG TỔNG QUAN ĐIỀU HÀNH (addon-dashboard.js — v4.1 FULL)
+ * GÓI MỞ RỘNG: TRANG TỔNG QUAN ĐIỀU HÀNH (addon-dashboard.js — v4.2 FULL)
  * Khoa Xây dựng Đảng — Trường Chính trị tỉnh Gia Lai (Năm công tác 2027)
  * =========================================================================
- * Thiết kế lại hoàn toàn theo chuẩn Quản trị Hành chính Tối giản:
- *  1. Hệ màu kiềm chế, trang trọng: Nền #F8FAFC, thẻ trắng #FFFFFF viền 1px
- *     #E2E8F0, điểm nhấn duy nhất Đỏ đô trầm #7F1D1D + Xám Slate trung tính.
- *     Loại bỏ triệt để 3D, gradient cầu vồng, nền kem vàng, emoji lòe loẹt
- *     và khung quy trình 4 bước rườm rà.
- *  2. Chấm dứt hoàn toàn số liệu trùng lặp:
- *     - Hàng 1: 1 dải 4 chỉ số KPI phẳng duy nhất (có thanh tiến độ mảnh 3px,
- *       không vẽ thêm vòng tròn % hay lặp lại panel "Tiến độ 4 đầu việc").
- *     - Thanh cảnh báo mảnh (chỉ tự hiện khi có lịch chờ ký hoặc trùng buổi).
- *     - Hàng 2 (2 cột 58% / 42%): Lịch giảng trong tuần (phân vai Trưởng Khoa
- *       / Cá nhân) + Biểu đồ cột giờ chuẩn theo tháng tinh gọn.
- *     - Hàng 3 (toàn chiều rộng):
- *         + Trưởng Khoa: Bảng theo dõi định mức 13 GV dạng sổ kế toán chuẩn
- *           (căn phải tabular-nums, dễ rà soát, không thanh màu lắt nhắt).
- *         + Cá nhân: Danh sách các buổi giảng sắp tới kèm nút GCal / .ics.
- *  3. Tiền tố CSS mới hoàn toàn (.dx-*): tự động tách khỏi mọi đoạn CSS
- *     thực hành cũ (.d2-*, .d5-kpi-3d) còn sót trong index.html.
- *  4. Giữ nguyên tương thích: tự ghi nhận giờ tự nhập cá nhân, ẩn mục duyệt
- *     giờ tự nhập khỏi Chuông thông báo (giữ Lịch giảng & Quên mật khẩu).
+ * Nâng cấp v4.2 theo góp ý điều hành:
+ *  1. Ẩn hẳn dòng phụ đề "Phạm vi: Toàn Khoa (13 giảng viên cơ hữu) · Năm
+ *     công tác 2027" ở đầu trang Tổng quan để giao diện thoáng gọn.
+ *  2. Thiết kế lại "Bảng theo dõi định mức giảng viên" thành ma trận tiến độ
+ *     5 cột cô đọng (tích hợp thanh chồng Đứng lớp + Quy đổi ngay trong từng
+ *     dòng, cột NCKH / NCTT / DG-TG căn sát, dòng Tổng cộng toàn Khoa ở chân)
+ *     + danh sách thẻ 2 dòng không cuộn ngang trên điện thoại.
+ *  3. Thay biểu đồ cột "Giờ chuẩn theo tháng" bằng 2 góc nhìn khoa học hơn:
+ *     - "Lũy kế KH": Biểu đồ đường lũy kế % thực hiện (GD+QĐ & NCKH) đối chiếu
+ *       trực tiếp với đường Kế hoạch chuẩn đều theo tháng (0% → 100%).
+ *     - "Cơ cấu": Tỷ trọng nguồn giờ, phân bổ lịch 2 cơ sở & từng học phần.
+ *  4. Giữ nguyên trọn vẹn: dải 4 KPI phẳng không trùng lặp, lịch tuần điện
+ *     thoại mã hóa gọn (v4.1), phân vai Trưởng khoa / Cá nhân, tự ghi nhận
+ *     giờ tự nhập và ẩn duyệt giờ tự nhập khỏi Chuông thông báo.
  * =========================================================================
  */
 (function () {
     'use strict';
 
-    const VERSION_TAG = '4.1';
+    const VERSION_TAG = '4.2';
     const ADJUNCT_IDS = new Set(['GV14', 'GV15', 'GV16']);
 
     // Hệ màu hành chính trung tính & trang trọng (Executive Minimalist)
     const THEME = {
-        brand: '#7F1D1D',       // Đỏ đô trầm (nhận diện Khoa/Trường, dùng tiết chế)
+        brand: '#7F1D1D',       // Đỏ đô trầm (Đứng lớp / điểm nhấn chính)
         brandSoft: '#FEF2F2',
-        convert: '#B45309',     // Đồng trầm (giờ quy đổi)
+        convert: '#B45309',     // Đồng trầm (Giờ quy đổi)
         slateDark: '#1E293B',   // Xám than đậm (NCKH)
-        slate: '#475569',       // Xám trung tính
+        teal: '#0F766E',        // Xanh cổ vịt trầm (NCTT / Cơ sở 112 TBH)
+        slate: '#475569',       // Xám trung tính (DG/TG / Cơ sở 58 LTT)
         slateMid: '#64748B',
         slateLight: '#94A3B8',
         border: '#E2E8F0',
@@ -56,14 +52,15 @@
     let isDemoMode = false;
     let isRendering = false;
     let renderDebounce = null;
-    let monthViewMode = 'h1';     // 'h1' | 'h2' | 'year'
-    let staffSortMode = 'total';  // 'total' | 'id'
+    let chartViewMode = 'pace';   // 'pace' (Lũy kế KH) | 'mix' (Cơ cấu & phân bổ)
+    let staffSortMode = 'total';  // 'total' | 'gdpct' | 'id'
     let staffScopeMode = 'all';   // 'all' | 'approved'
     let dashWeekMondayISO = '';
     let isAutoApprovingLogs = false;
     let isPatchingBell = false;
     let tooltipEl = null;
     let lastRenderedWeekSlots = [];
+
     // =========================================================================
     // 1. NẠP CSS PHONG CÁCH TỐI GIẢN, PHẲNG & CHUYÊN NGHIỆP (TIỀN TỐ .dx-*)
     // =========================================================================
@@ -75,16 +72,17 @@
             document.head.appendChild(style);
         }
         style.textContent = `
-            /* Trả nền Tổng quan về xám trắng chuẩn mực #F8FAFC */
+            /* Nền xám trắng chuẩn mực #F8FAFC */
             #shell-scroll.dx-clean-bg,
             #tab-overview.active {
                 background: #F8FAFC !important;
             }
 
             #tab-overview .section-head {
-                margin-bottom: 16px;
-                padding-bottom: 12px;
+                margin-bottom: 14px;
+                padding-bottom: 11px;
                 border-bottom: 1px solid #E2E8F0;
+                align-items: center;
             }
             #tab-overview .section-title {
                 font-size: 20px;
@@ -99,7 +97,7 @@
                 margin-top: 2px;
             }
 
-            /* Tinh chỉnh nhóm nút góc phải: 1 nút chính đỏ đô trầm, các nút phụ viền xám gọn */
+            /* Nhóm nút góc phải: 1 nút chính đỏ đô trầm, các nút phụ viền xám gọn */
             #tab-overview .section-head .toolbar .btn {
                 border-radius: 7px;
                 font-size: 12.5px;
@@ -133,13 +131,13 @@
                 color: #7F1D1D !important;
             }
 
-            /* Ẩn bảng gốc CHỈ KHI Dashboard v4.0 đã vẽ xong */
+            /* Ẩn bảng gốc CHỈ KHI Dashboard v4.2 đã vẽ xong */
             #tab-overview.dash-ready > .kpi-strip,
             #tab-overview.dash-ready > .grid-2 {
                 display: none !important;
             }
 
-            /* Dải nhắc gọn khi bật chế độ Xem thử mẫu */
+            /* Dải nhắc gọn khi bật chế độ Xem số liệu mẫu */
             .dx-demo-banner {
                 display: none;
                 align-items: center;
@@ -165,7 +163,7 @@
                 font-variant-numeric: tabular-nums;
             }
 
-            /* Thanh thông báo cần xử lý (chỉ hiện khi thực sự có lịch chờ duyệt hoặc trùng buổi) */
+            /* Thanh thông báo cần xử lý */
             .dx-alert-strip {
                 display: flex;
                 align-items: center;
@@ -211,7 +209,7 @@
             .dx-text-link:hover { text-decoration: underline; }
 
             /* -------------------------------------------------
-               HÀNG 1: DẢI 4 CHỈ SỐ KPI PHẲNG (SINGLE SOURCE OF TRUTH)
+               HÀNG 1: DẢI 4 CHỈ SỐ KPI PHẲNG
                ------------------------------------------------- */
             .dx-kpi-strip {
                 display: grid;
@@ -223,7 +221,7 @@
                 overflow: hidden;
             }
             .dx-kpi-cell {
-                padding: 16px 18px 14px;
+                padding: 15px 18px 13px;
                 border-right: 1px solid #E2E8F0;
                 display: flex;
                 flex-direction: column;
@@ -240,7 +238,7 @@
                 align-items: center;
                 justify-content: space-between;
                 gap: 8px;
-                margin-bottom: 10px;
+                margin-bottom: 9px;
             }
             .dx-kpi-label {
                 font-size: 12px;
@@ -296,7 +294,7 @@
                 border-radius: 999px;
                 background: #E2E8F0;
                 overflow: hidden;
-                margin-bottom: 9px;
+                margin-bottom: 8px;
             }
             .dx-kpi-bar > div {
                 height: 100%;
@@ -330,7 +328,7 @@
                 flex-direction: column;
             }
             .dx-card-head {
-                padding: 12px 16px;
+                padding: 11px 16px;
                 border-bottom: 1px solid #E2E8F0;
                 background: #FFFFFF;
                 display: flex;
@@ -342,7 +340,7 @@
             .dx-card-title-wrap {
                 display: flex;
                 flex-direction: column;
-                gap: 1px;
+                gap: 2px;
                 min-width: 0;
             }
             .dx-card-title {
@@ -362,6 +360,7 @@
             .dx-card-desc {
                 font-size: 11.5px;
                 color: #64748B;
+                line-height: 1.35;
             }
             .dx-card-tools {
                 display: inline-flex;
@@ -370,7 +369,7 @@
                 gap: 7px;
             }
             .dx-card-body {
-                padding: 14px 16px;
+                padding: 13px 16px;
                 flex: 1;
                 display: flex;
                 flex-direction: column;
@@ -424,11 +423,11 @@
             }
 
             /* -------------------------------------------------
-               HÀNG 2: 2 CỘT CÂN ĐỐI (LỊCH TUẦN 58% | BIỂU ĐỒ THÁNG 42%)
+               HÀNG 2: 2 CỘT CÂN ĐỐI (LỊCH TUẦN | BIỂU ĐỒ KHOA HỌC)
                ------------------------------------------------- */
             .dx-main-grid {
                 display: grid;
-                grid-template-columns: minmax(0, 1.38fr) minmax(320px, 1fr);
+                grid-template-columns: minmax(0, 1.32fr) minmax(340px, 1fr);
                 gap: 16px;
                 align-items: stretch;
             }
@@ -469,7 +468,7 @@
                 line-height: 25px;
             }
 
-            /* Bảng tuần máy tính (trung tính, viền 1px sắc nét, không lòe loẹt) */
+            /* Bảng tuần máy tính */
             .dx-wk-desktop {
                 width: 100%;
                 overflow-x: hidden;
@@ -601,7 +600,7 @@
                 padding: 16px 0;
             }
 
-            /* Bảng lưới tuần siêu gọn cho điện thoại (hiển thị trọn cả tuần, không cắt dòng) */
+            /* Bảng lưới tuần siêu gọn cho điện thoại */
             .dx-wk-mobile {
                 display: none;
                 width: 100%;
@@ -751,26 +750,66 @@
                 display: inline-block;
             }
 
-            /* Biểu đồ cột chồng tinh gọn theo tháng */
+            /* -------------------------------------------------
+               BIỂU ĐỒ KHOA HỌC MỚI: LŨY KẾ % SO VỚI KẾ HOẠCH & CƠ CẤU
+               ------------------------------------------------- */
             .dx-chart-wrap {
                 flex: 1;
                 display: flex;
                 flex-direction: column;
                 justify-content: space-between;
+                gap: 10px;
                 min-width: 0;
             }
-            .dx-chart-scroll {
-                width: 100%;
-                overflow-x: auto;
-                -webkit-overflow-scrolling: touch;
+            .dx-pace-summary {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                flex-wrap: wrap;
+                gap: 6px 12px;
+                padding: 7px 10px;
+                border-radius: 7px;
+                background: #F8FAFC;
+                border: 1px solid #E2E8F0;
+                font-size: 11.5px;
+                color: #334155;
+            }
+            .dx-pace-summary strong { color: #0F172A; }
+            .dx-pace-delta {
+                font-weight: 700;
+                font-size: 11px;
+                padding: 1.5px 7px;
+                border-radius: 999px;
+                white-space: nowrap;
+            }
+            .dx-pace-delta.is-ahead {
+                background: #F0FDF4;
+                color: #166534;
+                border: 1px solid #BBF7D0;
+            }
+            .dx-pace-delta.is-behind {
+                background: #FEF2F2;
+                color: #991B1B;
+                border: 1px solid #FECACA;
+            }
+            .dx-pace-delta.is-neutral {
+                background: #F1F5F9;
+                color: #475569;
+                border: 1px solid #E2E8F0;
+            }
+            .dx-pt-col rect.dx-pt-hit {
+                fill: transparent;
+                transition: fill 0.12s ease;
+            }
+            .dx-pt-col:hover rect.dx-pt-hit {
+                fill: rgba(15, 23, 42, 0.04);
             }
             .dx-chart-legend {
                 display: flex;
                 align-items: center;
                 flex-wrap: wrap;
                 gap: 6px 14px;
-                margin-top: 10px;
-                padding-top: 10px;
+                padding-top: 9px;
                 border-top: 1px solid #F1F5F9;
                 font-size: 11.5px;
                 color: #475569;
@@ -780,15 +819,110 @@
                 align-items: center;
                 gap: 6px;
             }
-            .dx-bar-hit {
-                cursor: pointer;
-                transition: opacity 0.12s ease;
+            .dx-lg-line {
+                width: 14px;
+                height: 2.5px;
+                border-radius: 2px;
+                display: inline-block;
             }
-            .dx-bar-hit:hover { opacity: 0.82; }
+            .dx-lg-line.is-dash {
+                height: 0;
+                border-top: 2px dashed #94A3B8;
+            }
+
+            /* Góc nhìn Cơ cấu & Phân bổ */
+            .dx-mix-block {
+                display: flex;
+                flex-direction: column;
+                gap: 14px;
+                flex: 1;
+                justify-content: space-between;
+            }
+            .dx-mix-sec {
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+            }
+            .dx-mix-hdr {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                font-size: 11.5px;
+                font-weight: 700;
+                color: #334155;
+            }
+            .dx-mix-hdr span.muted {
+                font-weight: 500;
+                color: #64748B;
+            }
+            .dx-mix-stack {
+                display: flex;
+                width: 100%;
+                height: 11px;
+                border-radius: 999px;
+                overflow: hidden;
+                background: #E2E8F0;
+                gap: 1px;
+            }
+            .dx-mix-stack > div {
+                height: 100%;
+                cursor: pointer;
+                transition: opacity 0.14s ease;
+            }
+            .dx-mix-stack > div:hover { opacity: 0.8; }
+            .dx-mix-meta-row {
+                display: flex;
+                align-items: center;
+                flex-wrap: wrap;
+                gap: 6px 12px;
+                font-size: 11px;
+                color: #475569;
+            }
+            .dx-mix-meta-row span {
+                display: inline-flex;
+                align-items: center;
+                gap: 5px;
+            }
+            .dx-hp-rows {
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+            }
+            .dx-hp-row {
+                display: grid;
+                grid-template-columns: 44px 1fr 78px;
+                align-items: center;
+                gap: 8px;
+                font-size: 11.5px;
+            }
+            .dx-hp-code {
+                font-weight: 700;
+                color: #0F172A;
+            }
+            .dx-hp-track {
+                height: 7px;
+                border-radius: 999px;
+                background: #F1F5F9;
+                overflow: hidden;
+            }
+            .dx-hp-fill {
+                height: 100%;
+                border-radius: 999px;
+            }
+            .dx-hp-val {
+                text-align: right;
+                font-weight: 600;
+                color: #475569;
+                font-size: 11px;
+                white-space: nowrap;
+            }
 
             /* -------------------------------------------------
-               HÀNG 3: BẢNG SỐ LIỆU CHUẨN (13 GV / BUỔI GIẢNG SẮP TỚI)
+               HÀNG 3: MA TRẬN ĐỊNH MỨC GIẢNG VIÊN GỌN & TRỰC QUAN
                ------------------------------------------------- */
+            .dx-staff-desktop { display: block; }
+            .dx-staff-mobile { display: none; }
+
             .dx-table-scroll {
                 width: 100%;
                 overflow-x: auto;
@@ -797,82 +931,187 @@
             .dx-ledger {
                 width: 100%;
                 border-collapse: collapse;
-                font-size: 12.5px;
+                font-size: 12px;
             }
             .dx-ledger th {
                 background: #F8FAFC;
                 color: #475569;
-                font-size: 11.5px;
-                font-weight: 600;
-                padding: 9px 12px;
+                font-size: 11px;
+                font-weight: 700;
+                padding: 8px 12px;
                 border-bottom: 1px solid #E2E8F0;
                 text-align: left;
                 white-space: nowrap;
             }
             .dx-ledger th.num,
-            .dx-ledger td.num {
-                text-align: right;
-            }
+            .dx-ledger td.num { text-align: right; }
             .dx-ledger th.ctr,
-            .dx-ledger td.ctr {
-                text-align: center;
-            }
+            .dx-ledger td.ctr { text-align: center; }
             .dx-ledger td {
-                padding: 9px 12px;
+                padding: 8px 12px;
                 border-bottom: 1px solid #F1F5F9;
                 color: #1E293B;
                 vertical-align: middle;
-                white-space: nowrap;
             }
-            .dx-ledger tr:last-child td { border-bottom: none; }
-            .dx-ledger tbody tr {
+            .dx-ledger tbody tr:last-child td { border-bottom: none; }
+            .dx-ledger tbody tr.is-clickable {
+                cursor: pointer;
                 transition: background 0.12s ease;
             }
-            .dx-ledger tbody tr:hover {
+            .dx-ledger tbody tr.is-clickable:hover { background: #F8FAFC; }
+            .dx-ledger tfoot td {
                 background: #F8FAFC;
+                border-top: 1.5px solid #CBD5E1;
+                padding: 9px 12px;
+                font-weight: 700;
+                color: #0F172A;
+                font-size: 12px;
             }
-            .dx-ledger tr.is-clickable { cursor: pointer; }
-            .dx-gv-cell {
+
+            .dx-st-gv {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                min-width: 0;
+            }
+            .dx-st-id {
+                display: inline-block;
+                min-width: 38px;
+                text-align: center;
+                font-size: 10.5px;
+                font-weight: 700;
+                color: #475569;
+                background: #F1F5F9;
+                border: 1px solid #E2E8F0;
+                border-radius: 5px;
+                padding: 1.5px 4px;
+                flex-shrink: 0;
+            }
+            .dx-st-info {
+                min-width: 0;
                 display: flex;
                 flex-direction: column;
                 gap: 1px;
-                white-space: normal;
-                min-width: 190px;
             }
             .dx-gv-name {
                 font-weight: 600;
                 color: #0F172A;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
             }
             .dx-gv-role {
-                font-size: 11px;
+                font-size: 10.5px;
                 color: #64748B;
+                white-space: nowrap;
             }
-            .dx-inline-prog {
-                display: inline-flex;
-                align-items: center;
+
+            /* Ô thanh tiến độ trực quan gọn */
+            .dx-bar-cell {
+                display: flex;
+                flex-direction: column;
+                gap: 4px;
+                min-width: 0;
+            }
+            .dx-bar-top {
+                display: flex;
+                align-items: baseline;
+                justify-content: space-between;
                 gap: 8px;
-                min-width: 128px;
+                white-space: nowrap;
+                font-size: 11.5px;
             }
-            .dx-inline-track {
-                flex: 1;
-                height: 5px;
+            .dx-bar-num {
+                color: #0F172A;
+                font-weight: 700;
+            }
+            .dx-bar-num span.q {
+                color: #64748B;
+                font-weight: 500;
+            }
+            .dx-bar-num span.brk {
+                color: #64748B;
+                font-weight: 500;
+                font-size: 10.5px;
+                margin-left: 5px;
+            }
+            .dx-bar-pct {
+                font-size: 11.5px;
+                font-weight: 700;
+                color: #334155;
+            }
+            .dx-bar-pct.is-primary { color: #7F1D1D; }
+            .dx-bar-pct.is-done { color: #166534; }
+
+            .dx-track-stack {
+                display: flex;
+                width: 100%;
+                height: 6px;
                 border-radius: 999px;
                 background: #E2E8F0;
                 overflow: hidden;
             }
-            .dx-inline-fill {
+            .dx-track-stack > div {
+                height: 100%;
+                transition: width 0.35s ease;
+            }
+            .dx-track-mini {
+                width: 100%;
+                max-width: 72px;
+                height: 4px;
+                border-radius: 999px;
+                background: #E2E8F0;
+                overflow: hidden;
+                margin: 3px auto 0;
+            }
+            .dx-track-mini > div {
                 height: 100%;
                 border-radius: 999px;
-                background: #7F1D1D;
             }
-            .dx-inline-fill.is-done { background: #15803D; }
-            .dx-inline-pct {
+            .dx-mini-frac {
                 font-size: 11.5px;
-                font-weight: 600;
-                color: #334155;
-                min-width: 38px;
-                text-align: right;
+                font-weight: 700;
+                color: #0F172A;
+                white-space: nowrap;
             }
+            .dx-mini-frac span {
+                color: #64748B;
+                font-weight: 500;
+            }
+            .dx-mini-frac.is-done { color: #166534; }
+
+            /* Thẻ nhân sự 2 dòng siêu gọn trên điện thoại */
+            .dx-sm-card {
+                padding: 10px 13px;
+                border-bottom: 1px solid #F1F5F9;
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+                cursor: pointer;
+            }
+            .dx-sm-card:last-child { border-bottom: none; }
+            .dx-sm-card:active { background: #F8FAFC; }
+            .dx-sm-top {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+            }
+            .dx-sm-name-wrap {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                min-width: 0;
+            }
+            .dx-sm-meta {
+                display: flex;
+                align-items: center;
+                flex-wrap: wrap;
+                gap: 4px 10px;
+                font-size: 10.8px;
+                color: #64748B;
+            }
+            .dx-sm-meta strong { color: #334155; font-weight: 600; }
 
             /* Nhãn trạng thái phẳng tối giản */
             .dx-status {
@@ -898,11 +1137,6 @@
                 background: #F8FAFC;
                 color: #475569;
                 border-color: #E2E8F0;
-            }
-            .dx-status.st-conflict {
-                background: #FEF2F2;
-                color: #991B1B;
-                border-color: #FECACA;
             }
 
             .dx-action-link {
@@ -943,7 +1177,7 @@
                 font-size: 11.5px;
                 line-height: 1.5;
                 box-shadow: 0 10px 24px rgba(15, 23, 42, 0.24);
-                max-width: 260px;
+                max-width: 270px;
                 opacity: 0;
                 transform: translateY(3px);
                 transition: opacity 0.1s ease, transform 0.1s ease;
@@ -956,7 +1190,7 @@
             /* -------------------------------------------------
                RESPONSIVE TABLET & ĐIỆN THOẠI
                ------------------------------------------------- */
-            @media (max-width: 1100px) {
+            @media (max-width: 1120px) {
                 .dx-main-grid { grid-template-columns: 1fr; }
             }
 
@@ -976,10 +1210,13 @@
                 .dx-wk-desktop { display: none !important; }
                 .dx-wk-mobile { display: block !important; }
                 .dx-wm-hint { display: inline !important; }
+
+                .dx-staff-desktop { display: none !important; }
+                .dx-staff-mobile { display: block !important; }
+
                 .dx-card-head { padding: 11px 13px; }
                 .dx-card-body { padding: 12px 13px; }
                 .dx-ledger th, .dx-ledger td { padding: 8px 9px; font-size: 12px; }
-                .dx-gv-cell { min-width: 150px; }
             }
 
             @media (max-width: 360px) {
@@ -1198,7 +1435,6 @@
         return 'PDF';
     }
 
-    // Màu viền mảnh, dịu & trang nhã cho từng học phần trong lịch tuần
     function getHpAccentColor(hpCode) {
         const code = String(hpCode || '').toUpperCase();
         if (code === 'B.I') return '#334155';
@@ -1258,7 +1494,6 @@
         return map[d.getDay()] || '';
     }
 
-    // Mã hóa tên lớp ngắn gọn cho điện thoại: "TCLLCT-K6A" -> "K6A", "CCLLCT-K2" -> "CC.K2"
     function encodeClassCode(rawName, shortCls) {
         const base = String(shortCls || formatShortClassName(rawName) || '').trim();
         if (!base) return 'Lớp';
@@ -1289,7 +1524,6 @@
         return cleaned ? cleaned.split(' ') : [];
     }
 
-    // Tự động rút gọn tên gọi chính ("Cơ", "Yến"...) và thêm chữ lót viết tắt nếu bị trùng tên
     function buildShortLecturerMap(entries, staffRows) {
         const pureToTokens = {};
         const addName = (raw) => {
@@ -1352,7 +1586,6 @@
         return (shortMap && shortMap[pure]) ? shortMap[pure] : tokens[tokens.length - 1];
     }
 
-    // Mã hóa 1 ô lịch tuần điện thoại: "K6A-B.II.Bài 7, Cơ" / "K5B-B.II.Bài 5, Yến"
     function encodeMobileSlotText(e, isHead, shortMap) {
         const cls = encodeClassCode(e.fullClassName, e.shortCls);
         const hp = String(e.displayHp || '').trim();
@@ -1363,7 +1596,6 @@
             const gvShort = encodeShortLecturerName(e.gvDisplay, shortMap);
             return gvShort ? `${headCode}, ${gvShort}` : headCode;
         }
-        // Chế độ cá nhân: thay tên mình bằng mã phòng/cơ sở gọn để tiện xem nhanh
         const roomShort = e.room
             ? String(e.room).replace(/giảng\s*đường\s*/gi, 'GĐ').replace(/\s+/g, '')
             : (String(e.campusTag || '').includes('LTT') ? 'LTT' : (String(e.campusTag || '').includes('TBH') ? 'TBH' : ''));
@@ -1383,8 +1615,8 @@
         switch (name) {
             case 'calendar':
                 return `<svg ${a}><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>`;
-            case 'chart':
-                return `<svg ${a}><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>`;
+            case 'trend':
+                return `<svg ${a}><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline><polyline points="16 7 22 7 22 13"></polyline></svg>`;
             case 'users':
                 return `<svg ${a}><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>`;
             case 'clock':
@@ -1445,7 +1677,6 @@
         const tab = document.getElementById('tab-overview');
         if (!tab) return false;
 
-        // Nút Xem thử mẫu trung tính, gọn nhẹ
         const toolbar = tab.querySelector('.section-head .toolbar');
         if (toolbar && !document.getElementById('btn-dash-demo-toggle')) {
             const btn = document.createElement('button');
@@ -1457,7 +1688,6 @@
             toolbar.insertBefore(btn, toolbar.firstChild);
         }
 
-        // Bỏ emoji thừa ở nút Tải .ics để đồng bộ sự trang trọng
         const icsBtn = tab.querySelector('.section-head .toolbar button[onclick*="downloadAllICS"]');
         if (icsBtn && /📅/.test(icsBtn.textContent || '')) {
             icsBtn.textContent = 'Tải lịch .ics';
@@ -1575,7 +1805,7 @@
     }
 
     // =========================================================================
-    // 5. DỰNG CÁC KHỐI GIAO DIỆN (KHÔNG TRÙNG LẶP SỐ LIỆU)
+    // 5. DỰNG CÁC KHỐI GIAO DIỆN
     // =========================================================================
     function renderActionAlertHTML(m) {
         const sc = m.schedCounts || { pending: 0, conflicts: 0 };
@@ -1598,7 +1828,7 @@
     }
 
     /**
-     * HÀNG 1: Dải 4 chỉ số KPI phẳng — Nơi DUY NHẤT hiển thị 4 tổng số & % định mức
+     * HÀNG 1: Dải 4 chỉ số KPI phẳng
      */
     function renderKpiStripHTML(m, esc) {
         const totalTeaching = Math.round((m.directHours + m.convertHours) * 10) / 10;
@@ -1632,7 +1862,7 @@
                 value: `${fmtNum(m.ncttDays, 0)} ngày`,
                 quota: `/ ${fmtNum(m.ncttQuota, 0)} ngày`,
                 pct: pct(m.ncttDays, m.ncttQuota),
-                barColor: THEME.slate,
+                barColor: THEME.teal,
                 primary: false,
                 sub: `${m.ncttTrips} đợt thực tế cơ sở`,
                 tip: `<strong>Nghiên cứu thực tế (NCTT)</strong><br>Thực hiện: ${fmtNum(m.ncttDays, 0)} / ${fmtNum(m.ncttQuota, 0)} ngày<br>Bấm để mở biểu mẫu NCTT`,
@@ -1833,139 +2063,410 @@
     }
 
     /**
-     * HÀNG 2 (PHẢI): Biểu đồ cột chồng giờ chuẩn theo tháng (tối đa 3 tông màu trầm)
+     * HÀNG 2 (PHẢI): BIỂU ĐỒ KHOA HỌC THAY THẾ "GIỜ CHUẨN THEO THÁNG"
+     *  - Chế độ 1 ("Lũy kế KH"): Đường lũy kế % thực hiện (GD+QĐ & NCKH) đối
+     *    chiếu đường Kế hoạch chuẩn đều theo tháng (0% → 100%).
+     *  - Chế độ 2 ("Cơ cấu"): Tỷ trọng nguồn giờ, phân bổ 2 cơ sở & học phần.
      */
-    function computeNiceYMax(rawMax) {
-        if (rawMax <= 10) return 10;
-        if (rawMax <= 20) return 20;
-        if (rawMax <= 40) return 40;
-        if (rawMax <= 80) return 80;
-        if (rawMax <= 120) return 120;
-        if (rawMax <= 200) return Math.ceil(rawMax / 50) * 50;
-        return Math.ceil(rawMax / 100) * 100;
-    }
+    function renderCumulativePaceBodyHTML(m, esc) {
+        const gdQuota = Math.max(0, Number(m.directQuota) || 0);
+        const nckhQuota = Math.max(0, Number(m.nckhQuota) || 0);
 
-    function renderMonthlyChartCardHTML(m, esc) {
-        const indices = monthViewMode === 'h2'
-            ? [6, 7, 8, 9, 10, 11]
-            : (monthViewMode === 'year' ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] : [0, 1, 2, 3, 4, 5]);
+        const cumGD = [];
+        const cumNCKH = [];
+        const pctGD = [];
+        const pctNCKH = [];
+        let runGD = 0, runNCKH = 0;
+        let lastDataIdx = -1;
 
-        const isYear = monthViewMode === 'year';
-        const svgW = isYear ? 560 : 440;
-        const svgH = 225;
-        const padL = 34, padR = 10, padT = 18, padB = 26;
+        for (let i = 0; i < 12; i++) {
+            const mGD = (Number(m.monthly.direct[i]) || 0) + (Number(m.monthly.convert[i]) || 0);
+            const mN = Number(m.monthly.nckh[i]) || 0;
+            if (mGD > 0 || mN > 0) lastDataIdx = i;
+            runGD += mGD;
+            runNCKH += mN;
+            cumGD.push(Math.round(runGD * 10) / 10);
+            cumNCKH.push(Math.round(runNCKH * 10) / 10);
+            pctGD.push(gdQuota > 0 ? (runGD / gdQuota) * 100 : 0);
+            pctNCKH.push(nckhQuota > 0 ? (runNCKH / nckhQuota) * 100 : 0);
+        }
+
+        const todayYear = Number(String(m.todayISO || '').slice(0, 4));
+        const todayMIdx = todayYear === 2027
+            ? Math.max(0, Math.min(11, Number(String(m.todayISO || '').slice(5, 7)) - 1))
+            : -1;
+        const cutoffIdx = lastDataIdx >= 0 ? Math.max(lastDataIdx, todayMIdx) : -1;
+
+        const maxObs = cutoffIdx >= 0
+            ? Math.max(100, pctGD[cutoffIdx], pctNCKH[cutoffIdx])
+            : 100;
+        const yMax = Math.max(100, Math.ceil(maxObs / 25) * 25);
+
+        const svgW = 460;
+        const svgH = 212;
+        const padL = 38, padR = 14, padT = 16, padB = 26;
         const plotW = svgW - padL - padR;
         const plotH = svgH - padT - padB;
         const baseY = padT + plotH;
 
-        const totals = indices.map(i => (m.monthly.direct[i] || 0) + (m.monthly.convert[i] || 0) + (m.monthly.nckh[i] || 0));
-        const yMax = computeNiceYMax(Math.max(10, ...totals));
-        const slotW = plotW / indices.length;
-        const barW = Math.min(isYear ? 24 : 38, slotW * 0.56);
+        const xOf = (k) => padL + (plotW * k) / 12; // k: 0..12
+        const yOf = (p) => baseY - (Math.max(0, Math.min(yMax, p)) / yMax) * plotH;
 
         let gridSVG = '';
-        for (let g = 0; g <= 4; g++) {
-            const val = (yMax / 4) * g;
-            const gy = baseY - (plotH * g) / 4;
+        const steps = yMax <= 100 ? [0, 25, 50, 75, 100] : [0, yMax * 0.25, yMax * 0.5, yMax * 0.75, yMax];
+        steps.forEach((val, idx) => {
+            const gy = yOf(val);
             gridSVG += `
                 <line x1="${padL}" y1="${gy.toFixed(1)}" x2="${svgW - padR}" y2="${gy.toFixed(1)}"
-                    stroke="${g === 0 ? '#CBD5E1' : '#F1F5F9'}" stroke-width="1"></line>
-                <text x="${padL - 6}" y="${(gy + 3.5).toFixed(1)}" text-anchor="end" font-size="10" fill="#64748B">${Math.round(val)}</text>
-            `;
-        }
-
-        let barsSVG = '';
-        indices.forEach((mIdx, pos) => {
-            const dH = Number(m.monthly.direct[mIdx]) || 0;
-            const cH = Number(m.monthly.convert[mIdx]) || 0;
-            const nH = Number(m.monthly.nckh[mIdx]) || 0;
-            const sum = Math.round((dH + cH + nH) * 10) / 10;
-
-            const cx = padL + slotW * pos + slotW / 2;
-            const bx = cx - barW / 2;
-            const hDirect = (dH / yMax) * plotH;
-            const hConv = (cH / yMax) * plotH;
-            const hNckh = (nH / yMax) * plotH;
-
-            let y = baseY;
-            let segs = '';
-            if (hDirect > 0) {
-                y -= hDirect;
-                segs += `<rect x="${bx.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(1, hDirect).toFixed(1)}" fill="${THEME.brand}"></rect>`;
-            }
-            if (hConv > 0) {
-                y -= hConv;
-                segs += `<rect x="${bx.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(1, hConv).toFixed(1)}" fill="${THEME.convert}"></rect>`;
-            }
-            if (hNckh > 0) {
-                y -= hNckh;
-                segs += `<rect x="${bx.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(1, hNckh).toFixed(1)}" rx="2" fill="${THEME.slateDark}"></rect>`;
-            }
-
-            const topLabel = sum > 0
-                ? `<text x="${cx.toFixed(1)}" y="${Math.max(11, y - 5).toFixed(1)}" text-anchor="middle" font-size="${isYear ? '8.8' : '10'}" font-weight="600" fill="#475569">${fmtNum(sum, 0)}</text>`
-                : '';
-
-            const tip = `<strong>Tháng ${mIdx + 1}/2027</strong><br>Đứng lớp: ${fmtNum(dH, 1)}h<br>Quy đổi: ${fmtNum(cH, 1)}h<br>NCKH: ${fmtNum(nH, 1)}h<br><strong>Tổng: ${fmtNum(sum, 1)}h</strong>`;
-            barsSVG += `
-                <g class="dx-bar-hit" data-tip="${esc(tip)}">
-                    <rect x="${(cx - slotW / 2).toFixed(1)}" y="${padT}" width="${slotW.toFixed(1)}" height="${plotH + 22}" fill="transparent"></rect>
-                    ${segs}
-                    ${topLabel}
-                    <text x="${cx.toFixed(1)}" y="${(baseY + 15).toFixed(1)}" text-anchor="middle" font-size="10.5" fill="#64748B">T${mIdx + 1}</text>
-                </g>
+                    stroke="${idx === 0 ? '#CBD5E1' : '#F1F5F9'}" stroke-width="1"></line>
+                <text x="${padL - 6}" y="${(gy + 3.5).toFixed(1)}" text-anchor="end" font-size="9.5" fill="#64748B">${Math.round(val)}%</text>
             `;
         });
 
-        const totalPeriod = indices.reduce((s, idx) => s + (m.monthly.direct[idx] || 0) + (m.monthly.convert[idx] || 0) + (m.monthly.nckh[idx] || 0), 0);
+        // Đường kế hoạch chuẩn tuyến tính (0% tại đầu T1 -> 100% tại cuối T12)
+        const targetLine = `
+            <line x1="${xOf(0).toFixed(1)}" y1="${yOf(0).toFixed(1)}"
+                x2="${xOf(12).toFixed(1)}" y2="${yOf(100).toFixed(1)}"
+                stroke="#94A3B8" stroke-width="1.6" stroke-dasharray="5 4"></line>
+            <text x="${(xOf(12) - 2).toFixed(1)}" y="${Math.max(10, yOf(100) - 5).toFixed(1)}" text-anchor="end" font-size="9" font-weight="600" fill="#64748B">KH 100%</text>
+        `;
+
+        let dataSVG = '';
+        let summaryHTML = '';
+
+        if (cutoffIdx >= 0) {
+            const gdPts = [`${xOf(0).toFixed(1)},${yOf(0).toFixed(1)}`];
+            const nckhPts = [`${xOf(0).toFixed(1)},${yOf(0).toFixed(1)}`];
+            for (let i = 0; i <= cutoffIdx; i++) {
+                gdPts.push(`${xOf(i + 1).toFixed(1)},${yOf(pctGD[i]).toFixed(1)}`);
+                nckhPts.push(`${xOf(i + 1).toFixed(1)},${yOf(pctNCKH[i]).toFixed(1)}`);
+            }
+            const lastX = xOf(cutoffIdx + 1);
+            const gdArea = `${gdPts.join(' ')} ${lastX.toFixed(1)},${baseY.toFixed(1)} ${xOf(0).toFixed(1)},${baseY.toFixed(1)}`;
+
+            const curGdPct = Math.round(pctGD[cutoffIdx] * 10) / 10;
+            const curNckhPct = Math.round(pctNCKH[cutoffIdx] * 10) / 10;
+            const expPct = Math.round((((cutoffIdx + 1) / 12) * 100) * 10) / 10;
+            const delta = Math.round((curGdPct - expPct) * 10) / 10;
+            const deltaCls = delta >= 0 ? 'is-ahead' : 'is-behind';
+            const deltaTxt = `${delta >= 0 ? '+' : ''}${fmtNum(delta, 1)}% so với KH`;
+
+            summaryHTML = `
+                <div class="dx-pace-summary">
+                    <span>Mốc <strong>T${cutoffIdx + 1}</strong> · GD: <strong>${fmtNum(curGdPct, 1)}%</strong> <span style="color:#64748B;">(KH ${fmtNum(expPct, 1)}%)</span> · NCKH: <strong>${fmtNum(curNckhPct, 1)}%</strong></span>
+                    <span class="dx-pace-delta ${deltaCls}">${deltaTxt}</span>
+                </div>
+            `;
+
+            dataSVG = `
+                <line x1="${lastX.toFixed(1)}" y1="${padT}" x2="${lastX.toFixed(1)}" y2="${baseY.toFixed(1)}"
+                    stroke="#E2E8F0" stroke-width="1" stroke-dasharray="3 3"></line>
+                <polygon points="${gdArea}" fill="rgba(127, 29, 29, 0.06)"></polygon>
+                <polyline points="${nckhPts.join(' ')}" fill="none" stroke="${THEME.slateDark}" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"></polyline>
+                <polyline points="${gdPts.join(' ')}" fill="none" stroke="${THEME.brand}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"></polyline>
+                <circle cx="${lastX.toFixed(1)}" cy="${yOf(pctNCKH[cutoffIdx]).toFixed(1)}" r="3.4" fill="#FFFFFF" stroke="${THEME.slateDark}" stroke-width="2"></circle>
+                <circle cx="${lastX.toFixed(1)}" cy="${yOf(pctGD[cutoffIdx]).toFixed(1)}" r="4" fill="#FFFFFF" stroke="${THEME.brand}" stroke-width="2.4"></circle>
+            `;
+        } else {
+            summaryHTML = `
+                <div class="dx-pace-summary">
+                    <span>Chưa phát sinh giờ trong năm — đường nét đứt là nhịp kế hoạch chuẩn đều 12 tháng.</span>
+                    <span class="dx-pace-delta is-neutral">0,0%</span>
+                </div>
+            `;
+            dataSVG = `
+                <text x="${(padL + plotW / 2).toFixed(1)}" y="${(padT + plotH * 0.48).toFixed(1)}" text-anchor="middle" font-size="11" fill="#94A3B8">Chưa có dữ liệu lũy kế (0h)</text>
+            `;
+        }
+
+        // Nhãn trục X & vùng rê chuột chi tiết từng tháng T1..T12
+        const slotW = plotW / 12;
+        let axisAndHitSVG = `<text x="${xOf(0).toFixed(1)}" y="${(baseY + 15).toFixed(1)}" text-anchor="middle" font-size="9" fill="#94A3B8">0</text>`;
+        for (let i = 0; i < 12; i++) {
+            const k = i + 1;
+            const cx = xOf(k);
+            const mD = Number(m.monthly.direct[i]) || 0;
+            const mC = Number(m.monthly.convert[i]) || 0;
+            const mN = Number(m.monthly.nckh[i]) || 0;
+            const expAt = ((k / 12) * 100);
+            const isPast = cutoffIdx >= 0 && i <= cutoffIdx;
+            const tip = isPast
+                ? `<strong>Lũy kế hết T${k}/2027</strong><br>Kế hoạch chuẩn: <strong>${fmtNum(expAt, 1)}%</strong><br>Giảng dạy: ${fmtNum(cumGD[i], 1)}h (${fmtNum(pctGD[i], 1)}%)<br><span style="color:#CBD5E1;">Phát sinh T${k}: ĐL ${fmtNum(mD, 1)}h · QĐ ${fmtNum(mC, 1)}h</span><br>NCKH: ${fmtNum(cumNCKH[i], 1)}h (${fmtNum(pctNCKH[i], 1)}%)<br><span style="color:#CBD5E1;">Phát sinh T${k}: ${fmtNum(mN, 1)}h</span>`
+                : `<strong>Tháng ${k}/2027</strong><br>Mục tiêu lũy kế chuẩn: <strong>${fmtNum(expAt, 1)}%</strong><br><span style="color:#CBD5E1;">Chưa có số liệu phát sinh</span>`;
+
+            const activeDot = isPast
+                ? `<circle cx="${cx.toFixed(1)}" cy="${yOf(pctGD[i]).toFixed(1)}" r="2.2" fill="${THEME.brand}" opacity="0.65"></circle>`
+                : '';
+
+            axisAndHitSVG += `
+                <g class="dx-pt-col" data-tip="${esc(tip)}">
+                    <rect class="dx-pt-hit" x="${(cx - slotW / 2).toFixed(1)}" y="${padT}" width="${slotW.toFixed(1)}" height="${plotH + 22}"></rect>
+                    ${activeDot}
+                    <text x="${cx.toFixed(1)}" y="${(baseY + 15).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="${i === cutoffIdx ? '700' : '500'}" fill="${i === cutoffIdx ? '#0F172A' : '#64748B'}">T${k}</text>
+                </g>
+            `;
+        }
+
+        return `
+            <div class="dx-chart-wrap">
+                ${summaryHTML}
+                <svg viewBox="0 0 ${svgW} ${svgH}" style="width:100%; height:auto; display:block;">
+                    ${gridSVG}
+                    ${targetLine}
+                    ${dataSVG}
+                    ${axisAndHitSVG}
+                </svg>
+                <div class="dx-chart-legend">
+                    <span><i class="dx-lg-line" style="background:${THEME.brand};"></i>Giảng dạy (ĐL + QĐ)</span>
+                    <span><i class="dx-lg-line" style="background:${THEME.slateDark};"></i>NCKH</span>
+                    <span><i class="dx-lg-line is-dash"></i>Kế hoạch chuẩn (đều 12 tháng)</span>
+                </div>
+            </div>
+        `;
+    }
+
+    function renderMixStructureBodyHTML(m, esc) {
+        const dH = Number(m.directHours) || 0;
+        const cH = Number(m.convertHours) || 0;
+        const nH = Number(m.nckhHours) || 0;
+        const totalH = Math.max(0, dH + cH + nH);
+        const share = (v) => (totalH > 0 ? Math.round((v / totalH) * 1000) / 10 : 0);
+
+        const camp = m.campusStats || { LTT: { sessions: 0, hours: 0 }, TBH: { sessions: 0, hours: 0 }, OTHER: { sessions: 0, hours: 0 } };
+        const campTotal = camp.LTT.sessions + camp.TBH.sessions + camp.OTHER.sessions;
+        const campShare = (v) => (campTotal > 0 ? Math.round((v / campTotal) * 1000) / 10 : 0);
+
+        const hpList = (Array.isArray(m.hpStats) ? m.hpStats : []).slice(0, 6);
+        const hpMaxHrs = Math.max(1, ...hpList.map(x => x.hours || 0));
+
+        return `
+            <div class="dx-mix-block">
+                <div class="dx-mix-sec">
+                    <div class="dx-mix-hdr">
+                        <span>Tỷ trọng cơ cấu giờ chuẩn</span>
+                        <span class="muted">Tổng: ${fmtNum(totalH, 1)}h</span>
+                    </div>
+                    <div class="dx-mix-stack">
+                        ${totalH > 0 ? `
+                            <div style="width:${share(dH)}%; background:${THEME.brand};" data-tip="<strong>Giờ đứng lớp:</strong> ${fmtNum(dH, 1)}h (${fmtNum(share(dH), 1)}%)"></div>
+                            <div style="width:${share(cH)}%; background:${THEME.convert};" data-tip="<strong>Giờ quy đổi:</strong> ${fmtNum(cH, 1)}h (${fmtNum(share(cH), 1)}%)"></div>
+                            <div style="width:${share(nH)}%; background:${THEME.slateDark};" data-tip="<strong>NCKH:</strong> ${fmtNum(nH, 1)}h (${fmtNum(share(nH), 1)}%)"></div>
+                        ` : ''}
+                    </div>
+                    <div class="dx-mix-meta-row">
+                        <span><i class="dx-wk-swatch" style="background:${THEME.brand};"></i>Đứng lớp: <strong>${fmtNum(share(dH), 1)}%</strong></span>
+                        <span><i class="dx-wk-swatch" style="background:${THEME.convert};"></i>Quy đổi: <strong>${fmtNum(share(cH), 1)}%</strong></span>
+                        <span><i class="dx-wk-swatch" style="background:${THEME.slateDark};"></i>NCKH: <strong>${fmtNum(share(nH), 1)}%</strong></span>
+                    </div>
+                </div>
+
+                <div class="dx-mix-sec">
+                    <div class="dx-mix-hdr">
+                        <span>Phân bổ lịch giảng theo 2 cơ sở</span>
+                        <span class="muted">${campTotal} buổi trên lịch</span>
+                    </div>
+                    <div class="dx-mix-stack">
+                        ${campTotal > 0 ? `
+                            <div style="width:${campShare(camp.LTT.sessions)}%; background:${THEME.slate};" data-tip="<strong>58 Lê Thánh Tôn:</strong> ${camp.LTT.sessions} buổi (${fmtNum(camp.LTT.hours, 0)} tiết)"></div>
+                            <div style="width:${campShare(camp.TBH.sessions)}%; background:${THEME.teal};" data-tip="<strong>112 Tăng Bạt Hổ:</strong> ${camp.TBH.sessions} buổi (${fmtNum(camp.TBH.hours, 0)} tiết)"></div>
+                            ${camp.OTHER.sessions > 0 ? `<div style="width:${campShare(camp.OTHER.sessions)}%; background:${THEME.slateLight};" data-tip="<strong>Khác:</strong> ${camp.OTHER.sessions} buổi"></div>` : ''}
+                        ` : ''}
+                    </div>
+                    <div class="dx-mix-meta-row">
+                        <span><i class="dx-wk-swatch" style="background:${THEME.slate};"></i>58 LTT: <strong>${camp.LTT.sessions} buổi</strong> (${fmtNum(campShare(camp.LTT.sessions), 0)}%)</span>
+                        <span><i class="dx-wk-swatch" style="background:${THEME.teal};"></i>112 TBH: <strong>${camp.TBH.sessions} buổi</strong> (${fmtNum(campShare(camp.TBH.sessions), 0)}%)</span>
+                    </div>
+                </div>
+
+                <div class="dx-mix-sec">
+                    <div class="dx-mix-hdr">
+                        <span>Phân bổ tiết giảng theo học phần</span>
+                        <span class="muted">Từ Kho lịch hiện có</span>
+                    </div>
+                    ${hpList.length ? `
+                        <div class="dx-hp-rows">
+                            ${hpList.map(hp => {
+                                const w = Math.max(4, (hp.hours / hpMaxHrs) * 100);
+                                const clr = getHpAccentColor(hp.code);
+                                return `
+                                    <div class="dx-hp-row" data-tip="<strong>Học phần ${esc(hp.code)}:</strong> ${hp.sessions} buổi · ${fmtNum(hp.hours, 0)} tiết">
+                                        <span class="dx-hp-code">${esc(hp.code)}</span>
+                                        <div class="dx-hp-track">
+                                            <div class="dx-hp-fill" style="width:${w.toFixed(1)}%; background:${clr};"></div>
+                                        </div>
+                                        <span class="dx-hp-val">${fmtNum(hp.hours, 0)}t · ${hp.sessions}b</span>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    ` : `<div style="font-size:11.5px; color:#94A3B8; padding:6px 0;">Chưa có buổi giảng nào trong Kho lịch để thống kê học phần.</div>`}
+                </div>
+            </div>
+        `;
+    }
+
+    function renderAnalyticsCardHTML(m, esc) {
+        const isPace = chartViewMode === 'pace';
+        const title = isPace ? 'Tiến độ lũy kế so với kế hoạch' : 'Cơ cấu giờ & Phân bổ giảng dạy';
+        const desc = isPace
+            ? 'So sánh % hoàn thành lũy kế với nhịp chuẩn đều cả năm'
+            : 'Tỷ trọng nguồn giờ, mật độ 2 cơ sở và từng học phần';
 
         return `
             <div class="dx-card">
                 <div class="dx-card-head">
                     <div class="dx-card-title-wrap">
-                        <div class="dx-card-title">${getIconSVG('chart')}<span>Giờ chuẩn theo tháng</span></div>
-                        <div class="dx-card-desc">Tổng kỳ đang xem: ${fmtNum(totalPeriod, 1)} giờ (GD + Quy đổi + NCKH)</div>
+                        <div class="dx-card-title">${getIconSVG('trend')}<span>${title}</span></div>
+                        <div class="dx-card-desc">${desc}</div>
                     </div>
                     <div class="dx-seg">
-                        <button type="button" class="dx-seg-btn ${monthViewMode === 'h1' ? 'active' : ''}" onclick="dashSetMonthView('h1')">T1–T6</button>
-                        <button type="button" class="dx-seg-btn ${monthViewMode === 'h2' ? 'active' : ''}" onclick="dashSetMonthView('h2')">T7–T12</button>
-                        <button type="button" class="dx-seg-btn ${monthViewMode === 'year' ? 'active' : ''}" onclick="dashSetMonthView('year')">12T</button>
+                        <button type="button" class="dx-seg-btn ${isPace ? 'active' : ''}" onclick="dashSetChartView('pace')">Lũy kế KH</button>
+                        <button type="button" class="dx-seg-btn ${!isPace ? 'active' : ''}" onclick="dashSetChartView('mix')">Cơ cấu</button>
                     </div>
                 </div>
                 <div class="dx-card-body">
-                    <div class="dx-chart-wrap">
-                        <div class="dx-chart-scroll">
-                            <svg viewBox="0 0 ${svgW} ${svgH}" style="width:100%; min-width:${isYear ? '460px' : '280px'}; height:auto; display:block;">
-                                ${gridSVG}
-                                ${barsSVG}
-                            </svg>
-                        </div>
-                        <div class="dx-chart-legend">
-                            <span><i class="dx-wk-swatch" style="background:${THEME.brand};"></i>Giờ đứng lớp</span>
-                            <span><i class="dx-wk-swatch" style="background:${THEME.convert};"></i>Giờ quy đổi</span>
-                            <span><i class="dx-wk-swatch" style="background:${THEME.slateDark};"></i>NCKH</span>
-                        </div>
-                    </div>
+                    ${isPace ? renderCumulativePaceBodyHTML(m, esc) : renderMixStructureBodyHTML(m, esc)}
                 </div>
             </div>
         `;
     }
 
     /**
-     * HÀNG 3 (TRƯỞNG KHOA): Bảng theo dõi định mức 13 GV dạng sổ kế toán chuẩn
+     * HÀNG 3 (TRƯỞNG KHOA): Ma trận tiến độ định mức 13 GV gọn & trực quan
+     *  - Desktop: 5 cột cô đọng có thanh tiến độ chồng trực quan + dòng Cộng toàn Khoa
+     *  - Mobile: Thẻ 2 dòng sắc nét, hoàn toàn không cần cuộn ngang
      */
     function renderStaffLedgerTableHTML(m, esc) {
         const list = m.staffRows || [];
+        const sumDirect = list.reduce((s, r) => s + (Number(r.direct) || 0), 0);
+        const sumConvert = list.reduce((s, r) => s + (Number(r.convert) || 0), 0);
+        const sumNckh = list.reduce((s, r) => s + (Number(r.nckh) || 0), 0);
+        const sumNctt = list.reduce((s, r) => s + (Number(r.nctt) || 0), 0);
+        const sumDgtg = list.reduce((s, r) => s + (Number(r.dgtg) || 0), 0);
+        const sumGdQuota = list.reduce((s, r) => s + (Number(r.gdQuota) || 0), 0);
+        const sumNckhQuota = list.reduce((s, r) => s + (Number(r.nckhQuota) || 0), 0);
+        const sumNcttQuota = list.reduce((s, r) => s + (Number(r.ncttQuota) || 0), 0);
+        const sumDgtgQuota = list.reduce((s, r) => s + (Number(r.dgtgQuota) || 0), 0);
+
+        const pctOf = (v, q) => (q > 0 ? Math.round((v / q) * 1000) / 10 : 0);
+
+        const desktopRows = list.length ? list.map(r => {
+            const gdQuota = Math.max(1, Number(r.gdQuota) || 270);
+            const nckhQuota = Math.max(1, Number(r.nckhQuota) || 200);
+            const ncttQuota = Math.max(1, Number(r.ncttQuota) || 15);
+            const dgtgQuota = Math.max(1, Number(r.dgtgQuota) || 3);
+
+            const gdTotal = Math.round(((Number(r.direct) || 0) + (Number(r.convert) || 0)) * 10) / 10;
+            const gdPct = pctOf(gdTotal, gdQuota);
+            const dW = Math.min(100, (Math.max(0, Number(r.direct) || 0) / gdQuota) * 100);
+            const cW = Math.min(100 - dW, (Math.max(0, Number(r.convert) || 0) / gdQuota) * 100);
+
+            const nckhPct = pctOf(r.nckh, nckhQuota);
+            const nckhW = Math.min(100, Math.max(0, nckhPct));
+
+            const ncttPct = pctOf(r.nctt, ncttQuota);
+            const dgtgPct = pctOf(r.dgtg, dgtgQuota);
+
+            const gdDiff = Math.round((gdTotal - gdQuota) * 10) / 10;
+            const gdTip = `<strong>${esc(r.name)} (${esc(r.id)})</strong><br>Đứng lớp: ${fmtNum(r.direct, 1)}h · Quy đổi: ${fmtNum(r.convert, 1)}h<br>Tổng GD: <strong>${fmtNum(gdTotal, 1)} / ${fmtNum(gdQuota, 0)}h</strong> (${fmtNum(gdPct, 1)}%)<br>${gdDiff >= 0 ? `Vượt định mức: +${fmtNum(gdDiff, 1)}h` : `Còn thiếu: ${fmtNum(Math.abs(gdDiff), 1)}h`}`;
+
+            return `
+                <tr class="is-clickable" onclick="switchTab('staff')" data-tip="${esc(gdTip)}">
+                    <td>
+                        <div class="dx-st-gv">
+                            <span class="dx-st-id">${esc(r.id)}</span>
+                            <div class="dx-st-info">
+                                <span class="dx-gv-name">${esc(r.name)}</span>
+                                <span class="dx-gv-role">${esc(r.roleShort || r.roleLabel || '')}</span>
+                            </div>
+                        </div>
+                    </td>
+                    <td>
+                        <div class="dx-bar-cell">
+                            <div class="dx-bar-top">
+                                <span class="dx-bar-num">${fmtNum(gdTotal, 1)} <span class="q">/ ${fmtNum(gdQuota, 0)}h</span><span class="brk">ĐL ${fmtNum(r.direct, 0)} · QĐ ${fmtNum(r.convert, 0)}</span></span>
+                                <span class="dx-bar-pct ${gdPct >= 100 ? 'is-done' : 'is-primary'}">${fmtNum(gdPct, 0)}%</span>
+                            </div>
+                            <div class="dx-track-stack">
+                                <div style="width:${dW.toFixed(1)}%; background:${gdPct >= 100 ? '#15803D' : THEME.brand};"></div>
+                                <div style="width:${cW.toFixed(1)}%; background:${gdPct >= 100 ? '#4ADE80' : THEME.convert};"></div>
+                            </div>
+                        </div>
+                    </td>
+                    <td>
+                        <div class="dx-bar-cell">
+                            <div class="dx-bar-top">
+                                <span class="dx-bar-num">${fmtNum(r.nckh, 1)} <span class="q">/ ${fmtNum(nckhQuota, 0)}h</span></span>
+                                <span class="dx-bar-pct ${nckhPct >= 100 ? 'is-done' : ''}">${fmtNum(nckhPct, 0)}%</span>
+                            </div>
+                            <div class="dx-track-stack">
+                                <div style="width:${nckhW.toFixed(1)}%; background:${nckhPct >= 100 ? '#15803D' : THEME.slateDark};"></div>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="ctr">
+                        <div class="dx-mini-frac ${ncttPct >= 100 ? 'is-done' : ''}">${fmtNum(r.nctt, 0)} <span>/ ${fmtNum(ncttQuota, 0)}</span></div>
+                        <div class="dx-track-mini"><div style="width:${Math.min(100, ncttPct).toFixed(1)}%; background:${ncttPct >= 100 ? '#15803D' : THEME.teal};"></div></div>
+                    </td>
+                    <td class="ctr">
+                        <div class="dx-mini-frac ${dgtgPct >= 100 ? 'is-done' : ''}">${fmtNum(r.dgtg, 0)} <span>/ ${fmtNum(dgtgQuota, 0)}</span></div>
+                        <div class="dx-track-mini"><div style="width:${Math.min(100, dgtgPct).toFixed(1)}%; background:${dgtgPct >= 100 ? '#15803D' : THEME.slate};"></div></div>
+                    </td>
+                </tr>
+            `;
+        }).join('') : `<tr><td colspan="5" class="dx-empty-state">Chưa có dữ liệu giảng viên cơ hữu.</td></tr>`;
+
+        const totGd = sumDirect + sumConvert;
+        const totGdPct = pctOf(totGd, sumGdQuota);
+        const totNckhPct = pctOf(sumNckh, sumNckhQuota);
+
+        const mobileCards = list.length ? list.map(r => {
+            const gdQuota = Math.max(1, Number(r.gdQuota) || 270);
+            const nckhQuota = Math.max(1, Number(r.nckhQuota) || 200);
+            const ncttQuota = Math.max(1, Number(r.ncttQuota) || 15);
+            const dgtgQuota = Math.max(1, Number(r.dgtgQuota) || 3);
+            const gdTotal = Math.round(((Number(r.direct) || 0) + (Number(r.convert) || 0)) * 10) / 10;
+            const gdPct = pctOf(gdTotal, gdQuota);
+            const dW = Math.min(100, (Math.max(0, Number(r.direct) || 0) / gdQuota) * 100);
+            const cW = Math.min(100 - dW, (Math.max(0, Number(r.convert) || 0) / gdQuota) * 100);
+            return `
+                <div class="dx-sm-card" onclick="switchTab('staff')">
+                    <div class="dx-sm-top">
+                        <div class="dx-sm-name-wrap">
+                            <span class="dx-st-id">${esc(r.id)}</span>
+                            <span class="dx-gv-name" style="font-size:12.5px;">${esc(r.name)}</span>
+                        </div>
+                        <span class="dx-kpi-pct ${gdPct >= 100 ? 'is-done' : 'is-primary'}">${fmtNum(gdPct, 0)}% GD</span>
+                    </div>
+                    <div class="dx-track-stack" style="height:5px;">
+                        <div style="width:${dW.toFixed(1)}%; background:${gdPct >= 100 ? '#15803D' : THEME.brand};"></div>
+                        <div style="width:${cW.toFixed(1)}%; background:${gdPct >= 100 ? '#4ADE80' : THEME.convert};"></div>
+                    </div>
+                    <div class="dx-sm-meta">
+                        <span>GD: <strong>${fmtNum(gdTotal, 0)}/${fmtNum(gdQuota, 0)}h</strong> (${fmtNum(r.direct, 0)}+${fmtNum(r.convert, 0)})</span>
+                        <span>NCKH: <strong>${fmtNum(r.nckh, 0)}/${fmtNum(nckhQuota, 0)}h</strong></span>
+                        <span>NCTT: <strong>${fmtNum(r.nctt, 0)}/${fmtNum(ncttQuota, 0)}</strong></span>
+                        <span>DG/TG: <strong>${fmtNum(r.dgtg, 0)}/${fmtNum(dgtgQuota, 0)}</strong></span>
+                    </div>
+                </div>
+            `;
+        }).join('') : `<div class="dx-empty-state">Chưa có dữ liệu giảng viên cơ hữu.</div>`;
+
         return `
             <div class="dx-card">
                 <div class="dx-card-head">
                     <div class="dx-card-title-wrap">
-                        <div class="dx-card-title">${getIconSVG('users')}<span>Bảng theo dõi định mức giảng viên cơ hữu (${list.length} đ/c)</span></div>
-                        <div class="dx-card-desc">Bấm vào từng dòng để mở phân hệ Nhân sự &amp; Phân quyền</div>
+                        <div class="dx-card-title">${getIconSVG('users')}<span>Tiến độ định mức giảng viên (${list.length} cơ hữu)</span></div>
+                        <div class="dx-card-desc">
+                            <span style="display:inline-flex; align-items:center; gap:4px; margin-right:10px;"><i class="dx-wk-swatch" style="background:${THEME.brand};"></i>Đứng lớp</span>
+                            <span style="display:inline-flex; align-items:center; gap:4px; margin-right:10px;"><i class="dx-wk-swatch" style="background:${THEME.convert};"></i>Quy đổi</span>
+                            <span style="display:inline-flex; align-items:center; gap:4px;"><i class="dx-wk-swatch" style="background:${THEME.slateDark};"></i>NCKH</span>
+                        </div>
                     </div>
                     <div class="dx-card-tools">
                         <div class="dx-seg">
                             <button type="button" class="dx-seg-btn ${staffSortMode === 'total' ? 'active' : ''}" onclick="dashSetStaffSort('total')">Tổng giờ ↓</button>
+                            <button type="button" class="dx-seg-btn ${staffSortMode === 'gdpct' ? 'active' : ''}" onclick="dashSetStaffSort('gdpct')">% GD ↓</button>
                             <button type="button" class="dx-seg-btn ${staffSortMode === 'id' ? 'active' : ''}" onclick="dashSetStaffSort('id')">Mã GV</button>
                         </div>
                         <div class="dx-seg" title="Áp dụng cho giờ đứng lớp (Tất cả lịch / Chỉ lịch đã duyệt)">
@@ -1974,62 +2475,42 @@
                         </div>
                     </div>
                 </div>
-                <div class="dx-table-scroll">
-                    <table class="dx-ledger">
-                        <thead>
-                            <tr>
-                                <th class="ctr" style="width:52px;">Mã</th>
-                                <th>Giảng viên</th>
-                                <th class="num">Đứng lớp (h)</th>
-                                <th class="num">Quy đổi (h)</th>
-                                <th class="num">NCKH (h)</th>
-                                <th class="num">Tổng giờ</th>
-                                <th style="width:160px;">Tiến độ GD</th>
-                                <th class="num">NCTT (ngày)</th>
-                                <th class="num">DG/TG (lần)</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            ${list.length ? list.map(r => {
-                                const gdTotal = (Number(r.direct) || 0) + (Number(r.convert) || 0);
-                                const gdQuota = Math.max(1, Number(r.gdQuota) || 270);
-                                const gdPct = Math.round((gdTotal / gdQuota) * 1000) / 10;
-                                const barW = Math.min(100, Math.max(0, gdPct));
-                                return `
-                                    <tr class="is-clickable" onclick="switchTab('staff')">
-                                        <td class="ctr" style="color:#64748B; font-weight:600;">${esc(r.id)}</td>
-                                        <td>
-                                            <div class="dx-gv-cell">
-                                                <span class="dx-gv-name">${esc(r.name)}</span>
-                                                <span class="dx-gv-role">${esc(r.roleLabel || '')}</span>
-                                            </div>
-                                        </td>
-                                        <td class="num">${fmtNum(r.direct, 1)}</td>
-                                        <td class="num">${fmtNum(r.convert, 1)}</td>
-                                        <td class="num">${fmtNum(r.nckh, 1)}</td>
-                                        <td class="num" style="font-weight:700; color:#0F172A;">${fmtNum(r.total, 1)}</td>
-                                        <td>
-                                            <div class="dx-inline-prog">
-                                                <div class="dx-inline-track">
-                                                    <div class="dx-inline-fill ${gdPct >= 100 ? 'is-done' : ''}" style="width:${barW.toFixed(1)}%;"></div>
-                                                </div>
-                                                <span class="dx-inline-pct">${fmtNum(gdPct, 0)}%</span>
-                                            </div>
-                                        </td>
-                                        <td class="num">${fmtNum(r.nctt, 0)}</td>
-                                        <td class="num">${fmtNum(r.dgtg, 0)}</td>
+
+                <div class="dx-staff-desktop">
+                    <div class="dx-table-scroll">
+                        <table class="dx-ledger">
+                            <thead>
+                                <tr>
+                                    <th style="width:27%;">Giảng viên</th>
+                                    <th style="width:33%;">Giảng dạy (ĐL + QĐ / Định mức)</th>
+                                    <th style="width:20%;">NCKH (giờ / Định mức)</th>
+                                    <th class="ctr" style="width:10%;">NCTT (ngày)</th>
+                                    <th class="ctr" style="width:10%;">DG/TG (lần)</th>
+                                </tr>
+                            </thead>
+                            <tbody>${desktopRows}</tbody>
+                            ${list.length ? `
+                                <tfoot>
+                                    <tr>
+                                        <td>Cộng toàn Khoa (${list.length} đ/c)</td>
+                                        <td>${fmtNum(totGd, 1)} / ${fmtNum(sumGdQuota, 0)}h <span style="font-weight:500; color:#64748B;">(ĐL ${fmtNum(sumDirect, 0)} · QĐ ${fmtNum(sumConvert, 0)})</span> · <span style="color:${THEME.brand};">${fmtNum(totGdPct, 1)}%</span></td>
+                                        <td>${fmtNum(sumNckh, 1)} / ${fmtNum(sumNckhQuota, 0)}h · ${fmtNum(totNckhPct, 1)}%</td>
+                                        <td class="ctr">${fmtNum(sumNctt, 0)} / ${fmtNum(sumNcttQuota, 0)}</td>
+                                        <td class="ctr">${fmtNum(sumDgtg, 0)} / ${fmtNum(sumDgtgQuota, 0)}</td>
                                     </tr>
-                                `;
-                            }).join('') : `<tr><td colspan="9" class="dx-empty-state">Chưa có dữ liệu giảng viên cơ hữu.</td></tr>`}
-                        </tbody>
-                    </table>
+                                </tfoot>
+                            ` : ''}
+                        </table>
+                    </div>
                 </div>
+
+                <div class="dx-staff-mobile">${mobileCards}</div>
             </div>
         `;
     }
 
     /**
-     * HÀNG 3 (CÁ NHÂN): Bảng các buổi giảng sắp tới (KHÔNG lặp lại số KPI)
+     * HÀNG 3 (CÁ NHÂN): Bảng các buổi giảng sắp tới
      */
     function buildGoogleCalUrl(e) {
         const m = String(e.date || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
@@ -2068,18 +2549,18 @@
                         <tbody>
                             ${rows.length ? rows.map(e => `
                                 <tr class="is-clickable" onclick="${e.schedId ? `dashOpenScheduleFromWeek('${esc(e.schedId)}')` : `switchTab('schedule')`}">
-                                    <td>
+                                    <td style="white-space:nowrap;">
                                         <strong style="color:#0F172A;">${esc(fmtShortDayWord(e.date))} ${esc(fmtDdMmYyyy(e.date))}</strong><br>
                                         <span style="font-size:11px; color:#64748B;">${e.session === 'C' ? 'Chiều' : 'Sáng'}${e.hours ? ` · ${e.hours} tiết` : ''}</span>
                                     </td>
-                                    <td>
+                                    <td style="white-space:nowrap;">
                                         <strong>${esc(e.shortCls)}</strong><br>
                                         <span style="font-size:11px; color:#64748B;">Học phần ${esc(e.displayHp)}</span>
                                     </td>
-                                    <td style="white-space:normal; min-width:220px;">${esc(e.fullLesson)}</td>
-                                    <td>${esc(e.campusTag)}${e.room ? `<br><span style="font-size:11px; color:#64748B;">${esc(e.room)}</span>` : ''}</td>
+                                    <td style="white-space:normal; min-width:200px;">${esc(e.fullLesson)}</td>
+                                    <td style="white-space:nowrap;">${esc(e.campusTag)}${e.room ? `<br><span style="font-size:11px; color:#64748B;">${esc(e.room)}</span>` : ''}</td>
                                     <td class="ctr"><span class="dx-status ${getStatusClass(e.status)}">${esc(e.status)}</span></td>
-                                    <td class="num" onclick="event.stopPropagation()">
+                                    <td class="num" style="white-space:nowrap;" onclick="event.stopPropagation()">
                                         <a class="dx-action-link" href="${esc(buildGoogleCalUrl(e))}" target="_blank" rel="noopener noreferrer">GCal</a>
                                         ${e.schedId && typeof window.exportSingleSessionICS === 'function'
                                             ? `<button type="button" class="dx-action-link" onclick="exportSingleSessionICS('${esc(e.schedId)}', ${Number(e.sIdx) || 0})">.ics</button>`
@@ -2148,7 +2629,33 @@
         const dgtgSum = (isFinite(dgPart) ? dgPart : 0) + (isFinite(tgPart) ? tgPart : 0);
         const dgtg = pick([gv && gv.dgtgQuota, gv && gv.quotaDGTG, dgtgSum > 0 ? dgtgSum : 0, qObj.dgtg], dgtgDef);
 
-        return { gd, nckh, nctt, dgtg };
+        return { gd, nckh, nctt, dgtg, ratioPct: Math.round(ratio * 100) };
+    }
+
+    function formatShortRole(gv, ratioPct) {
+        if (!gv) return `Giảng viên · ${ratioPct || 100}%`;
+        const r = String(gv.role || '').trim();
+        let base = r || (/\bGVC\b/i.test(String(gv.rank || '')) ? 'GVC' : 'GV');
+        if (/phó trưởng khoa/i.test(base)) base = 'Phó Trưởng khoa';
+        else if (/trưởng khoa/i.test(base)) base = 'Trưởng khoa';
+        else if (/giảng viên chính/i.test(base)) base = 'GVC';
+        else if (/giảng viên/i.test(base)) base = 'GV';
+        return `${base} · ${ratioPct || 100}%`;
+    }
+
+    function sortStaffRows(rows) {
+        if (staffSortMode === 'gdpct') {
+            rows.sort((a, b) => {
+                const pa = a.gdQuota > 0 ? ((a.direct + a.convert) / a.gdQuota) : 0;
+                const pb = b.gdQuota > 0 ? ((b.direct + b.convert) / b.gdQuota) : 0;
+                return (pb - pa) || (b.total - a.total) || a.id.localeCompare(b.id);
+            });
+        } else if (staffSortMode === 'total') {
+            rows.sort((a, b) => (b.total - a.total) || a.id.localeCompare(b.id));
+        } else {
+            rows.sort((a, b) => a.id.localeCompare(b.id));
+        }
+        return rows;
     }
 
     function computeRealMetrics(APP) {
@@ -2173,8 +2680,12 @@
             staffMap[l.id] = {
                 id: l.id,
                 name: formatDisplayLecturer(l, false),
-                roleLabel: l.role || (/\bGVC\b/i.test(String(l.rank || '')) ? 'Giảng viên chính' : 'Giảng viên'),
+                roleLabel: l.role || 'Giảng viên',
+                roleShort: formatShortRole(l, q.ratioPct),
                 gdQuota: q.gd,
+                nckhQuota: q.nckh,
+                ncttQuota: q.nctt,
+                dgtgQuota: q.dgtg,
                 direct: 0,
                 convert: 0,
                 nckh: 0,
@@ -2189,6 +2700,13 @@
             convert: new Array(12).fill(0),
             nckh: new Array(12).fill(0)
         };
+
+        const campusStats = {
+            LTT: { sessions: 0, hours: 0 },
+            TBH: { sessions: 0, hours: 0 },
+            OTHER: { sessions: 0, hours: 0 }
+        };
+        const hpBuckets = {};
 
         let directHours = 0, directSessions = 0;
         let convertHours = 0, nckhHours = 0, nckhCount = 0;
@@ -2208,6 +2726,8 @@
             const sessions = Array.isArray(sc.sessions) ? sc.sessions : [];
             const displayHp = getDisplayHpCode(sc);
             const shortCls = formatShortClassName(sc.className);
+            const cCodeRaw = String(sc.campus || '').toUpperCase();
+            const cKey = (cCodeRaw === 'LTT' || cCodeRaw === 'TBH') ? cCodeRaw : 'OTHER';
             const cTag = shortCampusTag(sc.campus);
 
             khoaSchedCounts.total++;
@@ -2242,6 +2762,13 @@
 
                 if (gv && staffMap[gv.id] && (staffScopeMode === 'all' || isApproved)) {
                     staffMap[gv.id].direct += hrs;
+                }
+                if (isHeadScope || inScope) {
+                    campusStats[cKey].sessions += 1;
+                    campusStats[cKey].hours += hrs;
+                    if (!hpBuckets[displayHp]) hpBuckets[displayHp] = { code: displayHp, sessions: 0, hours: 0 };
+                    hpBuckets[displayHp].sessions += 1;
+                    hpBuckets[displayHp].hours += hrs;
                 }
                 if (inScope && isApproved && hrs > 0) {
                     directHours += hrs;
@@ -2351,15 +2878,15 @@
         if (domQ.nctt > 0) ncttQuota = domQ.nctt;
         if (domQ.dgtg > 0) dgtgQuota = domQ.dgtg;
 
-        const staffRows = Object.values(staffMap).map(r => ({
+        const staffRows = sortStaffRows(Object.values(staffMap).map(r => ({
             ...r,
             direct: Math.round(r.direct * 10) / 10,
             convert: Math.round(r.convert * 10) / 10,
             nckh: Math.round(r.nckh * 10) / 10,
             total: Math.round((r.direct + r.convert + r.nckh) * 10) / 10
-        }));
-        if (staffSortMode === 'total') staffRows.sort((a, b) => (b.total - a.total) || a.id.localeCompare(b.id));
-        else staffRows.sort((a, b) => a.id.localeCompare(b.id));
+        })));
+
+        const hpStats = Object.values(hpBuckets).sort((a, b) => (b.hours - a.hours) || a.code.localeCompare(b.code));
 
         return {
             isHeadScope,
@@ -2385,6 +2912,8 @@
             tgCount,
             dgtgQuota: Math.round(dgtgQuota),
             monthly,
+            campusStats,
+            hpStats,
             staffRows
         };
     }
@@ -2407,19 +2936,23 @@
             { d: 72,  c: 10, n: 46, nt: 9,  dg: 2 },
             { d: 68,  c: 14, n: 32, nt: 5,  dg: 1 },
             { d: 64,  c: 12, n: 30, nt: 6,  dg: 1 },
-            { d: 60,  c: 10, n: 36, nt: 4,  dg: 1 },
-            { d: 52,  c: 9,  n: 28, nt: 5,  dg: 0 },
-            { d: 42,  c: 8,  n: 24, nt: 4,  dg: 1 }
+            { d: 60,  c: 10, n: 36, nt: 5,  dg: 1 },
+            { d: 52,  c: 9,  n: 28, nt: 6,  dg: 0 },
+            { d: 42,  c: 8,  n: 24, nt: 5,  dg: 1 }
         ];
 
-        const staffRows = sample.map((s, idx) => {
+        const staffRows = sortStaffRows(sample.map((s, idx) => {
             const gv = core[idx];
-            const q = gv ? getLecturerQuotas(gv) : { gd: 270 };
+            const q = gv ? getLecturerQuotas(gv) : { gd: 270, nckh: 200, nctt: 15, dgtg: 3, ratioPct: idx === 0 ? 75 : 100 };
             return {
                 id: gv ? gv.id : `GV${String(idx + 1).padStart(2, '0')}`,
                 name: gv ? formatDisplayLecturer(gv, false) : `Giảng viên ${String(idx + 1).padStart(2, '0')}`,
                 roleLabel: gv ? (gv.role || 'Giảng viên') : (idx === 0 ? 'Trưởng khoa' : 'Giảng viên'),
+                roleShort: gv ? formatShortRole(gv, q.ratioPct) : `${idx === 0 ? 'Trưởng khoa' : 'GV'} · ${q.ratioPct}%`,
                 gdQuota: q.gd,
+                nckhQuota: q.nckh,
+                ncttQuota: q.nctt,
+                dgtgQuota: q.dgtg,
                 direct: s.d,
                 convert: s.c,
                 nckh: s.n,
@@ -2427,11 +2960,8 @@
                 dgtg: s.dg,
                 total: s.d + s.c + s.n
             };
-        });
-        if (staffSortMode === 'total') staffRows.sort((a, b) => (b.total - a.total) || a.id.localeCompare(b.id));
-        else staffRows.sort((a, b) => a.id.localeCompare(b.id));
+        }));
 
-        const scale = isHeadScope ? 1 : (1 / 12);
         const mk = (date, session, hp, cls, les, fullLes, campus, room, hrs, gvIdx, status, mine) => ({
             schedId: '',
             sIdx: 0,
@@ -2463,11 +2993,19 @@
             mk('2027-01-08', 'S', 'C.I', 'TCLLCT-K6B', 'Bài 3', 'Bài 3: Công tác kiểm tra, giám sát và kỷ luật Đảng', '112 TBH', 'GĐ 1A', 4, 7, 'Chờ duyệt', false)
         ];
 
+        // Dữ liệu mẫu khớp chính xác giữa KPI, Bảng 13 GV và Biểu đồ lũy kế mốc T6 (giữa năm)
         const baseMonthly = {
-            direct:  [48, 72, 92, 68, 76, 102, 54, 80, 96, 84, 98, 110],
-            convert: [16, 22, 24, 18, 22, 32, 10, 14, 12, 6,  2,  2],
-            nckh:    [28, 36, 44, 34, 42, 54, 32, 46, 52, 48, 60, 59]
+            direct:  [140, 165, 190, 155, 170, 160, 0, 0, 0, 0, 0, 0], // tổng 980
+            convert: [20,  28,  32,  24,  34,  42,  0, 0, 0, 0, 0, 0], // tổng 180
+            nckh:    [65,  80,  95,  85,  100, 110, 0, 0, 0, 0, 0, 0]  // tổng 535
         };
+        const scale = isHeadScope ? 1 : 0.125;
+        const monthly = {
+            direct: baseMonthly.direct.map(v => Math.round(v * scale * 10) / 10),
+            convert: baseMonthly.convert.map(v => Math.round(v * scale * 10) / 10),
+            nckh: baseMonthly.nckh.map(v => Math.round(v * scale * 10) / 10)
+        };
+        const sumArr = (arr) => Math.round(arr.reduce((a, b) => a + b, 0) * 10) / 10;
 
         return {
             isHeadScope,
@@ -2478,11 +3016,11 @@
             upcomingMine: allWeekEntries.filter(e => e.isMine),
             khoaSchedCounts: { total: 9, approved: 6, pending: 2, draft: 1 },
             schedCounts: { total: isHeadScope ? 9 : 4, approved: isHeadScope ? 6 : 3, pending: isHeadScope ? 2 : 1, draft: isHeadScope ? 1 : 0, conflicts: 0 },
-            directHours: isHeadScope ? 980 : 88,
+            directHours: sumArr(monthly.direct),
             directSessions: isHeadScope ? 128 : 16,
-            convertHours: isHeadScope ? 180 : 16,
+            convertHours: sumArr(monthly.convert),
             directQuota: isHeadScope ? 2150 : 270,
-            nckhHours: isHeadScope ? 535 : 54,
+            nckhHours: sumArr(monthly.nckh),
             nckhQuota: isHeadScope ? 1220 : 200,
             nckhCount: isHeadScope ? 14 : 3,
             ncttDays: isHeadScope ? 90 : 8,
@@ -2492,11 +3030,23 @@
             dgCount: isHeadScope ? 12 : 1,
             tgCount: isHeadScope ? 6 : 1,
             dgtgQuota: isHeadScope ? 35 : 3,
-            monthly: {
-                direct: baseMonthly.direct.map(v => Math.round(v * scale * 10) / 10),
-                convert: baseMonthly.convert.map(v => Math.round(v * scale * 10) / 10),
-                nckh: baseMonthly.nckh.map(v => Math.round(v * scale * 10) / 10)
-            },
+            monthly,
+            campusStats: isHeadScope
+                ? { LTT: { sessions: 46, hours: 184 }, TBH: { sessions: 82, hours: 328 }, OTHER: { sessions: 0, hours: 0 } }
+                : { LTT: { sessions: 6, hours: 24 }, TBH: { sessions: 10, hours: 40 }, OTHER: { sessions: 0, hours: 0 } },
+            hpStats: isHeadScope
+                ? [
+                    { code: 'B.II', sessions: 36, hours: 144 },
+                    { code: 'C.I',  sessions: 34, hours: 136 },
+                    { code: 'B.I',  sessions: 24, hours: 96 },
+                    { code: 'C.III', sessions: 18, hours: 72 },
+                    { code: 'E.I',  sessions: 16, hours: 64 }
+                ]
+                : [
+                    { code: 'B.I',  sessions: 6, hours: 24 },
+                    { code: 'B.II', sessions: 6, hours: 24 },
+                    { code: 'C.I',  sessions: 4, hours: 16 }
+                ],
             staffRows
         };
     }
@@ -2530,11 +3080,16 @@
             const isHeadScope = isHeadOverviewScope(APP, curUser);
             const m = isDemoMode ? buildDemoMetrics(isHeadScope, curUser) : computeRealMetrics(APP);
 
+            // Yêu cầu 3: Bỏ dòng "Phạm vi: Toàn Khoa (13 giảng viên cơ hữu) · Năm công tác 2027"
             const ovSub = document.getElementById('ov-subtitle');
             if (ovSub) {
-                ovSub.textContent = isHeadScope
-                    ? 'Phạm vi: Toàn Khoa (13 giảng viên cơ hữu) · Năm công tác 2027'
-                    : `Phạm vi: Cá nhân — ${m.userDisplay || 'Giảng viên'} · Năm công tác 2027`;
+                if (isHeadScope) {
+                    ovSub.textContent = '';
+                    ovSub.style.display = 'none';
+                } else {
+                    ovSub.textContent = m.userDisplay || '';
+                    ovSub.style.display = ovSub.textContent ? '' : 'none';
+                }
             }
 
             const btnDemo = document.getElementById('btn-dash-demo-toggle');
@@ -2553,7 +3108,7 @@
                 ${renderKpiStripHTML(m, esc)}
                 <div class="dx-main-grid">
                     ${renderWeeklyScheduleCardHTML(m, esc)}
-                    ${renderMonthlyChartCardHTML(m, esc)}
+                    ${renderAnalyticsCardHTML(m, esc)}
                 </div>
                 ${m.isHeadScope
                     ? renderStaffLedgerTableHTML(m, esc)
@@ -2600,7 +3155,6 @@
         if (schedId && typeof window.setSchedViewFromDropdown === 'function') window.setSchedViewFromDropdown('list');
     }
 
-    // Chạm 1 ô mã hóa trên điện thoại sẽ mở bottom sheet xem đầy đủ bài giảng, phòng học & nút mở lịch
     function dashOpenMobileSlot(slotIdx) {
         const e = lastRenderedWeekSlots[Number(slotIdx)];
         if (!e) return;
@@ -2649,9 +3203,9 @@
         renderDashboard();
     }
 
-    function dashSetMonthView(mode) {
-        if (mode !== 'h1' && mode !== 'h2' && mode !== 'year') return;
-        monthViewMode = mode;
+    function dashSetChartView(mode) {
+        if (mode !== 'pace' && mode !== 'mix') return;
+        chartViewMode = mode;
         hideTooltip();
         renderDashboard();
     }
@@ -2664,7 +3218,7 @@
     }
 
     function dashSetStaffSort(mode) {
-        if (mode !== 'total' && mode !== 'id') return;
+        if (mode !== 'total' && mode !== 'gdpct' && mode !== 'id') return;
         staffSortMode = mode;
         hideTooltip();
         renderDashboard();
@@ -2689,7 +3243,7 @@
 
         Object.assign(window, {
             dashToggleDemo,
-            dashSetMonthView,
+            dashSetChartView,
             dashSetStaffScope,
             dashSetStaffSort,
             dashShiftWeek,
@@ -2794,7 +3348,7 @@
         }
 
         scheduleRender(70);
-        console.info(`[addon-dashboard.js] v${VERSION_TAG} FULL (Tối giản chuyên nghiệp) đã kích hoạt thành công.`);
+        console.info(`[addon-dashboard.js] v${VERSION_TAG} FULL (Burn-up KH + Ma trận 5 cột) đã kích hoạt thành công.`);
     }
 
     try {
