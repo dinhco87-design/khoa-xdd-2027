@@ -1,40 +1,38 @@
 /**
  * =========================================================================
- * GÓI MỞ RỘNG: SỐ LIỆU CHI TIẾT & BIỂU MẪU A4 CHUẨN (addon-forms.js — v2.2 FULL)
+ * GÓI MỞ RỘNG: SỐ LIỆU CHI TIẾT & BIỂU MẪU A4 CHUẨN (addon-forms.js — v2.4 FULL)
  * Khoa Xây dựng Đảng — Trường Chính trị tỉnh Gia Lai (Năm công tác 2027)
  * =========================================================================
  * Bản ĐẦY ĐỦ 100% — KHÔNG rút gọn, KHÔNG dùng alert() / confirm().
  *
  * Tính năng tích hợp đầy đủ:
- *  1. Ẩn dòng phụ đề "Cá nhân chỉ xem số liệu của bản thân; Trưởng khoa xem
- *     được toàn khoa" nhưng giữ nguyên 100% cơ chế phân quyền lọc số liệu.
+ *  1. Ẩn dòng phụ đề phân quyền nhưng giữ nguyên 100% cơ chế lọc vai trò.
+ *     CHỈ Trưởng khoa (GV01 / isHead) mới xem được chế độ "Xem cả Khoa".
  *  2. Đổi "THAO GIẢNG, DỰ GIỜ" -> "DỰ GIỜ & TG", nén 4 mục
  *     (GIỜ GIẢNG | NCKH | NCTT | DỰ GIỜ & TG) nằm trọn trên 1 hàng ở mobile.
- *  3. Đổi nhãn hộp phạm vi thành "Xem cả Khoa" và "Xem cá nhân" (chống
- *     addon-lichgiang.js ghi đè lại).
+ *  3. Đổi nhãn hộp phạm vi thành "Xem cả Khoa" và "Xem cá nhân".
  *  4. Chuẩn hóa thể thức A4 đúng lề Trái 2,5cm · Phải 1,5cm · Trên 1,5cm ·
  *     Dưới 1,5cm đồng bộ trên: Xem trước, In PDF, Xuất Word (.doc) & Excel (.xls).
  *  5. Liên kết sống 100% dữ liệu từ LỊCH GIẢNG đã duyệt + TỰ NHẬP GIỜ CÁ NHÂN
  *     sang cả 4 biểu mẫu chi tiết.
- *  6. Cập nhật đúng 2 mẫu PDF chuẩn 2026 trên khổ ngang A4 (Landscape 29,7×21cm)
- *     cho riêng mục GIỜ GIẢNG:
+ *  6. (Khôi phục đầy đủ ở v2.4) Đúng 2 mẫu PDF chuẩn 2026 trên khổ ngang A4
+ *     (Landscape 29,7cm x 21,0cm) cho riêng mục GIỜ GIẢNG:
  *       - Toàn Khoa: Bảng tổng hợp động theo từng lớp + Khác, tách Chủ nhiệm
  *         lớp (100%), Quy đổi khác, Tổng giờ quy đổi, Tổng số giờ TCLLCT,
  *         Giờ nghĩa vụ, Giờ vượt/thiếu & chân ký đôi.
  *       - Cá nhân: Bảng kê khai 16 cột, tiêu đề gộp 3 tầng ("NỘI DUNG THỰC HIỆN"),
  *         tự gộp mã lớp (VD: 1B/K1B, 6A/TCLLCT K6A), ô 0 để trống ở dòng lớp
- *         và hiển thị 1 chữ số thập phân ở dòng TỔNG CỘNG.
- *  7. Hỗ trợ kéo tay trực tiếp mép cột/hàng (tính đúng tỷ lệ scale khi Fit),
+ *         và hiển thị 1–2 chữ số thập phân ở dòng TỔNG CỘNG.
+ *  7. Mẫu NCKH (6 nhóm / 35 mã chuẩn 2026) & NCTT (tự đếm ngày, bảng II 5 dòng
+ *     đánh giá, Kế hoạch cá nhân) trên khổ dọc A4 (Portrait).
+ *  8. Hỗ trợ kéo tay trực tiếp mép cột/hàng (tính đúng tỷ lệ scale khi Fit),
  *     nhớ riêng theo từng biểu mẫu & phạm vi, nhấp đúp để đặt lại cột/hàng.
- *  8. (v2.2) Khôi phục đầy đủ toàn bộ tệp (hết lỗi rút gọn), tự bảo vệ hàm
- *     fitA4Preview/setA4Mode trước race-condition với addon-lichgiang.js, bổ
- *     sung tự đổi mã CT_CU -> B.I/B.II/C.I... và trước khi in (beforeprint).
  * =========================================================================
  */
 (function () {
     'use strict';
 
-    const VERSION_TAG = '2.3';
+    const VERSION_TAG = '2.4';
     const STYLE_ID = 'addon-forms-css';
     const PRINT_PAGE_STYLE_ID = 'af-dynamic-print-page';
     const COL_WIDTHS_KEY = 'KHOA_XDD_FORM_COL_WIDTHS_V3';
@@ -383,7 +381,7 @@
 
     function getActiveScopeSuffix() {
         const sel = document.getElementById('form-scope-select');
-        if (!sel || sel.style.display === 'none') return 'CaNhan';
+        if (!isHeadOnly() || !sel || sel.style.display === 'none') return 'CaNhan';
         return sel.value === 'KHOA' ? 'ToanKhoa' : 'CaNhan';
     }
 
@@ -605,7 +603,7 @@
                 padding: 4px 3.5px !important;
             }
 
-            /* Khổ ngang A4 (Landscape) dành riêng cho mẫu GIỜ GIẢNG (29,7cm × 21,0cm) */
+            /* Khổ ngang A4 (Landscape) dành riêng cho mẫu GIỜ GIẢNG (29,7cm x 21,0cm) */
             #tab-forms #form-a4-sheet.af-landscape {
                 width: 1123px !important;
                 min-width: 1123px !important;
@@ -1067,21 +1065,27 @@
 
     function getLogHours(lg) {
         if (!lg) return 0;
-        if (lg.qdCalc && isFinite(Number(lg.qdCalc.personalHours))) {
+        if (lg.qdCalc && lg.qdCalc.personalHours !== '' && lg.qdCalc.personalHours !== null && isFinite(Number(lg.qdCalc.personalHours))) {
             return Number(lg.qdCalc.personalHours);
         }
         const candidates = [lg.qty, lg.hours, lg.amount];
         for (let i = 0; i < candidates.length; i++) {
-            const n = Number(candidates[i]);
-            if (candidates[i] !== undefined && candidates[i] !== '' && isFinite(n)) return n;
+            const raw = candidates[i];
+            if (raw !== undefined && raw !== null && raw !== '') {
+                const n = Number(raw);
+                if (isFinite(n)) return n;
+            }
         }
         return 0;
     }
 
     function getNcttDays(lg) {
         if (!lg) return 0;
-        const direct = Number(lg.days !== undefined ? lg.days : (lg.qty !== undefined ? lg.qty : lg.amount));
-        if (isFinite(direct) && direct > 0) return direct;
+        const directRaw = lg.days !== undefined && lg.days !== '' ? lg.days : (lg.qty !== undefined && lg.qty !== '' ? lg.qty : lg.amount);
+        const direct = Number(directRaw);
+        if (directRaw !== undefined && directRaw !== null && directRaw !== '' && isFinite(direct) && direct > 0) {
+            return direct;
+        }
         return calcInclusiveDays(lg.fromDate || lg.startDate || lg.date, lg.toDate || lg.endDate || lg.fromDate || lg.date);
     }
 
@@ -1273,7 +1277,7 @@
         const clean = String(raw || '').replace(/\s+/g, ' ').trim();
         if (!clean) return { key: '__OTHER__', label: 'Khác', isOther: true, num: 999999, suffix: '', group: 9 };
 
-        let s = clean
+        const s = clean
             .replace(/^lớp\s+/i, '')
             .replace(/\(\s*(?:cs\s*\d+|58\s*ltt|112\s*tbh|cơ sở\s*\d+)\s*\)/gi, '')
             .replace(/\s+/g, ' ')
@@ -1292,7 +1296,7 @@
             return { key: rawKey, label: s, isOther: false, num: 500000, suffix: '', group: 2 };
         }
 
-        // Loại bỏ cụm tên chương trình để bắt gọn cả "Lớp Trung cấp LLCT 1B" lẫn "TCLLCT K6A"
+        // Loại bỏ cụm tên chương trình để gộp gọn cả "Lớp Trung cấp LLCT 1B", "1B", "K1B" và "TCLLCT K6A"
         const sTrim = s
             .replace(/trung\s*cấp\s*(?:lý\s*luận\s*chính\s*trị|llct)|\btcllct\b/gi, '')
             .replace(/cao\s*cấp\s*(?:lý\s*luận\s*chính\s*trị|llct)|\bccllct\b/gi, '')
@@ -1428,8 +1432,8 @@
         const docDateLine = buildDocDateLine();
         const headCleanName = formatCleanNameForPdf(ds.headObj) || 'Trưởng khoa';
 
-        // ---------- MẪU 1: TỔNG HỢP GIỜ GIẢNG TOÀN KHOA ----------
-        if (ds.scope === 'KHOA') {
+        // ---------- MẪU 1: TỔNG HỢP GIỜ GIẢNG TOÀN KHOA (CHỈ TRƯỞNG KHOA) ----------
+        if (ds.scope === 'KHOA' && isHeadOnly(ds.curUser)) {
             const classInfoMap = {};
             const perGvByClass = {};
             const perGvCnl = {};
@@ -1475,6 +1479,288 @@
 
             const classSums = {};
             classCols.forEach(function (c) { classSums[c.key] = 0; });
+
+            let sumDirect = 0;
+            let sumCnl = 0;
+            let sumOtherConv = 0;
+            let sumTotalConv = 0;
+            let sumTcllct = 0;
+            let sumQuota = 0;
+            let sumDiff = 0;
+
+            const bodyRows = ds.rows.map(function (r, idx) {
+                const cMap = perGvByClass[r.id] || {};
+                const direct = Number(r.directHours) || 0;
+                const cnl = Number(perGvCnl[r.id]) || 0;
+                const otherConv = Number(perGvOtherConv[r.id]) || 0;
+                const totalConv = cnl + otherConv;
+                const totalTcllct = direct + totalConv;
+                const quota = Number(r.quotas.gd) || 0;
+                const diff = totalTcllct - quota;
+
+                sumDirect += direct;
+                sumCnl += cnl;
+                sumOtherConv += otherConv;
+                sumTotalConv += totalConv;
+                sumTcllct += totalTcllct;
+                sumQuota += quota;
+                sumDiff += diff;
+
+                const classCells = classCols.map(function (c) {
+                    const val = Number(cMap[c.key]) || 0;
+                    classSums[c.key] += val;
+                    if (val > 0) {
+                        return '<td class="af-align-center">' + fmtPdfNum(val, 0, 2) + '</td>';
+                    }
+                    return '<td class="af-align-center af-zero-muted">0</td>';
+                }).join('');
+
+                return (
+                    '<tr>' +
+                        '<td class="af-align-center">' + (idx + 1) + '</td>' +
+                        '<td class="af-align-left"><strong>' + esc(formatCleanNameForPdf(r.gv) || r.name) + '</strong></td>' +
+                        '<td class="af-align-center">' + esc(formatShortPosRank(r.gv)) + '</td>' +
+                        classCells +
+                        '<td class="af-align-center">' + fmtPdfNum(direct, 0, 2) + '</td>' +
+                        '<td class="af-align-center">' + fmtPdfNum(cnl, 0, 2) + '</td>' +
+                        '<td class="af-align-center">' + fmtPdfNum(otherConv, 0, 2) + '</td>' +
+                        '<td class="af-align-center"><strong>' + fmtPdfNum(totalConv, 0, 2) + '</strong></td>' +
+                        '<td class="af-align-center"><strong>' + fmtPdfNum(totalTcllct, 0, 2) + '</strong></td>' +
+                        '<td class="af-align-center">' + fmtPdfNum(quota, 0, 1) + '</td>' +
+                        '<td class="af-align-center">' + fmtDiffHTML(diff, '') + '</td>' +
+                    '</tr>'
+                );
+            }).join('');
+
+            const totalClassCells = classCols.map(function (c) {
+                return '<td class="af-align-center"><strong>' + fmtPdfNum(classSums[c.key], 0, 2) + '</strong></td>';
+            }).join('');
+
+            return (
+                buildPartyHeaderHTML('KHOA XÂY DỰNG ĐẢNG', false) +
+                '<div class="a4-title">BẢNG TỔNG HỢP GIỜ GIẢNG TRUNG CẤP LÝ LUẬN CHÍNH TRỊ NĂM ' + esc(workYear) + '</div>' +
+                '<div class="a4-sub" style="font-style:italic; font-size:9.5pt;">(Tổng hợp đầy đủ các cột theo biểu mẫu quy đổi mới, tính 100% giờ chủ nhiệm lớp, cập nhật ngày ' + esc(updatedStr) + ')</div>' +
+                '<table class="' + tableCls + '" data-af-init-widths="' + esc(JSON.stringify(widthArr)) + '">' +
+                    '<thead>' +
+                        '<tr>' +
+                            '<th rowspan="2">STT</th>' +
+                            '<th rowspan="2">HỌ VÀ TÊN GIẢNG VIÊN</th>' +
+                            '<th rowspan="2">Chức vụ / Ngạch</th>' +
+                            '<th colspan="' + classCols.length + '">SỐ GIỜ THỰC HIỆN Ở CÁC LỚP TRUNG CẤP LÝ LUẬN CHÍNH TRỊ (GIỜ)</th>' +
+                            '<th colspan="4">CHI TIẾT GIỜ GIẢNG VÀ GIỜ QUY ĐỔI</th>' +
+                            '<th colspan="3">TỔNG HỢP THỰC HIỆN NGHĨA VỤ NĂM ' + esc(workYear) + '</th>' +
+                        '</tr>' +
+                        '<tr>' +
+                            classCols.map(function (c) { return '<th>' + esc(c.label) + '</th>'; }).join('') +
+                            '<th>Giảng bài, báo cáo</th>' +
+                            '<th>Chủ nhiệm lớp (100%)</th>' +
+                            '<th>Quy đổi khác</th>' +
+                            '<th>Tổng giờ quy đổi</th>' +
+                            '<th>Tổng số giờ TCLLCT</th>' +
+                            '<th>Giờ nghĩa vụ</th>' +
+                            '<th>Giờ vượt/thiếu</th>' +
+                        '</tr>' +
+                    '</thead>' +
+                    '<tbody>' +
+                        bodyRows +
+                        '<tr class="af-row-total">' +
+                            '<td class="af-align-center"><strong>Σ</strong></td>' +
+                            '<td class="af-align-center"><strong>TỔNG CỘNG</strong></td>' +
+                            '<td class="af-align-center"><strong>' + ds.rows.length + ' giảng viên</strong></td>' +
+                            totalClassCells +
+                            '<td class="af-align-center"><strong>' + fmtPdfNum(sumDirect, 0, 2) + '</strong></td>' +
+                            '<td class="af-align-center"><strong>' + fmtPdfNum(sumCnl, 0, 2) + '</strong></td>' +
+                            '<td class="af-align-center"><strong>' + fmtPdfNum(sumOtherConv, 0, 2) + '</strong></td>' +
+                            '<td class="af-align-center"><strong>' + fmtPdfNum(sumTotalConv, 0, 2) + '</strong></td>' +
+                            '<td class="af-align-center"><strong>' + fmtPdfNum(sumTcllct, 0, 2) + '</strong></td>' +
+                            '<td class="af-align-center"><strong>' + fmtPdfNum(sumQuota, 0, 1) + '</strong></td>' +
+                            '<td class="af-align-center">' + fmtDiffHTML(sumDiff, '') + '</td>' +
+                        '</tr>' +
+                    '</tbody>' +
+                '</table>' +
+                '<div class="af-note-line">Ghi chú: Số liệu tự động tổng hợp từ các phiếu Lịch giảng <strong>Đã duyệt</strong> (' + ds.schedMeta.approved + ' lịch) và toàn bộ kê khai trong mục <em>"TỰ NHẬP GIỜ CÁ NHÂN"</em> (cả 11 hạng mục quy đổi).</div>' +
+                '<div class="a4-footer-grid">' +
+                    '<div style="text-align:center;">' +
+                        '<div style="font-weight:700; text-transform:uppercase;">NGƯỜI LẬP BẢNG</div>' +
+                        '<div style="font-style:italic; font-size:10pt;">(Ký, ghi họ và tên)</div>' +
+                        '<br><br><br>' +
+                        '<div style="font-weight:700;">' + esc(headCleanName) + '</div>' +
+                    '</div>' +
+                    '<div style="text-align:center;">' +
+                        '<div style="font-style:italic; margin-bottom:2px;">' + esc(docDateLine) + '</div>' +
+                        '<div style="font-weight:700; text-transform:uppercase;">TRƯỞNG KHOA/PHÒNG</div>' +
+                        '<div style="font-style:italic; font-size:10pt;">(Ký, ghi họ và tên)</div>' +
+                        '<br><br><br>' +
+                        '<div style="font-weight:700;">' + esc(headCleanName) + '</div>' +
+                    '</div>' +
+                '</div>'
+            );
+        }
+
+        // ---------- MẪU 2: BẢNG KÊ KHAI SỐ GIỜ THỰC HIỆN CÁ NHÂN (16 CỘT, 3 TẦNG TIÊU ĐỀ) ----------
+        const me = ds.rows[0];
+        const meGv = me ? me.gv : ds.curUser;
+        const meId = me ? me.id : (meGv ? meGv.id : '');
+        const meCleanName = formatCleanNameForPdf(meGv) || (me ? me.name : '');
+        const meQuota = me ? (Number(me.quotas.gd) || 0) : 0;
+
+        const byClass = {};
+        function ensureClassBucket(rawCls) {
+            const cInfo = parseClassInfo(rawCls);
+            if (!byClass[cInfo.key]) {
+                const convObj = {};
+                CONVERT_COLS.forEach(function (c) { convObj[c.key] = 0; });
+                byClass[cInfo.key] = {
+                    info: cInfo,
+                    hpList: [],
+                    directHours: 0,
+                    conv: convObj
+                };
+            }
+            return byClass[cInfo.key];
+        }
+
+        function pushHpUnique(bucket, hpCode) {
+            const code = String(hpCode || '').trim().toUpperCase();
+            if (!code || code === 'PDF') return;
+            if (bucket.hpList.indexOf(code) < 0) {
+                bucket.hpList.push(code);
+            }
+        }
+
+        ds.directRows.forEach(function (dr) {
+            if (meId && dr.gvId && dr.gvId !== meId) return;
+            const b = ensureClassBucket(dr.className);
+            b.directHours += Number(dr.hours) || 0;
+            pushHpUnique(b, dr.hp);
+        });
+
+        ds.convRows.forEach(function (cr) {
+            const lg = cr.lg || {};
+            if (meId && cr.gvId && cr.gvId !== meId) return;
+            const rawCls = (lg.qdCalc && lg.qdCalc.className) || lg.className || '';
+            const b = ensureClassBucket(rawCls);
+            b.conv[cr.group] = (b.conv[cr.group] || 0) + (Number(cr.hours) || 0);
+            const explicitHp = lg.hp || (lg.qdCalc && lg.qdCalc.hp) || '';
+            if (explicitHp) {
+                extractHpCodesFromText(explicitHp).forEach(function (code) {
+                    pushHpUnique(b, code);
+                });
+            }
+        });
+
+        const buckets = Object.values(byClass).sort(function (a, b) {
+            return compareClassInfo(a.info, b.info);
+        });
+
+        let totDirect = 0;
+        const totConv = {};
+        CONVERT_COLS.forEach(function (c) { totConv[c.key] = 0; });
+        let grandTotal = 0;
+
+        const bodyRowsHTML = buckets.length
+            ? buckets.map(function (b, idx) {
+                let rowTotal = Number(b.directHours) || 0;
+                totDirect += rowTotal;
+
+                const convCells = CONVERT_COLS.map(function (c) {
+                    const v = Number(b.conv[c.key]) || 0;
+                    totConv[c.key] += v;
+                    rowTotal += v;
+                    return '<td class="af-align-center">' + fmtBlankIfZero(v) + '</td>';
+                }).join('');
+
+                grandTotal += rowTotal;
+                return (
+                    '<tr>' +
+                        '<td class="af-align-center">' + (idx + 1) + '</td>' +
+                        '<td class="af-align-center"><strong>' + esc(b.info.label) + '</strong></td>' +
+                        '<td class="af-align-left">' + esc(b.hpList.join(', ')) + '</td>' +
+                        '<td class="af-align-center">' + fmtBlankIfZero(b.directHours) + '</td>' +
+                        convCells +
+                        '<td class="af-align-center"><strong>' + fmtPdfNum(rowTotal, 0, 2) + '</strong></td>' +
+                    '</tr>'
+                );
+            }).join('')
+            : '<tr><td colspan="16" class="af-empty-td">Chưa có giờ giảng trực tiếp (từ Lịch giảng đã duyệt) hoặc giờ quy đổi (từ mục "TỰ NHẬP GIỜ CÁ NHÂN").</td></tr>';
+
+        const diffVal = Math.round((grandTotal - meQuota) * 100) / 100;
+        const diffLbl = diffVal >= 0 ? 'Số giờ vượt' : 'Số giờ thiếu';
+        const diffHtml = diffVal >= 0
+            ? '<span class="af-diff-pos">' + fmtPdfNum(diffVal, 1, 2) + '</span>'
+            : '<span class="af-diff-neg">' + fmtPdfNum(Math.abs(diffVal), 1, 2) + '</span>';
+
+        const totalConvCells = CONVERT_COLS.map(function (c) {
+            return '<td class="af-align-center"><strong>' + fmtPdfNum(totConv[c.key], 1, 2) + '</strong></td>';
+        }).join('');
+
+        return (
+            buildPartyHeaderHTML('KHOA XÂY DỰNG ĐẢNG', false) +
+            '<div class="a4-title">BẢNG KÊ KHAI SỐ GIỜ THỰC HIỆN NĂM ' + esc(workYear) + '</div>' +
+            '<div class="a4-sub">Chương trình đào tạo Trung cấp lý luận chính trị</div>' +
+            '<div class="af-personal-meta">' +
+                '<div class="af-personal-meta-row">' +
+                    '<span>Họ và tên giảng viên: <strong>' + esc(meCleanName) + '</strong></span>' +
+                    '<span>' + diffLbl + ': ' + diffHtml + '</span>' +
+                '</div>' +
+                '<div class="af-personal-meta-row">' +
+                    '<span>Đơn vị tính quy đổi: <strong>' + fmtPdfNum(meQuota, 0, 1) + ' giờ chuẩn</strong></span>' +
+                    '<span>Cập nhật: <strong>' + esc(updatedStr) + '</strong></span>' +
+                '</div>' +
+            '</div>' +
+            '<table class="a4-table af-wide-cols" data-af-init-widths="' + esc(JSON.stringify(GIOGIANG_PERSONAL_WIDTHS)) + '">' +
+                '<thead>' +
+                    '<tr>' +
+                        '<th rowspan="3">STT</th>' +
+                        '<th rowspan="3">TÊN LỚP</th>' +
+                        '<th colspan="13">NỘI DUNG THỰC HIỆN</th>' +
+                        '<th rowspan="3">Tổng số giờ</th>' +
+                    '</tr>' +
+                    '<tr>' +
+                        '<th colspan="2">Giảng bài, báo cáo</th>' +
+                        '<th rowspan="2">Ra đề thi</th>' +
+                        '<th rowspan="2">Coi thi, Giám sát thi</th>' +
+                        '<th rowspan="2">Hướng dẫn đi NCTT</th>' +
+                        '<th rowspan="2">Chấm thi</th>' +
+                        '<th rowspan="2">Chấm bài thu hoạch</th>' +
+                        '<th rowspan="2">Hướng dẫn KL</th>' +
+                        '<th colspan="2">HĐT tốt nghiệp</th>' +
+                        '<th colspan="2">HĐT chấm KL</th>' +
+                        '<th rowspan="2">Chủ nhiệm lớp</th>' +
+                    '</tr>' +
+                    '<tr>' +
+                        '<th>Học phần</th>' +
+                        '<th>Số giờ</th>' +
+                        '<th>Ủy viên</th>' +
+                        '<th>Chấm thi TN</th>' +
+                        '<th>Ủy viên</th>' +
+                        '<th>Chấm KL</th>' +
+                    '</tr>' +
+                '</thead>' +
+                '<tbody>' +
+                    bodyRowsHTML +
+                    '<tr class="af-row-total">' +
+                        '<td colspan="3" class="af-align-center"><strong>TỔNG CỘNG</strong></td>' +
+                        '<td class="af-align-center"><strong>' + fmtPdfNum(totDirect, 1, 2) + '</strong></td>' +
+                        totalConvCells +
+                        '<td class="af-align-center"><strong>' + fmtPdfNum(grandTotal, 1, 2) + '</strong></td>' +
+                    '</tr>' +
+                '</tbody>' +
+            '</table>' +
+            '<div class="af-note-line">Ghi chú: Tự động gom theo từng lớp từ Lịch giảng <strong>Đã duyệt</strong> và mục <em>"TỰ NHẬP GIỜ CÁ NHÂN"</em> (11 hạng mục quy đổi QCCTNB 2026). Ô bằng 0 để trống ở từng dòng lớp.</div>' +
+            '<div class="a4-footer-grid">' +
+                '<div></div>' +
+                '<div style="text-align:center;">' +
+                    '<div style="font-style:italic; margin-bottom:2px;">' + esc(docDateLine) + '</div>' +
+                    '<div style="font-weight:700;">Người kê khai</div>' +
+                    '<div style="font-style:italic; font-size:10pt;">(Ký, ghi họ và tên)</div>' +
+                    '<br><br><br>' +
+                    '<div style="font-weight:700;">' + esc(meCleanName) + '</div>' +
+                '</div>' +
+            '</div>'
+        );
+    }
+
     // 2. MẪU NCKH — KHỔ DỌC (PORTRAIT A4) KHỚP ĐÚNG MẪU KÊ KHAI NCKH 2026
     function buildNckhHTML(ds) {
         const workYear = getWorkingYear();
@@ -1872,7 +2158,7 @@
     // 4. MẪU DỰ GIỜ & TG — KHỔ DỌC (PORTRAIT A4)
     function buildDgtgHTML(ds) {
         const workYear = getWorkingYear();
-        const isKhoa = ds.scope === 'KHOA';
+        const isKhoa = ds.scope === 'KHOA' && isHeadOnly(ds.curUser);
         let sumQ = 0, sumDg = 0, sumTg = 0;
 
         const detailBody = ds.dgtgRows.length
@@ -1919,7 +2205,7 @@
         return (
             buildPartyHeaderHTML('KHOA XÂY DỰNG ĐẢNG') +
             '<div class="a4-title">BẢNG TỔNG HỢP DỰ GIỜ &amp; THAO GIẢNG NĂM ' + esc(workYear) + '</div>' +
-            '<div class="a4-sub">' + (isKhoa ? 'Phạm vi: Toàn Khoa (' + ds.rows.length + ' GV cơ hữu)' : 'Giảng viên: <strong>' + esc(ds.rows[0] ? ds.rows[0].name : '') + '</strong>') + ' &nbsp;|&nbsp; <em>Liên kết tự động từ Tự nhập giờ cá nhân</em></div>' +
+            '<div class="a4-sub">' + (isKhoa ? 'Phạm vi: Toàn Khoa (' + ds.rows.length + ' GV cơ hữu — Chỉ Trưởng khoa xem)' : 'Giảng viên: <strong>' + esc(ds.rows[0] ? ds.rows[0].name : '') + '</strong>') + ' &nbsp;|&nbsp; <em>Liên kết tự động từ Tự nhập giờ cá nhân</em></div>' +
             '<div class="af-section-hdr">I. CHI TIẾT CÁC LẦN DỰ GIỜ &amp; THAO GIẢNG</div>' +
             '<table class="a4-table" data-af-init-widths="' + esc(JSON.stringify(detailWidths)) + '">' +
                 '<thead><tr><th>STT</th><th>Ngày</th>' + (isKhoa ? '<th>Giảng viên</th>' : '') + '<th>Phân loại</th><th>Tên bài giảng / Lớp / GV được dự</th><th>Số lần</th><th>Số phiếu / Minh chứng</th></tr></thead>' +
@@ -2242,7 +2528,12 @@
                 const info = getTableHeaderInfo(table);
                 if (!info.colCount) return;
 
-                if (!table.classList.contains('af-wide-cols') && !table.classList.contains('af-ultra-wide-cols')) {
+                if (
+                    !table.classList.contains('af-wide-cols') &&
+                    !table.classList.contains('af-ultra-wide-cols') &&
+                    !table.classList.contains('af-ultra-compact-cols') &&
+                    !table.classList.contains('af-nctt-summary-tbl')
+                ) {
                     table.classList.toggle('af-compact-cols', info.colCount >= 7);
                 }
 
@@ -2704,7 +2995,7 @@
     // =========================================================================
     function wrapAfter(fnName, afterFn) {
         const orig = window[fnName];
-        if (typeof orig !== 'function' || orig.__wrappedAfV22) return;
+        if (typeof orig !== 'function' || orig.__wrappedAfV24) return;
         const wrapped = function () {
             const res = orig.apply(this, arguments);
             try {
@@ -2714,7 +3005,7 @@
             }
             return res;
         };
-        wrapped.__wrappedAfV22 = true;
+        wrapped.__wrappedAfV24 = true;
         window[fnName] = wrapped;
     }
 
@@ -2742,45 +3033,45 @@
         // Đảm bảo Fit / 100% luôn nhận đúng chiều ngang 1123px cho khổ ngang GIỜ GIẢNG
         // (bọc lại an toàn kể cả khi addon-lichgiang.js nạp sau và ghi đè fitA4Preview)
         const origFit = window.fitA4Preview;
-        if (typeof origFit === 'function' && !origFit.__wrappedAfV22) {
+        if (typeof origFit === 'function' && !origFit.__wrappedAfV24) {
             const wrappedFit = function () {
                 const res = origFit.apply(this, arguments);
                 try { fitFormSheet(); } catch (e) {}
                 return res;
             };
-            wrappedFit.__wrappedAfV22 = true;
+            wrappedFit.__wrappedAfV24 = true;
             window.fitA4Preview = wrappedFit;
         } else if (typeof origFit !== 'function') {
             window.fitA4Preview = fitFormSheet;
-            window.fitA4Preview.__wrappedAfV22 = true;
+            window.fitA4Preview.__wrappedAfV24 = true;
         }
 
         const origSetMode = window.setA4Mode;
-        if (typeof origSetMode === 'function' && !origSetMode.__wrappedAfV22) {
+        if (typeof origSetMode === 'function' && !origSetMode.__wrappedAfV24) {
             const wrappedMode = function (fit) {
                 isFormFitMode = !!fit;
                 const res = origSetMode.apply(this, arguments);
                 try { fitFormSheet(); } catch (e) {}
                 return res;
             };
-            wrappedMode.__wrappedAfV22 = true;
+            wrappedMode.__wrappedAfV24 = true;
             window.setA4Mode = wrappedMode;
         } else if (typeof origSetMode !== 'function') {
             window.setA4Mode = function (fit) {
                 isFormFitMode = !!fit;
                 fitFormSheet();
             };
-            window.setA4Mode.__wrappedAfV22 = true;
+            window.setA4Mode.__wrappedAfV24 = true;
         }
 
-        if (!window.exportCurrentFormWord || !window.exportCurrentFormWord.__wrappedAfV22) {
+        if (!window.exportCurrentFormWord || !window.exportCurrentFormWord.__wrappedAfV24) {
             const wFn = function () { exportCurrentFormWordEnhanced(); };
-            wFn.__wrappedAfV22 = true;
+            wFn.__wrappedAfV24 = true;
             window.exportCurrentFormWord = wFn;
         }
-        if (!window.exportCurrentFormExcel || !window.exportCurrentFormExcel.__wrappedAfV22) {
+        if (!window.exportCurrentFormExcel || !window.exportCurrentFormExcel.__wrappedAfV24) {
             const eFn = function () { exportCurrentFormExcelEnhanced(); };
-            eFn.__wrappedAfV22 = true;
+            eFn.__wrappedAfV24 = true;
             window.exportCurrentFormExcel = eFn;
         }
     }
@@ -2911,7 +3202,7 @@
             if (isFormsTabActive()) renderActiveFormLive();
         }, 1400);
 
-        console.info('[addon-forms.js] v' + VERSION_TAG + ' FULL (NCKH 35 mã & NCTT chuẩn 2026 + Khóa Toàn Khoa riêng Trưởng Khoa) đã kích hoạt.');
+        console.info('[addon-forms.js] v' + VERSION_TAG + ' FULL (Đủ 2 mẫu GIỜ GIẢNG ngang + NCKH 35 mã + NCTT 2026 + Khóa Toàn Khoa riêng Trưởng khoa) đã kích hoạt.');
     }
 
     try {
