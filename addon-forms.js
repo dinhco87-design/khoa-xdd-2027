@@ -1,15 +1,47 @@
-// ... existing code ...
+/**
+ * =========================================================================
+ * GÓI MỞ RỘNG: SỐ LIỆU CHI TIẾT & BIỂU MẪU A4 CHUẨN (addon-forms.js — v2.2 FULL)
+ * Khoa Xây dựng Đảng — Trường Chính trị tỉnh Gia Lai (Năm công tác 2027)
+ * =========================================================================
+ * Bản ĐẦY ĐỦ 100% — KHÔNG rút gọn, KHÔNG dùng alert() / confirm().
+ *
+ * Tính năng tích hợp đầy đủ:
+ *  1. Ẩn dòng phụ đề "Cá nhân chỉ xem số liệu của bản thân; Trưởng khoa xem
+ *     được toàn khoa" nhưng giữ nguyên 100% cơ chế phân quyền lọc số liệu.
+ *  2. Đổi "THAO GIẢNG, DỰ GIỜ" -> "DỰ GIỜ & TG", nén 4 mục
+ *     (GIỜ GIẢNG | NCKH | NCTT | DỰ GIỜ & TG) nằm trọn trên 1 hàng ở mobile.
+ *  3. Đổi nhãn hộp phạm vi thành "Xem cả Khoa" và "Xem cá nhân" (chống
+ *     addon-lichgiang.js ghi đè lại).
+ *  4. Chuẩn hóa thể thức A4 đúng lề Trái 2,5cm · Phải 1,5cm · Trên 1,5cm ·
+ *     Dưới 1,5cm đồng bộ trên: Xem trước, In PDF, Xuất Word (.doc) & Excel (.xls).
+ *  5. Liên kết sống 100% dữ liệu từ LỊCH GIẢNG đã duyệt + TỰ NHẬP GIỜ CÁ NHÂN
+ *     sang cả 4 biểu mẫu chi tiết.
+ *  6. Cập nhật đúng 2 mẫu PDF chuẩn 2026 trên khổ ngang A4 (Landscape 29,7×21cm)
+ *     cho riêng mục GIỜ GIẢNG:
+ *       - Toàn Khoa: Bảng tổng hợp động theo từng lớp + Khác, tách Chủ nhiệm
+ *         lớp (100%), Quy đổi khác, Tổng giờ quy đổi, Tổng số giờ TCLLCT,
+ *         Giờ nghĩa vụ, Giờ vượt/thiếu & chân ký đôi.
+ *       - Cá nhân: Bảng kê khai 16 cột, tiêu đề gộp 3 tầng ("NỘI DUNG THỰC HIỆN"),
+ *         tự gộp mã lớp (VD: 1B/K1B, 6A/TCLLCT K6A), ô 0 để trống ở dòng lớp
+ *         và hiển thị 1 chữ số thập phân ở dòng TỔNG CỘNG.
+ *  7. Hỗ trợ kéo tay trực tiếp mép cột/hàng (tính đúng tỷ lệ scale khi Fit),
+ *     nhớ riêng theo từng biểu mẫu & phạm vi, nhấp đúp để đặt lại cột/hàng.
+ *  8. (v2.2) Khôi phục đầy đủ toàn bộ tệp (hết lỗi rút gọn), tự bảo vệ hàm
+ *     fitA4Preview/setA4Mode trước race-condition với addon-lichgiang.js, bổ
+ *     sung tự đổi mã CT_CU -> B.I/B.II/C.I... và trước khi in (beforeprint).
+ * =========================================================================
+ */
 (function () {
     'use strict';
 
-    const VERSION_TAG = '2.1';
+    const VERSION_TAG = '2.2';
     const STYLE_ID = 'addon-forms-css';
     const PRINT_PAGE_STYLE_ID = 'af-dynamic-print-page';
     const COL_WIDTHS_KEY = 'KHOA_XDD_FORM_COL_WIDTHS_V3';
     const ROW_HEIGHTS_KEY = 'KHOA_XDD_FORM_ROW_HEIGHTS_V3';
     const ADJUNCT_IDS = new Set(['GV14', 'GV15', 'GV16']);
 
-    // 11 nhóm giờ quy đổi đồng bộ với addon-quydoi.js (QCCTNB 2026)
+    // 11 cột giờ quy đổi khớp chính xác 1-1 với tiêu đề PDF & addon-quydoi.js (QCCTNB 2026)
     const CONVERT_COLS = [
         { key: 'Ra đề thi', short: 'Ra đề' },
         { key: 'Coi/Giám sát thi', short: 'Coi thi' },
@@ -42,6 +74,9 @@
     let sheetObserver = null;
     let scopeObserver = null;
     let barObserver = null;
+    let tabClassObserver = null;
+    let cloudObserver = null;
+    let formResizeObserver = null;
 
     // =========================================================================
     // 1. HÀM TIỆN ÍCH AN TOÀN (KHÔNG DÙNG alert / confirm)
@@ -75,10 +110,67 @@
         return r.toLocaleString('vi-VN', { minimumFractionDigits: 0, maximumFractionDigits: d });
     }
 
+    function fmtPdfNum(val, minDec, maxDec) {
+        const n = Number(val);
+        const minD = minDec !== undefined ? minDec : 0;
+        const maxD = maxDec !== undefined ? maxDec : 2;
+        if (!isFinite(n)) return minD > 0 ? ('0,' + '0'.repeat(minD)) : '0';
+        const p = Math.pow(10, maxD);
+        const r = Math.round(n * p) / p;
+        return r.toLocaleString('vi-VN', { minimumFractionDigits: minD, maximumFractionDigits: maxD });
+    }
+
+    function fmtBlankIfZero(val) {
+        const r = Math.round((Number(val) || 0) * 100) / 100;
+        return r > 0 ? fmtPdfNum(r, 0, 2) : '';
+    }
+
     function fmtDateVN(iso) {
         if (!iso) return '—';
         const m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})/);
         return m ? (m[3] + '/' + m[2] + '/' + m[1]) : String(iso);
+    }
+
+    function todayISO() {
+        const APP = getApp();
+        if (APP && typeof APP.formatDateLocalISO === 'function') {
+            return APP.formatDateLocalISO(new Date());
+        }
+        const d = new Date();
+        return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+
+    function showToastSafe(msg) {
+        const APP = getApp();
+        if (APP && typeof APP.showToast === 'function') {
+            APP.showToast(msg);
+            return;
+        }
+        const el = document.getElementById('toast');
+        if (!el) return;
+        el.textContent = msg;
+        el.style.display = 'block';
+        clearTimeout(el.__afTimer);
+        el.__afTimer = setTimeout(function () { el.style.display = 'none'; }, 3200);
+    }
+
+    function readJsonStorage(key) {
+        try {
+            const raw = localStorage.getItem(key);
+            if (!raw) return {};
+            const obj = JSON.parse(raw);
+            return (obj && typeof obj === 'object' && !Array.isArray(obj)) ? obj : {};
+        } catch (err) {
+            return {};
+        }
+    }
+
+    function writeJsonStorage(key, obj) {
+        try {
+            localStorage.setItem(key, JSON.stringify(obj || {}));
+        } catch (err) {
+            console.warn('[addon-forms.js] Không lưu được cấu hình cột/hàng:', err);
+        }
     }
 
     function calcInclusiveDays(fromIso, toIso) {
@@ -113,6 +205,32 @@
         return raw;
     }
 
+    function formatCleanNameForPdf(gv) {
+        if (!gv) return '';
+        return String(gv.name || '')
+            .replace(/^\d+\.\s*/, '')
+            .replace(/đ\/c\.?\s*/gi, '')
+            .replace(/\b(?:PGS|GS|TS|ThS|CN|GVC|GV)\b\.?\s*/gi, '')
+            .replace(/\s+/g, ' ')
+            .trim();
+    }
+
+    function formatShortPosRank(gv) {
+        if (!gv) return 'GV';
+        const roleStr = String(gv.role || '');
+        const rankStr = String(gv.rank || '');
+        const nameStr = String(gv.name || '');
+        const isGvc = /\bGVC\b/i.test(rankStr) || /\bGVC\b/i.test(nameStr);
+        const rankCode = isGvc ? 'GVC' : 'GV';
+        if (gv.isHead || (/trưởng khoa/i.test(roleStr) && !/phó/i.test(roleStr))) {
+            return 'TK/' + rankCode;
+        }
+        if (/phó trưởng khoa/i.test(roleStr)) {
+            return 'PTK/' + rankCode;
+        }
+        return rankCode;
+    }
+
     function isCoreLecturer(l) {
         return !!(l && !ADJUNCT_IDS.has(l.id) && !/kiêm giảng/i.test(String(l.role || '')));
     }
@@ -133,7 +251,21 @@
         // A4 ngang 297mm = 1123px | A4 dọc 210mm = 794px (ở 96 DPI)
         return isLandscapeForm(formKey) ? 1123 : 794;
     }
-// ... existing code ...
+
+    function isFormsTabActive() {
+        const tab = document.getElementById('tab-forms');
+        return !!(tab && tab.classList.contains('active'));
+    }
+
+    function getActiveFormKey() {
+        const activeBtn = document.querySelector('#form-selector-bar .box-btn.active');
+        if (activeBtn) {
+            const k = activeBtn.getAttribute('data-form');
+            if (k) return k;
+        }
+        return 'giogiang';
+    }
+
     function getActiveScopeSuffix() {
         const sel = document.getElementById('form-scope-select');
         if (!sel || sel.style.display === 'none') return 'CaNhan';
@@ -145,7 +277,214 @@
         if (!isPrivileged() || !sel) return 'SELF';
         return sel.value === 'SELF' ? 'SELF' : 'KHOA';
     }
-// ... existing code ...
+
+    function getFormFileBaseName(formKey) {
+        switch (formKey) {
+            case 'giogiang': return 'Thong_ke_Gio_giang';
+            case 'nckh': return 'Bang_ke_NCKH';
+            case 'nctt': return 'Thong_ke_NCTT';
+            case 'thaogiang': return 'Tong_hop_Du_gio_Thao_giang';
+            default: return 'Bieu_mau_KhoaXDD';
+        }
+    }
+
+    function getCurrentSheetScale() {
+        const sheet = document.getElementById('form-a4-sheet');
+        if (!sheet) return 1;
+        const rect = sheet.getBoundingClientRect();
+        const rawW = sheet.offsetWidth || getSheetPixelWidth(getActiveFormKey());
+        if (rawW > 0 && rect.width > 0) {
+            const s = rect.width / rawW;
+            if (isFinite(s) && s > 0.1) return s;
+        }
+        return 1;
+    }
+
+    function getDisplayHpCode(sc) {
+        if (!sc) return '';
+        const rawHp = String(sc.hp || '').trim();
+        if (rawHp && rawHp.toUpperCase() !== 'CT_CU') return rawHp;
+        const explicit = String(sc.customHpCode || '').trim();
+        if (explicit && explicit.toUpperCase() !== 'CT_CU') return explicit;
+
+        const headerText = [sc.customHpTitle, sc.className, sc.notes].filter(Boolean).join(' ');
+        const romanMatch = headerText.match(/\b([A-E])\.(III|II|IV|I|V)\b/i);
+        if (romanMatch) return romanMatch[1].toUpperCase() + '.' + romanMatch[2].toUpperCase();
+
+        const numMatch = headerText.match(/(?:^|[\s,:(–-])([ABCE])\s*([1-3])(?=$|[\s,.:;)–-])/i);
+        if (numMatch) {
+            const rMap = { '1': 'I', '2': 'II', '3': 'III' };
+            return numMatch[1].toUpperCase() + '.' + rMap[numMatch[2]];
+        }
+
+        const sessionsText = (Array.isArray(sc.sessions) ? sc.sessions : [])
+            .map(function (s) { return String((s && s.content) || ''); })
+            .join(' ');
+        const combined = headerText + ' ' + sessionsText;
+
+        if (/đường lối|kinh tế thị trường|công nghiệp hóa|\bcnh\b|\bhđh\b|đối ngoại|dân tộc.*tôn giáo|quốc phòng.*an ninh|an sinh xã hội/i.test(combined)) return 'B.II';
+        if (/lịch sử đảng|ra đời.*1930|cách mạng tháng tám|kháng chiến chống pháp|kháng chiến chống mỹ/i.test(combined)) return 'B.I';
+        if (/xây dựng đảng|tổ chức cơ sở đảng|kiểm tra.*giám sát|kỷ luật đảng|công tác tư tưởng|công tác tổ chức/i.test(combined)) return 'C.I';
+        if (/mttq|mặt trận tổ quốc|tổ chức chính trị\s*-\s*xã hội|vận động quần chúng/i.test(combined)) return 'C.III';
+        if (/thực tiễn.*địa phương|tỉnh gia lai/i.test(combined)) return 'E.I';
+        return 'PDF';
+    }
+
+    function buildDocDateLine() {
+        const d = new Date();
+        const dd = String(d.getDate()).padStart(2, '0');
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        return 'Gia Lai, ngày ' + dd + ' tháng ' + mm + ' năm ' + d.getFullYear();
+    }
+
+    function getWorkingYear() {
+        const pill = document.querySelector('header.app-header .year-pill');
+        if (pill) {
+            const m = String(pill.textContent || '').match(/20\d{2}/);
+            if (m) return m[0];
+        }
+        return '2027';
+    }
+
+    function formatUpdatedDateVN() {
+        const d = new Date();
+        return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
+    }
+
+    // =========================================================================
+    // 2. NẠP CSS (4 MỤC 1 HÀNG MOBILE, KHỔ A4 CHUẨN LỀ, LANDSCAPE & KÉO CỘT/HÀNG)
+    // =========================================================================
+    function ensureStyles() {
+        if (!document.head) return;
+        let style = document.getElementById(STYLE_ID);
+        if (!style) {
+            style = document.createElement('style');
+            style.id = STYLE_ID;
+        }
+
+        style.textContent = `
+            /* 1. Ẩn dòng phụ đề phân quyền (giữ nguyên 100% logic lọc vai trò) */
+            #tab-forms #forms-scope-sub {
+                display: none !important;
+            }
+
+            /* 2. Bố cục thanh chọn 4 biểu mẫu gọn đẹp trên Laptop & 1 hàng trên điện thoại */
+            #tab-forms #form-selector-bar {
+                display: inline-flex;
+                flex-wrap: nowrap;
+                align-items: center;
+                gap: 6px;
+            }
+            #tab-forms #form-selector-bar .box-btn {
+                white-space: nowrap;
+                text-align: center;
+            }
+            #tab-forms #form-scope-select {
+                font-weight: 700;
+                min-width: 132px;
+            }
+
+            /* Thanh thông báo khổ giấy & lề chuẩn + nút đặt lại cột/hàng */
+            .af-margin-toolbar {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: space-between;
+                gap: 6px 12px;
+                padding: 7px 13px;
+                background: #F8FAFC;
+                border-bottom: 1px solid #E2E8F0;
+                font-size: 11.8px;
+                color: #334155;
+            }
+            .af-margin-badge {
+                display: inline-flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 4px;
+                font-weight: 600;
+            }
+            .af-reset-btn {
+                display: inline-flex;
+                align-items: center;
+                gap: 4px;
+                border: 1px solid #CBD5E1;
+                background: #FFFFFF;
+                color: #334155;
+                border-radius: 6px;
+                padding: 3px 9px;
+                font-size: 11.5px;
+                font-weight: 700;
+                cursor: pointer;
+            }
+            .af-reset-btn:hover {
+                background: #FEF2F2;
+                border-color: #8B1A1A;
+                color: #8B1A1A;
+            }
+
+            /* 4. Chuẩn hóa A4 dọc (Portrait) — Lề: Trái 2,5cm · Phải 1,5cm · Trên 1,5cm · Dưới 1,5cm */
+            #tab-forms #form-a4-sheet {
+                box-sizing: border-box !important;
+                width: 794px !important;
+                min-width: 794px !important;
+                min-height: 1123px !important;
+                padding: 1.5cm 1.5cm 1.5cm 2.5cm !important;
+                background: #FFFFFF !important;
+                color: #000000 !important;
+                font-family: "Times New Roman", Times, serif !important;
+                font-size: 12pt !important;
+                line-height: 1.35 !important;
+            }
+            #tab-forms #form-a4-sheet .a4-head-grid {
+                display: grid;
+                grid-template-columns: 45% 55%;
+                gap: 0;
+                text-align: center;
+                font-size: 11.5pt !important;
+                line-height: 1.3 !important;
+                margin-bottom: 12px !important;
+            }
+            #tab-forms #form-a4-sheet .a4-title {
+                font-size: 13.5pt !important;
+                line-height: 1.28 !important;
+                margin-top: 6px !important;
+                margin-bottom: 3px !important;
+                font-weight: 700 !important;
+                text-transform: uppercase;
+                text-align: center;
+            }
+            #tab-forms #form-a4-sheet .a4-sub {
+                font-size: 11.5pt !important;
+                line-height: 1.32 !important;
+                margin-bottom: 8px !important;
+                text-align: center;
+            }
+            #tab-forms #form-a4-sheet .a4-footer-grid {
+                display: grid;
+                grid-template-columns: 50% 50%;
+                margin-top: 18px !important;
+                font-size: 11.5pt !important;
+                line-height: 1.35 !important;
+                break-inside: avoid;
+                page-break-inside: avoid;
+            }
+
+            /* Bảng biểu mẫu chuẩn cố định layout, cho phép tự động xuống dòng & kéo cột/hàng */
+            #tab-forms #form-a4-sheet table.a4-table {
+                width: 100% !important;
+                table-layout: fixed !important;
+                border-collapse: collapse !important;
+                margin-top: 6px !important;
+                margin-bottom: 8px !important;
+                font-family: "Times New Roman", Times, serif !important;
+                font-size: 10.5pt !important;
+                line-height: 1.28 !important;
+            }
+            #tab-forms #form-a4-sheet table.a4-table.af-compact-cols {
+                font-size: 9.2pt !important;
+                line-height: 1.24 !important;
+            }
             #tab-forms #form-a4-sheet table.a4-table.af-compact-cols th,
             #tab-forms #form-a4-sheet table.a4-table.af-compact-cols td {
                 padding: 4px 3.5px !important;
@@ -166,7 +505,7 @@
             #tab-forms #form-a4-sheet table.a4-table.af-wide-cols td {
                 padding: 3.5px 2.5px !important;
             }
-            /* Cỡ chữ cô đọng cho bảng Toàn khoa khi có nhiều cột lớp (giống mẫu PDF 2026) */
+            /* Cỡ chữ cô đọng cho bảng Toàn Khoa khi có nhiều cột lớp (giống mẫu PDF 2026) */
             #tab-forms #form-a4-sheet table.a4-table.af-ultra-wide-cols {
                 font-size: 6.7pt !important;
                 line-height: 1.18 !important;
@@ -176,6 +515,7 @@
                 padding: 2.8px 1.6px !important;
                 word-break: break-word;
             }
+
             #tab-forms #form-a4-sheet .af-personal-meta {
                 font-family: "Times New Roman", Times, serif !important;
                 font-size: 11pt !important;
@@ -201,15 +541,6 @@
                 break-after: avoid;
                 page-break-after: avoid;
             }
-            #tab-forms #form-a4-sheet .af-meta-strip {
-                display: flex;
-                flex-wrap: wrap;
-                justify-content: center;
-                gap: 4px 18px;
-                font-size: 11pt;
-                margin: 4px 0 8px;
-                color: #000000;
-            }
             #tab-forms #form-a4-sheet .af-note-line {
                 font-size: 9.5pt;
                 font-style: italic;
@@ -225,8 +556,134 @@
                 color: #475569;
                 padding: 12px 6px !important;
             }
+
+            #tab-forms #form-a4-sheet table.a4-table th,
+            #tab-forms #form-a4-sheet table.a4-table td {
+                position: relative;
+                border: 1px solid #000000 !important;
+                padding: 4.5px 5px !important;
+                vertical-align: middle !important;
+                overflow-wrap: break-word;
+                word-wrap: break-word;
+                white-space: normal !important;
+            }
             #tab-forms #form-a4-sheet table.a4-table th {
-// ... existing code ...
+                background: #F1F5F9 !important;
+                text-align: center !important;
+                font-weight: 700 !important;
+                color: #000000 !important;
+            }
+            #tab-forms #form-a4-sheet table.a4-table td.af-align-center { text-align: center !important; }
+            #tab-forms #form-a4-sheet table.a4-table td.af-align-left   { text-align: left !important; }
+            #tab-forms #form-a4-sheet table.a4-table td.af-align-right  { text-align: right !important; }
+            #tab-forms #form-a4-sheet table.a4-table tr {
+                break-inside: avoid;
+                page-break-inside: avoid;
+            }
+            #tab-forms #form-a4-sheet table.a4-table tr.af-row-total td {
+                background: #F8FAFC !important;
+                font-weight: 700 !important;
+            }
+            #tab-forms #form-a4-sheet table.a4-table thead {
+                display: table-header-group;
+            }
+
+            /* Tay nắm kéo độ rộng cột & chiều cao hàng (chỉ hiện trên màn hình) */
+            .af-col-resizer {
+                position: absolute;
+                top: 0;
+                right: -4px;
+                width: 8px;
+                height: 100%;
+                cursor: col-resize;
+                user-select: none;
+                touch-action: none;
+                z-index: 12;
+            }
+            .af-col-resizer:hover,
+            .af-col-resizer.is-dragging {
+                background: rgba(139, 26, 26, 0.25);
+                border-right: 2px solid #8B1A1A;
+            }
+            .af-row-resizer {
+                position: absolute;
+                left: 0;
+                bottom: -3px;
+                width: 100%;
+                height: 6px;
+                cursor: row-resize;
+                user-select: none;
+                touch-action: none;
+                z-index: 10;
+            }
+            .af-row-resizer:hover,
+            .af-row-resizer.is-dragging {
+                background: rgba(37, 99, 235, 0.25);
+                border-bottom: 2px solid #2563EB;
+            }
+
+            /* Responsive Điện thoại: Nén 4 nút GIỜ GIẢNG | NCKH | NCTT | DỰ GIỜ & TG trên đúng 1 hàng */
+            @media (max-width: 768px) {
+                #tab-forms .section-head {
+                    flex-direction: column;
+                    align-items: stretch;
+                    gap: 8px;
+                }
+                #tab-forms .section-head > .toolbar {
+                    display: flex;
+                    flex-wrap: wrap;
+                    gap: 6px;
+                }
+                #tab-forms #form-scope-select {
+                    min-width: 120px;
+                    font-size: 13px;
+                    padding: 6px 22px 6px 8px;
+                }
+                #tab-forms .panel > .panel-head {
+                    flex-direction: column;
+                    align-items: stretch;
+                    gap: 8px;
+                    padding: 9px 8px;
+                }
+                #tab-forms #form-selector-bar {
+                    display: grid !important;
+                    grid-template-columns: 1.05fr 0.78fr 0.78fr 1.25fr !important;
+                    gap: 3.5px !important;
+                    width: 100% !important;
+                    flex-wrap: nowrap !important;
+                }
+                #tab-forms #form-selector-bar .box-btn {
+                    width: 100% !important;
+                    min-width: 0 !important;
+                    padding: 6px 2px !important;
+                    font-size: clamp(9.2px, 2.75vw, 11px) !important;
+                    letter-spacing: -0.15px !important;
+                    line-height: 1.2 !important;
+                    white-space: nowrap !important;
+                    overflow: hidden !important;
+                    text-overflow: ellipsis !important;
+                }
+                .af-margin-toolbar {
+                    padding: 6px 9px;
+                    font-size: 10.8px;
+                }
+                .af-margin-hint-drag {
+                    display: none;
+                }
+            }
+            @media (max-width: 360px) {
+                #tab-forms #form-selector-bar {
+                    grid-template-columns: 1.02fr 0.76fr 0.76fr 1.28fr !important;
+                    gap: 2.5px !important;
+                }
+                #tab-forms #form-selector-bar .box-btn {
+                    font-size: 9px !important;
+                    padding: 6px 1px !important;
+                    letter-spacing: -0.25px !important;
+                }
+            }
+
+            /* In PDF: sạch tay nắm kéo & reset width để trình duyệt ăn đúng @page A4 */
             @media print {
                 .af-margin-toolbar,
                 .af-col-resizer,
@@ -246,7 +703,12 @@
                 #tab-forms.active #form-a4-sheet .af-note-line {
                     color: #000000 !important;
                 }
-// ... existing code ...
+            }
+        `;
+
+        document.head.appendChild(style);
+    }
+
     /**
      * Chỉ áp dụng @page margin 1.5cm 1.5cm 1.5cm 2.5cm khi đang đứng ở mục SỐ LIỆU CHI TIẾT:
      *  - Mẫu GIỜ GIẢNG: A4 landscape (nằm ngang)
@@ -268,7 +730,10 @@
             pStyle.remove();
         }
     }
-// ... existing code ...
+
+    // =========================================================================
+    // 3. CHỈNH NHÃN, ẨN PHỤ ĐỀ, THANH THỂ THỨC A4 & NÚT ĐẶT LẠI CỘT/HÀNG
+    // =========================================================================
     function ensureMarginToolbarDOM() {
         const scaleOuter = document.getElementById('form-scale-outer');
         if (!scaleOuter || !scaleOuter.parentNode) return;
@@ -280,16 +745,13 @@
             bar.className = 'af-margin-toolbar no-print';
             bar.innerHTML =
                 '<span class="af-margin-badge" id="af-margin-badge-txt">' +
-                    '📐 Chuẩn A4 · Lề: Trái 2,5cm · Phải 1,5cm · Trên 1,5cm · Dưới 1,5cm' +
-                    '<span class="af-margin-hint-drag" style="font-weight:400; color:#64748B;"> (rê mép cột/hàng để kéo chỉnh)</span>' +
+                    '📐 Khổ ngang A4 (Landscape) · Lề: Trái 2,5cm · Phải 1,5cm · Trên 1,5cm · Dưới 1,5cm' +
                 '</span>' +
                 '<button type="button" class="af-reset-btn" id="af-btn-reset-layout" style="display:none;" title="Đưa toàn bộ độ rộng cột và chiều cao hàng về chuẩn tự động">↺ Đặt lại cột/hàng</button>';
             scaleOuter.parentNode.insertBefore(bar, scaleOuter);
 
             const resetBtn = bar.querySelector('#af-btn-reset-layout');
-            if (resetBtn) {
-                resetBtn.addEventListener('click', resetCurrentFormLayout);
-            }
+            if (resetBtn) resetBtn.addEventListener('click', resetCurrentFormLayout);
         }
         updateMarginBadgeText();
         updateResetButtonVisibility();
@@ -316,8 +778,41 @@
         btn.style.display = hasCustom ? 'inline-flex' : 'none';
     }
 
+    function patchFormStaticLabels() {
+        if (isPatchingLabels) return;
+        isPatchingLabels = true;
+        try {
+            const sub = document.getElementById('forms-scope-sub');
+            if (sub && sub.style.display !== 'none') {
+                sub.style.display = 'none';
+            }
+
+            const tgBtn = document.querySelector('#form-selector-bar .box-btn[data-form="thaogiang"]');
+            if (tgBtn && tgBtn.textContent.trim() !== 'DỰ GIỜ & TG') {
+                tgBtn.textContent = 'DỰ GIỜ & TG';
+            }
+
+            const sel = document.getElementById('form-scope-select');
+            if (sel) {
+                const optKhoa = sel.querySelector('option[value="KHOA"]');
+                if (optKhoa && optKhoa.textContent.trim() !== 'Xem cả Khoa') {
+                    optKhoa.textContent = 'Xem cả Khoa';
+                }
+                const optSelf = sel.querySelector('option[value="SELF"]');
+                if (optSelf && optSelf.textContent.trim() !== 'Xem cá nhân') {
+                    optSelf.textContent = 'Xem cá nhân';
+                }
+            }
+
+            ensureMarginToolbarDOM();
+            syncDynamicPrintPageStyle();
+        } finally {
+            isPatchingLabels = false;
+        }
+    }
+
     // =========================================================================
-    // 3B. LIÊN KẾT TRỰC TIẾP DỮ LIỆU TỪ "TỰ NHẬP GIỜ CÁ NHÂN" & "LỊCH GIẢNG"
+    // 4. LIÊN KẾT TRỰC TIẾP DỮ LIỆU TỪ "TỰ NHẬP GIỜ CÁ NHÂN" & "LỊCH GIẢNG"
     // =========================================================================
     function getLecturerQuotas(gv) {
         const isGvc = /\bGVC\b/i.test(String((gv && gv.rank) || '')) || /\bGVC\b/i.test(String((gv && gv.name) || ''));
@@ -490,6 +985,7 @@
             else draftSchedCnt++;
 
             if (sc.status !== 'Đã duyệt') return;
+            const hpDisplay = getDisplayHpCode(sc);
             const sessions = Array.isArray(sc.sessions) ? sc.sessions : [];
             sessions.forEach(function (s) {
                 if (!s || s.isGuest) return;
@@ -505,7 +1001,7 @@
                     session: s.session === 'C' ? 'Chiều' : 'Sáng',
                     className: sc.className || '',
                     campus: sc.campus === 'LTT' ? '58 LTT' : (sc.campus === 'TBH' ? '112 TBH' : (sc.campus || '')),
-                    hp: sc.customHpCode || sc.hp || '',
+                    hp: hpDisplay,
                     content: s.content || '',
                     hours: hrs,
                     gvId: gv.id,
@@ -522,7 +1018,11 @@
 
         (Array.isArray(st.logs) ? st.logs : []).forEach(function (lg) {
             if (!lg) return;
-            const gvId = lg.gvId || lg.lecturerId || '';
+            let gvId = lg.gvId || lg.lecturerId || '';
+            if (!gvId && (lg.lecturerName || lg.gvName)) {
+                const matchedGv = pureNameToGv[extractPureName(lg.lecturerName || lg.gvName)];
+                if (matchedGv) gvId = matchedGv.id;
+            }
             if (!gvId || !scopedIds.has(gvId)) return;
             const stItem = statsById[gvId];
             if (!stItem) return;
@@ -534,18 +1034,19 @@
                 const hrs = getLogHours(lg);
                 stItem.convByGroup[cls.canonicalGroup] = (stItem.convByGroup[cls.canonicalGroup] || 0) + hrs;
                 stItem.convTotal += hrs;
-                convRows.push({ lg: lg, gvName: stItem.name, date: dateVal, group: cls.canonicalGroup, hours: hrs });
+                convRows.push({ lg: lg, gvId: gvId, gvName: stItem.name, date: dateVal, group: cls.canonicalGroup, hours: hrs });
             } else if (cls.bucket === 'NCKH') {
                 const hrs = getLogHours(lg);
                 stItem.nckhHours += hrs;
                 stItem.nckhCount += 1;
-                nckhRows.push({ lg: lg, gvName: stItem.name, date: dateVal, hours: hrs });
+                nckhRows.push({ lg: lg, gvId: gvId, gvName: stItem.name, date: dateVal, hours: hrs });
             } else if (cls.bucket === 'NCTT') {
                 const days = getNcttDays(lg);
                 stItem.ncttDays += days;
                 stItem.ncttTrips += 1;
                 ncttRows.push({
                     lg: lg,
+                    gvId: gvId,
                     gvName: stItem.name,
                     fromDate: lg.fromDate || lg.startDate || dateVal,
                     toDate: lg.toDate || lg.endDate || lg.fromDate || dateVal,
@@ -555,7 +1056,7 @@
                 const cnt = getDgtgCount(lg);
                 if (cls.canonicalGroup === 'Thao giảng') stItem.tgCount += cnt;
                 else stItem.dgCount += cnt;
-                dgtgRows.push({ lg: lg, gvName: stItem.name, date: dateVal, type: cls.canonicalGroup, count: cnt });
+                dgtgRows.push({ lg: lg, gvId: gvId, gvName: stItem.name, date: dateVal, type: cls.canonicalGroup, count: cnt });
             }
         });
 
@@ -582,84 +1083,13 @@
         };
     }
 
-    function buildDocDateLine() {
-        const d = new Date();
-        const dd = String(d.getDate()).padStart(2, '0');
-        const mm = String(d.getMonth() + 1).padStart(2, '0');
-        return 'Gia Lai, ngày ' + dd + ' tháng ' + mm + ' năm ' + d.getFullYear();
-    }
-
-    function getWorkingYear() {
-        const pill = document.querySelector('header.app-header .year-pill');
-        if (pill) {
-            const m = String(pill.textContent || '').match(/20\d{2}/);
-            if (m) return m[0];
-        }
-        return '2027';
-    }
-
-    function formatUpdatedDateVN() {
-        const d = new Date();
-        const dd = String(d.getDate()).padStart(2, '0');
-        const mm = String(d.getMonth() + 1).padStart(2, '0');
-        return dd + '/' + mm + '/' + d.getFullYear();
-    }
-
-    /**
-     * Định dạng số kiểu Việt Nam dùng dấu phẩy thập phân:
-     *  - Dùng minDec=1, maxDec=2 cho dòng Tổng cộng cá nhân (VD: 0,0 · 22,0 · 69,6 · 15,25)
-     *  - Dùng minDec=0, maxDec=2 cho từng ô chi tiết (VD: 28 · 15,4 · 30,5 · 20,75)
-     */
-    function fmtPdfNum(val, minDec, maxDec) {
-        const n = Number(val);
-        if (!isFinite(n)) return minDec > 0 ? ('0,' + '0'.repeat(minDec)) : '0';
-        const minD = minDec !== undefined ? minDec : 0;
-        const maxD = maxDec !== undefined ? maxDec : 2;
-        const p = Math.pow(10, maxD);
-        const r = Math.round(n * p) / p;
-        return r.toLocaleString('vi-VN', { minimumFractionDigits: minD, maximumFractionDigits: maxD });
-    }
-
-    function fmtBlankIfZero(val) {
-        const r = Math.round((Number(val) || 0) * 100) / 100;
-        return r > 0 ? fmtPdfNum(r, 0, 2) : '';
-    }
-
-    function formatCleanNameForPdf(gv) {
-        if (!gv) return '';
-        return String(gv.name || '')
-            .replace(/^\d+\.\s*/, '')
-            .replace(/đ\/c\.?\s*/gi, '')
-            .replace(/\b(?:PGS|GS|TS|ThS|CN|GVC|GV)\b\.?\s*/gi, '')
-            .replace(/\s+/g, ' ')
-            .trim();
-    }
-
-    function formatShortPosRank(gv) {
-        if (!gv) return 'GV';
-        const roleStr = String(gv.role || '');
-        const rankStr = String(gv.rank || '');
-        const nameStr = String(gv.name || '');
-        const isGvc = /\bGVC\b/i.test(rankStr) || /\bGVC\b/i.test(nameStr);
-        const rankCode = isGvc ? 'GVC' : 'GV';
-        if (gv.isHead || (/trưởng khoa/i.test(roleStr) && !/phó/i.test(roleStr))) {
-            return 'TK/' + rankCode;
-        }
-        if (/phó trưởng khoa/i.test(roleStr)) {
-            return 'PTK/' + rankCode;
-        }
-        return rankCode;
-    }
-
-    /**
-     * Chuẩn hóa tên lớp để gộp chính xác giữa Lịch giảng và Tự nhập giờ cá nhân
-     * (VD: "Lớp TCLLCT K6A (CS2)", "TCLLCT-K6A", "6A" -> cùng mã "K6A"; "1B" -> "K1B")
-     */
+    // =========================================================================
+    // 5. CHUẨN HÓA TÊN LỚP & SẮP XẾP CỘT LỚP ĐỘNG
+    // =========================================================================
     function parseClassInfo(raw) {
         const clean = String(raw || '').replace(/\s+/g, ' ').trim();
-        if (!clean) return { key: '__OTHER__', label: 'Khác', isOther: true, num: 999999, group: 9 };
+        if (!clean) return { key: '__OTHER__', label: 'Khác', isOther: true, num: 999999, suffix: '', group: 9 };
 
-        // Loại bỏ phần mở đầu "Lớp" và ghi chú cơ sở (CS1)/(CS2)/(58 LTT)/(112 TBH)
         let s = clean
             .replace(/^lớp\s+/i, '')
             .replace(/\(\s*(?:cs\s*\d+|58\s*ltt|112\s*tbh|cơ sở\s*\d+)\s*\)/gi, '')
@@ -676,12 +1106,20 @@
             labelPrefix = 'SC.';
         } else if (/bồi\s*dưỡng|\bbd\b/i.test(s) && !/trung\s*cấp|\btcllct\b/i.test(s)) {
             const rawKey = 'RAW_' + s.toLowerCase().replace(/[^a-z0-9\u00C0-\u1EF9]+/g, '');
-            return { key: rawKey, label: s, isOther: false, num: 500000, group: 2 };
+            return { key: rawKey, label: s, isOther: false, num: 500000, suffix: '', group: 2 };
         }
 
-        // Bắt mã khóa K1A, K36, khóa 6A, hoặc dạng ngắn 1B, 3A, 4A, 6A
-        const mCohort = s.match(/(?:khóa|khoá|\bk\.?)\s*(\d+)([a-z]?)\b/i)
-            || s.match(/^(\d+)([a-z]?)\b/i);
+        // Loại bỏ cụm tên chương trình để bắt gọn cả "Lớp Trung cấp LLCT 1B" lẫn "TCLLCT K6A"
+        const sTrim = s
+            .replace(/trung\s*cấp\s*(?:lý\s*luận\s*chính\s*trị|llct)|\btcllct\b/gi, '')
+            .replace(/cao\s*cấp\s*(?:lý\s*luận\s*chính\s*trị|llct)|\bccllct\b/gi, '')
+            .replace(/sơ\s*cấp\s*(?:lý\s*luận\s*chính\s*trị|llct)|\bscllct\b/gi, '')
+            .replace(/^[\s\-–—:]+/, '')
+            .trim();
+
+        const mCohort = sTrim.match(/(?:khóa|khoá|\bk\.?)\s*(\d+)([a-z]?)\b/i)
+            || sTrim.match(/^(\d+)([a-z]?)\b/i)
+            || sTrim.match(/\b(\d+)([a-z])\b/i);
         if (mCohort) {
             const num = parseInt(mCohort[1], 10);
             const suf = (mCohort[2] || '').toUpperCase();
@@ -734,6 +1172,9 @@
         return arr;
     }
 
+    // =========================================================================
+    // 6. DỰNG 4 BIỂU MẪU A4 CHUẨN ĐẢNG (2 MẪU GIỜ GIẢNG LANDSCAPE + 3 MẪU DỌC)
+    // =========================================================================
     function buildPartyHeaderHTML(subDeptLine, showDate) {
         const withDate = showDate !== false;
         return (
@@ -797,14 +1238,14 @@
         return '0' + (unit || '');
     }
 
-    // 1. MẪU GIỜ GIẢNG — KHỔ NGANG (LANDSCAPE A4) KHỚP 100% 2 MẪU PDF CHUẨN 2026
+    // 1. MẪU GIỜ GIẢNG — KHỔ NGANG (LANDSCAPE A4) KHỚP ĐÚNG 2 MẪU PDF CHUẨN 2026
     function buildGioGiangHTML(ds) {
         const workYear = getWorkingYear();
         const updatedStr = formatUpdatedDateVN();
         const docDateLine = buildDocDateLine();
         const headCleanName = formatCleanNameForPdf(ds.headObj) || 'Trưởng khoa';
 
-        // ---------- MẪU 1: TỔNG HỢP GIỜ GIẢNG TOÀN KHOA (DÀNH CHO TRƯỞNG KHOA) ----------
+        // ---------- MẪU 1: TỔNG HỢP GIỜ GIẢNG TOÀN KHOA ----------
         if (ds.scope === 'KHOA') {
             const classInfoMap = {};
             const perGvByClass = {};
@@ -817,7 +1258,6 @@
                 perGvOtherConv[r.id] = 0;
             });
 
-            // Gom giờ giảng trực tiếp (từ Lịch giảng đã duyệt) theo từng lớp
             ds.directRows.forEach(function (dr) {
                 const cInfo = parseClassInfo(dr.className);
                 if (!classInfoMap[cInfo.key]) classInfoMap[cInfo.key] = cInfo;
@@ -825,10 +1265,9 @@
                 perGvByClass[dr.gvId][cInfo.key] = (perGvByClass[dr.gvId][cInfo.key] || 0) + (Number(dr.hours) || 0);
             });
 
-            // Gom 11 nhóm giờ quy đổi (từ Tự nhập giờ cá nhân) theo từng lớp; tách riêng Chủ nhiệm lớp (100%)
             ds.convRows.forEach(function (cr) {
                 const lg = cr.lg || {};
-                const gvId = lg.gvId || lg.lecturerId || '';
+                const gvId = cr.gvId || lg.gvId || lg.lecturerId || '';
                 if (!gvId || !perGvByClass[gvId]) return;
                 const rawCls = (lg.qdCalc && lg.qdCalc.className) || lg.className || '';
                 const cInfo = parseClassInfo(rawCls);
@@ -842,9 +1281,8 @@
                 }
             });
 
-            // Luôn đảm bảo có cột "Khác" ở cuối nhóm lớp giống mẫu PDF
             if (!classInfoMap['__OTHER__']) {
-                classInfoMap['__OTHER__'] = { key: '__OTHER__', label: 'Khác', isOther: true, num: 999999, group: 9 };
+                classInfoMap['__OTHER__'] = { key: '__OTHER__', label: 'Khác', isOther: true, num: 999999, suffix: '', group: 9 };
             }
 
             const classCols = Object.values(classInfoMap).sort(compareClassInfo);
@@ -903,7 +1341,6 @@
                 return '<td class="af-align-right">' + fmtPdfNum(classSums[c.key], 0, 2) + '</td>';
             }).join('');
             const sumDiff = sumGrand - sumQuota;
-
             const compilerName = formatCleanNameForPdf(ds.curUser) || headCleanName;
 
             return (
@@ -982,12 +1419,7 @@
             if (!clsBucketMap[info.key]) {
                 const cols = {};
                 CONVERT_COLS.forEach(function (c) { cols[c.key] = 0; });
-                clsBucketMap[info.key] = {
-                    info: info,
-                    hpList: [],
-                    direct: 0,
-                    cols: cols
-                };
+                clsBucketMap[info.key] = { info: info, hpList: [], direct: 0, cols: cols };
             }
             return clsBucketMap[info.key];
         };
@@ -996,9 +1428,7 @@
             const b = ensureBucket(dr.className);
             b.direct += Number(dr.hours) || 0;
             const hpStr = String(dr.hp || '').trim();
-            if (hpStr && b.hpList.indexOf(hpStr) === -1) {
-                b.hpList.push(hpStr);
-            }
+            if (hpStr && b.hpList.indexOf(hpStr) === -1) b.hpList.push(hpStr);
         });
 
         ds.convRows.forEach(function (cr) {
@@ -1006,11 +1436,9 @@
             const rawCls = (lg.qdCalc && lg.qdCalc.className) || lg.className || '';
             const b = ensureBucket(rawCls);
             b.cols[cr.group] = (b.cols[cr.group] || 0) + (Number(cr.hours) || 0);
-            if (b.hpList.length === 0) {
-                extractHpCodesFromText((lg.content || '') + ' ' + (lg.desc || '')).forEach(function (code) {
-                    if (b.hpList.indexOf(code) === -1) b.hpList.push(code);
-                });
-            }
+            extractHpCodesFromText((lg.content || '') + ' ' + (lg.desc || '')).forEach(function (code) {
+                if (b.hpList.indexOf(code) === -1) b.hpList.push(code);
+            });
         });
 
         const sortedBuckets = Object.values(clsBucketMap).sort(function (a, b) {
@@ -1125,6 +1553,7 @@
 
     // 2. MẪU NCKH — KHỔ DỌC (PORTRAIT A4)
     function buildNckhHTML(ds) {
+        const workYear = getWorkingYear();
         const isKhoa = ds.scope === 'KHOA';
         let sumQ = 0, sumCnt = 0, sumH = 0;
 
@@ -1170,7 +1599,7 @@
 
         return (
             buildPartyHeaderHTML('KHOA XÂY DỰNG ĐẢNG') +
-            '<div class="a4-title">BẢNG KÊ GIỜ NGHIÊN CỨU KHOA HỌC NĂM 2027</div>' +
+            '<div class="a4-title">BẢNG KÊ GIỜ NGHIÊN CỨU KHOA HỌC NĂM ' + esc(workYear) + '</div>' +
             '<div class="a4-sub">' + (isKhoa ? 'Phạm vi: Toàn Khoa (' + ds.rows.length + ' GV cơ hữu)' : 'Giảng viên: <strong>' + esc(ds.rows[0] ? ds.rows[0].name : '') + '</strong>') + ' &nbsp;|&nbsp; <em>Liên kết tự động từ Tự nhập giờ cá nhân</em></div>' +
             '<div class="af-section-hdr">I. CHI TIẾT CÔNG TRÌNH, BÀI VIẾT, ĐỀ TÀI ĐÃ GHI NHẬN</div>' +
             '<table class="a4-table" data-af-init-widths="' + esc(JSON.stringify(detailWidths)) + '">' +
@@ -1192,6 +1621,7 @@
 
     // 3. MẪU NCTT — KHỔ DỌC (PORTRAIT A4)
     function buildNcttHTML(ds) {
+        const workYear = getWorkingYear();
         const isKhoa = ds.scope === 'KHOA';
         let sumQ = 0, sumTrips = 0, sumDays = 0;
 
@@ -1238,7 +1668,7 @@
 
         return (
             buildPartyHeaderHTML('KHOA XÂY DỰNG ĐẢNG') +
-            '<div class="a4-title">BẢNG THỐNG KÊ NGHIÊN CỨU THỰC TẾ (NCTT) NĂM 2027</div>' +
+            '<div class="a4-title">BẢNG THỐNG KÊ NGHIÊN CỨU THỰC TẾ (NCTT) NĂM ' + esc(workYear) + '</div>' +
             '<div class="a4-sub">' + (isKhoa ? 'Phạm vi: Toàn Khoa (' + ds.rows.length + ' GV cơ hữu)' : 'Giảng viên: <strong>' + esc(ds.rows[0] ? ds.rows[0].name : '') + '</strong>') + ' &nbsp;|&nbsp; <em>Liên kết tự động từ Tự nhập giờ cá nhân</em></div>' +
             '<div class="af-section-hdr">I. KÊ KHAI CHI TIẾT CÁC ĐỢT NGHIÊN CỨU THỰC TẾ</div>' +
             '<table class="a4-table af-compact-cols" data-af-init-widths="' + esc(JSON.stringify(detailWidths)) + '">' +
@@ -1258,6 +1688,7 @@
 
     // 4. MẪU DỰ GIỜ & TG — KHỔ DỌC (PORTRAIT A4)
     function buildDgtgHTML(ds) {
+        const workYear = getWorkingYear();
         const isKhoa = ds.scope === 'KHOA';
         let sumQ = 0, sumDg = 0, sumTg = 0;
 
@@ -1304,7 +1735,7 @@
 
         return (
             buildPartyHeaderHTML('KHOA XÂY DỰNG ĐẢNG') +
-            '<div class="a4-title">BẢNG TỔNG HỢP DỰ GIỜ &amp; THAO GIẢNG NĂM 2027</div>' +
+            '<div class="a4-title">BẢNG TỔNG HỢP DỰ GIỜ &amp; THAO GIẢNG NĂM ' + esc(workYear) + '</div>' +
             '<div class="a4-sub">' + (isKhoa ? 'Phạm vi: Toàn Khoa (' + ds.rows.length + ' GV cơ hữu)' : 'Giảng viên: <strong>' + esc(ds.rows[0] ? ds.rows[0].name : '') + '</strong>') + ' &nbsp;|&nbsp; <em>Liên kết tự động từ Tự nhập giờ cá nhân</em></div>' +
             '<div class="af-section-hdr">I. CHI TIẾT CÁC LẦN DỰ GIỜ &amp; THAO GIẢNG</div>' +
             '<table class="a4-table" data-af-init-widths="' + esc(JSON.stringify(detailWidths)) + '">' +
@@ -1322,6 +1753,370 @@
         );
     }
 
+    // =========================================================================
+    // 7. CANH CỘT TỰ ĐỘNG, ĐỌC TIÊU ĐỀ ĐA TẦNG & KÉO TAY CỘT/HÀNG (SCALE-AWARE)
+    // =========================================================================
+    function getTableHeaderInfo(table) {
+        const thead = table.querySelector('thead');
+        if (!thead || !thead.rows.length) {
+            const firstRow = table.rows[0];
+            if (!firstRow) return { colCount: 0, labels: [] };
+            let cnt = 0;
+            const labels = [];
+            Array.from(firstRow.cells).forEach(function (cell) {
+                const cs = Math.max(1, cell.colSpan || 1);
+                const txt = String(cell.textContent || '').replace(/\s+/g, ' ').trim();
+                for (let k = 0; k < cs; k++) labels.push(txt);
+                cnt += cs;
+            });
+            return { colCount: cnt, labels: labels };
+        }
+
+        const gridOcc = [];
+        const leafLabels = [];
+        let maxCols = 0;
+
+        Array.from(thead.rows).forEach(function (row, rIdx) {
+            if (!gridOcc[rIdx]) gridOcc[rIdx] = [];
+            let cPos = 0;
+            Array.from(row.cells).forEach(function (th) {
+                while (gridOcc[rIdx][cPos]) cPos++;
+                const rs = Math.max(1, th.rowSpan || 1);
+                const cs = Math.max(1, th.colSpan || 1);
+                const txt = String(th.textContent || '').replace(/\s+/g, ' ').trim();
+                for (let r = 0; r < rs; r++) {
+                    if (!gridOcc[rIdx + r]) gridOcc[rIdx + r] = [];
+                    for (let c = 0; c < cs; c++) {
+                        gridOcc[rIdx + r][cPos + c] = true;
+                    }
+                }
+                if (cs === 1) leafLabels[cPos] = txt;
+                else if (leafLabels[cPos] === undefined) leafLabels[cPos] = txt;
+                cPos += cs;
+                if (cPos > maxCols) maxCols = cPos;
+            });
+        });
+
+        const labels = [];
+        for (let i = 0; i < maxCols; i++) {
+            labels.push(leafLabels[i] || '');
+        }
+        return { colCount: maxCols, labels: labels };
+    }
+
+    function getColumnSemanticSpec(label) {
+        const s = String(label || '').toLowerCase();
+        if (/^stt$|^#$/i.test(s)) return { w: 5.5, align: 'center' };
+        if (/họ và tên|giảng viên/i.test(s)) return { w: 22, align: 'left' };
+        if (/công trình|đề tài|bài viết|chủ đề|nội dung|bài giảng/i.test(s)) return { w: 30, align: 'left' };
+        if (/địa điểm|cơ sở/i.test(s)) return { w: 18, align: 'left' };
+        if (/minh chứng|số qđ|số phiếu/i.test(s)) return { w: 17, align: 'left' };
+        if (/ngày|phân loại|mã|đánh giá|chức vụ|ngạch/i.test(s)) return { w: 11, align: 'center' };
+        if (/định mức|thực hiện|giờ|tỷ lệ|%|thiếu|vượt|số đợt|số ct|số ngày|số lần|dự giờ|thao giảng|tổng/i.test(s)) {
+            return { w: 10.5, align: 'right' };
+        }
+        return { w: 11, align: 'center' };
+    }
+
+    function computeNormalizedWidths(specs) {
+        const sum = specs.reduce(function (acc, sp) { return acc + (sp.w || 10); }, 0) || 100;
+        const arr = specs.map(function (sp) { return Math.round(((sp.w || 10) / sum) * 1000) / 10; });
+        const curSum = arr.reduce(function (acc, v) { return acc + v; }, 0);
+        if (arr.length) arr[arr.length - 1] = Math.round((arr[arr.length - 1] + (100 - curSum)) * 10) / 10;
+        return arr;
+    }
+
+    function applyColGroupWidths(table, widthsPct) {
+        let cg = table.querySelector(':scope > colgroup');
+        if (!cg) {
+            cg = document.createElement('colgroup');
+            table.insertBefore(cg, table.firstChild);
+        }
+        cg.innerHTML = widthsPct.map(function (w) {
+            return '<col style="width:' + Math.max(2, Number(w) || 5).toFixed(2) + '%;">';
+        }).join('');
+    }
+
+    function applyBodyCellAlignments(table, specs, savedRows) {
+        const tbody = table.querySelector('tbody');
+        if (!tbody) return;
+
+        Array.from(tbody.rows).forEach(function (tr, rIdx) {
+            if (savedRows && savedRows[rIdx] && isFinite(Number(savedRows[rIdx]))) {
+                tr.style.height = Math.max(22, Number(savedRows[rIdx])) + 'px';
+            } else {
+                tr.style.height = '';
+            }
+
+            if (tr.classList.contains('af-row-total')) return;
+            let cPos = 0;
+            Array.from(tr.cells).forEach(function (td) {
+                if (td.classList.contains('af-empty-td')) return;
+                const cs = Math.max(1, td.colSpan || 1);
+                if (cs === 1 && specs[cPos] && !td.classList.contains('af-align-left') && !td.classList.contains('af-align-center') && !td.classList.contains('af-align-right')) {
+                    td.classList.add('af-align-' + specs[cPos].align);
+                }
+                cPos += cs;
+            });
+        });
+    }
+
+    function attachTableResizers(table, tableKey, widthsPct, colCount) {
+        // 1. Tay nắm kéo độ rộng cột (hỗ trợ thead 1, 2, 3 tầng có colspan/rowspan)
+        const thead = table.querySelector('thead');
+        if (thead && thead.rows.length > 0 && colCount >= 2) {
+            table.querySelectorAll('.af-col-resizer').forEach(function (el) { el.remove(); });
+
+            const gridOcc = [];
+            const leafByCol = new Array(colCount);
+            Array.from(thead.rows).forEach(function (row, rIdx) {
+                if (!gridOcc[rIdx]) gridOcc[rIdx] = [];
+                let cPos = 0;
+                Array.from(row.cells).forEach(function (th) {
+                    while (gridOcc[rIdx][cPos]) cPos++;
+                    const rs = Math.max(1, th.rowSpan || 1);
+                    const cs = Math.max(1, th.colSpan || 1);
+                    for (let r = 0; r < rs; r++) {
+                        if (!gridOcc[rIdx + r]) gridOcc[rIdx + r] = [];
+                        for (let c = 0; c < cs; c++) gridOcc[rIdx + r][cPos + c] = true;
+                    }
+                    if (cs === 1) leafByCol[cPos] = th;
+                    cPos += cs;
+                });
+            });
+
+            const colMap = [];
+            for (let c = 0; c < colCount - 1; c++) {
+                if (leafByCol[c]) colMap.push({ th: leafByCol[c], colIdx: c });
+            }
+
+            colMap.forEach(function (entry) {
+                const handle = document.createElement('span');
+                handle.className = 'af-col-resizer no-print';
+                handle.title = 'Kéo trái/phải để chỉnh độ rộng cột (Nhấp đúp đặt lại bảng)';
+
+                handle.addEventListener('dblclick', function (ev) {
+                    ev.stopPropagation();
+                    ev.preventDefault();
+                    resetCurrentFormLayout();
+                });
+
+                handle.addEventListener('pointerdown', function (ev) {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+
+                    const startX = ev.clientX;
+                    const scale = getCurrentSheetScale();
+                    const tableWidthPx = table.offsetWidth || (getSheetPixelWidth(getActiveFormKey()) - 150);
+                    const leftIdx = entry.colIdx;
+                    const rightIdx = entry.colIdx + 1;
+                    const startLeftW = Number(widthsPct[leftIdx]) || 5;
+                    const startRightW = Number(widthsPct[rightIdx]) || 5;
+                    const pairSum = startLeftW + startRightW;
+                    const minColPct = 2.4;
+
+                    handle.classList.add('is-dragging');
+                    document.body.style.userSelect = 'none';
+                    document.body.style.cursor = 'col-resize';
+                    if (handle.setPointerCapture) {
+                        try { handle.setPointerCapture(ev.pointerId); } catch (e) {}
+                    }
+
+                    const onMove = function (moveEv) {
+                        const dxUnscaled = (moveEv.clientX - startX) / scale;
+                        const deltaPct = (dxUnscaled / Math.max(100, tableWidthPx)) * 100;
+                        let newLeft = startLeftW + deltaPct;
+                        if (newLeft < minColPct) newLeft = minColPct;
+                        if (newLeft > pairSum - minColPct) newLeft = pairSum - minColPct;
+                        const newRight = pairSum - newLeft;
+                        widthsPct[leftIdx] = Math.round(newLeft * 100) / 100;
+                        widthsPct[rightIdx] = Math.round(newRight * 100) / 100;
+                        applyColGroupWidths(table, widthsPct);
+                        table.setAttribute('data-af-widths', JSON.stringify(widthsPct));
+                    };
+
+                    const onUp = function () {
+                        handle.classList.remove('is-dragging');
+                        document.body.style.userSelect = '';
+                        document.body.style.cursor = '';
+                        document.removeEventListener('pointermove', onMove);
+                        document.removeEventListener('pointerup', onUp);
+                        document.removeEventListener('pointercancel', onUp);
+
+                        const store = readJsonStorage(COL_WIDTHS_KEY);
+                        store[tableKey] = widthsPct.slice();
+                        writeJsonStorage(COL_WIDTHS_KEY, store);
+                        updateResetButtonVisibility();
+                        syncFitPreview();
+                    };
+
+                    document.addEventListener('pointermove', onMove);
+                    document.addEventListener('pointerup', onUp);
+                    document.addEventListener('pointercancel', onUp);
+                });
+
+                entry.th.appendChild(handle);
+            });
+        }
+
+        // 2. Tay nắm kéo chiều cao hàng ở cột đầu mỗi dòng tbody
+        const tbody = table.querySelector('tbody');
+        if (tbody) {
+            table.querySelectorAll('.af-row-resizer').forEach(function (el) { el.remove(); });
+            Array.from(tbody.rows).forEach(function (tr, rIdx) {
+                const firstCell = tr.cells[0];
+                if (!firstCell || firstCell.classList.contains('af-empty-td')) return;
+                const rh = document.createElement('span');
+                rh.className = 'af-row-resizer no-print';
+                rh.title = 'Kéo lên/xuống để chỉnh chiều cao hàng (Nhấp đúp để đặt lại)';
+
+                rh.addEventListener('dblclick', function (ev) {
+                    ev.stopPropagation();
+                    ev.preventDefault();
+                    tr.style.height = '';
+                    const store = readJsonStorage(ROW_HEIGHTS_KEY);
+                    if (store[tableKey]) {
+                        delete store[tableKey][rIdx];
+                        if (!Object.keys(store[tableKey]).length) delete store[tableKey];
+                        writeJsonStorage(ROW_HEIGHTS_KEY, store);
+                    }
+                    updateResetButtonVisibility();
+                    syncFitPreview();
+                });
+
+                rh.addEventListener('pointerdown', function (ev) {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    const startY = ev.clientY;
+                    const scale = getCurrentSheetScale();
+                    const startH = tr.offsetHeight || 26;
+
+                    rh.classList.add('is-dragging');
+                    document.body.style.userSelect = 'none';
+                    document.body.style.cursor = 'row-resize';
+                    if (rh.setPointerCapture) {
+                        try { rh.setPointerCapture(ev.pointerId); } catch (e) {}
+                    }
+
+                    let finalH = startH;
+                    const onMove = function (moveEv) {
+                        const dyUnscaled = (moveEv.clientY - startY) / scale;
+                        finalH = Math.max(22, Math.round(startH + dyUnscaled));
+                        tr.style.height = finalH + 'px';
+                    };
+
+                    const onUp = function () {
+                        rh.classList.remove('is-dragging');
+                        document.body.style.userSelect = '';
+                        document.body.style.cursor = '';
+                        document.removeEventListener('pointermove', onMove);
+                        document.removeEventListener('pointerup', onUp);
+                        document.removeEventListener('pointercancel', onUp);
+
+                        const store = readJsonStorage(ROW_HEIGHTS_KEY);
+                        if (!store[tableKey]) store[tableKey] = {};
+                        store[tableKey][rIdx] = finalH;
+                        writeJsonStorage(ROW_HEIGHTS_KEY, store);
+                        updateResetButtonVisibility();
+                        syncFitPreview();
+                    };
+
+                    document.addEventListener('pointermove', onMove);
+                    document.addEventListener('pointerup', onUp);
+                    document.addEventListener('pointercancel', onUp);
+                });
+
+                firstCell.appendChild(rh);
+            });
+        }
+    }
+
+    function syncFitPreview() {
+        try {
+            requestAnimationFrame(fitFormSheet);
+        } catch (err) {
+            // Bỏ qua nếu khung chưa sẵn sàng
+        }
+    }
+
+    function optimizeFormTables(forceReapply) {
+        if (isOptimizingSheet) return;
+        const sheet = document.getElementById('form-a4-sheet');
+        if (!sheet) return;
+
+        isOptimizingSheet = true;
+        try {
+            const formKey = getActiveFormKey();
+            const scopeVal = getActiveScopeValue();
+            const colStore = readJsonStorage(COL_WIDTHS_KEY);
+            const rowStore = readJsonStorage(ROW_HEIGHTS_KEY);
+            const tables = Array.from(sheet.querySelectorAll('table.a4-table'));
+
+            tables.forEach(function (table, tIdx) {
+                if (!forceReapply && table.getAttribute('data-af-opt') === '1') return;
+
+                const info = getTableHeaderInfo(table);
+                if (!info.colCount) return;
+
+                if (!table.classList.contains('af-wide-cols') && !table.classList.contains('af-ultra-wide-cols')) {
+                    table.classList.toggle('af-compact-cols', info.colCount >= 7);
+                }
+
+                const specs = info.labels.map(getColumnSemanticSpec);
+                const tableKey = formKey + '_' + scopeVal + '::' + tIdx + '::' + info.colCount;
+                const savedCols = colStore[tableKey];
+
+                let initWidths = null;
+                try {
+                    const attrW = table.getAttribute('data-af-init-widths');
+                    if (attrW) {
+                        const parsedW = JSON.parse(attrW);
+                        if (Array.isArray(parsedW) && parsedW.length === info.colCount) initWidths = parsedW;
+                    }
+                } catch (e) {}
+
+                const useWidths = (Array.isArray(savedCols) && savedCols.length === info.colCount)
+                    ? savedCols.map(function (n) { return Math.max(2.4, Number(n) || 5); })
+                    : (initWidths || computeNormalizedWidths(specs));
+
+                table.setAttribute('data-af-widths', JSON.stringify(useWidths));
+                table.setAttribute('data-af-specs', JSON.stringify(specs));
+
+                applyColGroupWidths(table, useWidths);
+                applyBodyCellAlignments(table, specs, rowStore[tableKey] || null);
+                attachTableResizers(table, tableKey, useWidths.slice(), info.colCount);
+                table.setAttribute('data-af-opt', '1');
+            });
+
+            updateResetButtonVisibility();
+            syncFitPreview();
+        } catch (err) {
+            console.warn('[addon-forms.js] Lỗi canh chỉnh bảng A4:', err);
+        } finally {
+            isOptimizingSheet = false;
+        }
+    }
+
+    function resetCurrentFormLayout() {
+        const prefix = getActiveFormKey() + '_' + getActiveScopeValue() + '::';
+        const colStore = readJsonStorage(COL_WIDTHS_KEY);
+        const rowStore = readJsonStorage(ROW_HEIGHTS_KEY);
+        Object.keys(colStore).forEach(function (k) {
+            if (k.indexOf(prefix) === 0) delete colStore[k];
+        });
+        Object.keys(rowStore).forEach(function (k) {
+            if (k.indexOf(prefix) === 0) delete rowStore[k];
+        });
+        writeJsonStorage(COL_WIDTHS_KEY, colStore);
+        writeJsonStorage(ROW_HEIGHTS_KEY, rowStore);
+
+        optimizeFormTables(true);
+        showToastSafe('Đã đặt lại độ rộng cột và chiều cao hàng về chuẩn tự động.');
+    }
+
+    // =========================================================================
+    // 8. CO GIÃN KHUNG XEM TRƯỚC (1123px LANDSCAPE / 794px PORTRAIT) & RENDER
+    // =========================================================================
     function fitFormSheet() {
         const outer = document.getElementById('form-scale-outer');
         const stage = document.getElementById('form-scale-stage');
@@ -1405,126 +2200,117 @@
             optimizeFormTables(true);
             syncDynamicPrintPageStyle();
             requestAnimationFrame(fitFormSheet);
-            setTimeout(fitFormSheet, 100);
+            setTimeout(fitFormSheet, 110);
         } catch (err) {
             console.warn('[addon-forms.js] Lỗi tổng hợp biểu mẫu:', err);
         } finally {
             isRenderingForm = false;
         }
     }
-// ... existing code ...
-    function attachTableResizers(table, tableKey, widthsPct, colCount) {
-        // 1. Tay nắm kéo độ rộng cột (hỗ trợ cả thead 2 dòng có colspan/rowspan)
-        const thead = table.querySelector('thead');
-        if (thead && thead.rows.length > 0 && colCount >= 2) {
-            table.querySelectorAll('.af-col-resizer').forEach(function (el) { el.remove(); });
 
-            const gridOcc = [];
-            const leafByCol = new Array(colCount);
-            Array.from(thead.rows).forEach(function (row, rIdx) {
-                if (!gridOcc[rIdx]) gridOcc[rIdx] = [];
-                let cPos = 0;
-                Array.from(row.cells).forEach(function (th) {
-                    while (gridOcc[rIdx][cPos]) cPos++;
-                    const rs = Math.max(1, th.rowSpan || 1);
-                    const cs = Math.max(1, th.colSpan || 1);
-                    for (let r = 0; r < rs; r++) {
-                        if (!gridOcc[rIdx + r]) gridOcc[rIdx + r] = [];
-                        for (let c = 0; c < cs; c++) gridOcc[rIdx + r][cPos + c] = true;
-                    }
-                    if (cs === 1) leafByCol[cPos] = th;
-                    cPos += cs;
-                });
-            });
+    // =========================================================================
+    // 9. XUẤT WORD (.DOC) & EXCEL (.XLS) CHUẨN LỀ A4 & KHỔ NGANG GIỜ GIẢNG
+    // =========================================================================
+    function convertFlexPairToTable(container, selector, leftW, rightW, marginBottomPt) {
+        container.querySelectorAll(selector).forEach(function (gridEl) {
+            const children = Array.from(gridEl.children);
+            if (children.length < 2) return;
+            const tbl = document.createElement('table');
+            tbl.setAttribute('border', '0');
+            tbl.setAttribute('cellspacing', '0');
+            tbl.setAttribute('cellpadding', '0');
+            tbl.style.width = '100%';
+            tbl.style.borderCollapse = 'collapse';
+            tbl.style.border = 'none';
+            if (marginBottomPt) tbl.style.marginBottom = marginBottomPt;
+            else tbl.style.marginTop = '14pt';
 
-            const colMap = [];
-            for (let c = 0; c < colCount - 1; c++) {
-                if (leafByCol[c]) colMap.push({ th: leafByCol[c], colIdx: c });
-            }
-
-            colMap.forEach(function (entry) {
-                const handle = document.createElement('span');
-                handle.className = 'af-col-resizer no-print';
-// ... existing code ...
-    function syncFitPreview() {
-        try {
-            requestAnimationFrame(fitFormSheet);
-        } catch (err) {
-            // Bỏ qua nếu hàm co giãn chưa sẵn sàng
-        }
+            const tr = document.createElement('tr');
+            const tdL = document.createElement('td');
+            const tdR = document.createElement('td');
+            tdL.style.width = leftW + '%';
+            tdR.style.width = rightW + '%';
+            tdL.style.border = 'none';
+            tdR.style.border = 'none';
+            tdL.style.verticalAlign = 'top';
+            tdR.style.verticalAlign = 'top';
+            tdL.style.textAlign = children[0].style.textAlign || (selector.indexOf('head') >= 0 ? 'center' : 'left');
+            tdR.style.textAlign = children[1].style.textAlign || 'center';
+            tdL.innerHTML = children[0].innerHTML;
+            tdR.innerHTML = children[1].innerHTML;
+            tr.appendChild(tdL);
+            tr.appendChild(tdR);
+            tbl.appendChild(tr);
+            gridEl.parentNode.replaceChild(tbl, gridEl);
+        });
     }
 
-    function optimizeFormTables(forceReapply) {
-        if (isOptimizingSheet) return;
-        const sheet = document.getElementById('form-a4-sheet');
-        if (!sheet) return;
-
-        isOptimizingSheet = true;
-        try {
-            const formKey = getActiveFormKey();
-            const scopeVal = getActiveScopeValue();
-            const colStore = readJsonStorage(COL_WIDTHS_KEY);
-            const rowStore = readJsonStorage(ROW_HEIGHTS_KEY);
-            const tables = Array.from(sheet.querySelectorAll('table.a4-table'));
-
-            tables.forEach(function (table, tIdx) {
-                if (!forceReapply && table.getAttribute('data-af-opt') === '1') return;
-
-                const info = getTableHeaderInfo(table);
-                if (!info.colCount) return;
-
-                if (!table.classList.contains('af-wide-cols') && !table.classList.contains('af-ultra-wide-cols')) {
-                    table.classList.toggle('af-compact-cols', info.colCount >= 7);
-                }
-
-                const specs = info.labels.map(getColumnSemanticSpec);
-                const tableKey = formKey + '_' + scopeVal + '::' + tIdx + '::' + info.colCount;
-                const savedCols = colStore[tableKey];
-
-                let initWidths = null;
-                try {
-                    const attrW = table.getAttribute('data-af-init-widths');
-                    if (attrW) {
-                        const parsedW = JSON.parse(attrW);
-                        if (Array.isArray(parsedW) && parsedW.length === info.colCount) initWidths = parsedW;
-                    }
-                } catch (e) {}
-
-                const useWidths = (Array.isArray(savedCols) && savedCols.length === info.colCount)
-                    ? savedCols.map(function (n) { return Math.max(2.5, Number(n) || 5); })
-                    : (initWidths || computeNormalizedWidths(specs));
-
-                table.setAttribute('data-af-widths', JSON.stringify(useWidths));
-                table.setAttribute('data-af-specs', JSON.stringify(specs));
-
-                applyColGroupWidths(table, useWidths);
-                applyBodyCellAlignments(table, specs, rowStore[tableKey] || null);
-                attachTableResizers(table, tableKey, useWidths.slice(), info.colCount);
-                table.setAttribute('data-af-opt', '1');
+    function convertPersonalMetaToTable(container) {
+        container.querySelectorAll('.af-personal-meta').forEach(function (wrap) {
+            const rows = Array.from(wrap.querySelectorAll('.af-personal-meta-row'));
+            if (!rows.length) return;
+            const tbl = document.createElement('table');
+            tbl.setAttribute('border', '0');
+            tbl.style.width = '100%';
+            tbl.style.borderCollapse = 'collapse';
+            tbl.style.margin = '4pt 0 7pt';
+            rows.forEach(function (row) {
+                const spans = Array.from(row.querySelectorAll(':scope > span'));
+                const tr = document.createElement('tr');
+                const tdL = document.createElement('td');
+                const tdR = document.createElement('td');
+                tdL.style.border = 'none';
+                tdR.style.border = 'none';
+                tdL.style.width = '68%';
+                tdR.style.width = '32%';
+                tdL.style.padding = '1pt 0';
+                tdR.style.padding = '1pt 0';
+                tdL.style.textAlign = 'left';
+                tdR.style.textAlign = 'right';
+                tdL.style.fontSize = '10.5pt';
+                tdR.style.fontSize = '10.5pt';
+                tdL.innerHTML = spans[0] ? spans[0].innerHTML : '';
+                tdR.innerHTML = spans[1] ? spans[1].innerHTML : '';
+                tr.appendChild(tdL);
+                tr.appendChild(tdR);
+                tbl.appendChild(tr);
             });
-
-            updateResetButtonVisibility();
-            syncFitPreview();
-        } catch (err) {
-            console.warn('[addon-forms.js] Lỗi canh chỉnh bảng A4:', err);
-        } finally {
-            isOptimizingSheet = false;
-        }
+            wrap.parentNode.replaceChild(tbl, wrap);
+        });
     }
-// ... existing code ...
-    function resetCurrentFormLayout() {
-        const prefix = getActiveFormKey() + '_' + getActiveScopeValue() + '::';
-        const colStore = readJsonStorage(COL_WIDTHS_KEY);
-        const rowStore = readJsonStorage(ROW_HEIGHTS_KEY);
-        Object.keys(colStore).forEach(function (k) {
-            if (k.indexOf(prefix) === 0) delete colStore[k];
+
+    function prepareCloneForExport(sheet, targetFormat) {
+        const clone = sheet.cloneNode(true);
+        clone.querySelectorAll('.af-col-resizer, .af-row-resizer, .no-print').forEach(function (el) { el.remove(); });
+
+        convertFlexPairToTable(clone, '.a4-head-grid', 45, 55, '10pt');
+        convertFlexPairToTable(clone, '.a4-footer-grid', 50, 50, '');
+        convertPersonalMetaToTable(clone);
+
+        clone.querySelectorAll('.a4-title').forEach(function (el) {
+            el.style.textAlign = 'center';
+            el.style.fontWeight = 'bold';
+            el.style.fontSize = '13pt';
+            el.style.margin = '6pt 0 2pt';
         });
-        Object.keys(rowStore).forEach(function (k) {
-            if (k.indexOf(prefix) === 0) delete rowStore[k];
+        clone.querySelectorAll('.a4-sub').forEach(function (el) {
+            el.style.textAlign = 'center';
+            el.style.fontSize = '10.5pt';
+            el.style.margin = '0 0 6pt';
         });
-        writeJsonStorage(COL_WIDTHS_KEY, colStore);
-        writeJsonStorage(ROW_HEIGHTS_KEY, rowStore);
-// ... existing code ...
+
+        clone.querySelectorAll('table.a4-table').forEach(function (tbl) {
+            let widths = [];
+            try {
+                widths = JSON.parse(tbl.getAttribute('data-af-widths') || '[]');
+            } catch (e) { widths = []; }
+
+            tbl.style.width = '100%';
+            tbl.style.borderCollapse = 'collapse';
+            tbl.style.tableLayout = 'fixed';
+            tbl.style.marginTop = '5pt';
+            tbl.style.marginBottom = '7pt';
+
             if (targetFormat === 'excel' && widths.length) {
                 const totalPx = isLandscapeForm(getActiveFormKey()) ? 970 : 680;
                 let cg = tbl.querySelector(':scope > colgroup');
@@ -1542,11 +2328,10 @@
                     tbl.insertBefore(cg, tbl.firstChild);
                 }
                 cg.innerHTML = widths.map(function (w) {
-                    return '<col style="width:' + w.toFixed(1) + '%;">';
+                    return '<col style="width:' + Number(w).toFixed(1) + '%;">';
                 }).join('');
             }
 
-            // Gán width trực tiếp vào các ô lá thead để MS Word tôn trọng tuyệt đối kể cả bảng nhiều tầng
             if (tbl.tHead && tbl.tHead.rows.length > 0 && widths.length) {
                 const gridOcc = [];
                 Array.from(tbl.tHead.rows).forEach(function (hdrRow, rIdx) {
@@ -1561,8 +2346,8 @@
                             for (let c = 0; c < cs; c++) gridOcc[rIdx + r][cPos + c] = true;
                         }
                         if (cs === 1 && widths[cPos] !== undefined) {
-                            th.setAttribute('width', widths[cPos].toFixed(1) + '%');
-                            th.style.width = widths[cPos].toFixed(1) + '%';
+                            th.setAttribute('width', Number(widths[cPos]).toFixed(1) + '%');
+                            th.style.width = Number(widths[cPos]).toFixed(1) + '%';
                         }
                         th.style.border = '0.75pt solid #000000';
                         th.style.backgroundColor = '#F1F5F9';
@@ -1575,7 +2360,35 @@
                     });
                 });
             }
-// ... existing code ...
+
+            Array.from(tbl.querySelectorAll('tbody tr')).forEach(function (row) {
+                Array.from(row.cells).forEach(function (td) {
+                    td.style.border = '0.75pt solid #000000';
+                    td.style.padding = '3pt 2.5pt';
+                    td.style.verticalAlign = 'middle';
+                    td.style.whiteSpace = 'normal';
+                    if (td.classList.contains('af-align-right')) td.style.textAlign = 'right';
+                    else if (td.classList.contains('af-align-center')) td.style.textAlign = 'center';
+                    else if (td.classList.contains('af-align-left')) td.style.textAlign = 'left';
+                    if (row.classList.contains('af-row-total')) {
+                        td.style.backgroundColor = '#F8FAFC';
+                        td.style.fontWeight = 'bold';
+                    }
+                });
+            });
+        });
+
+        return clone;
+    }
+
+    function exportCurrentFormWordEnhanced() {
+        try {
+            const sheet = document.getElementById('form-a4-sheet');
+            if (!sheet) {
+                showToastSafe('Chưa có biểu mẫu để xuất Word.');
+                return;
+            }
+            const clone = prepareCloneForExport(sheet, 'word');
             const formKey = getActiveFormKey();
             const isLand = isLandscapeForm(formKey);
             const pageSizeCss = isLand
@@ -1591,14 +2404,9 @@
                     'div.Section1 { page: Section1; }' +
                     'body { font-family: "Times New Roman", serif; font-size: 11.5pt; color: #000000; line-height: 1.32; margin: 0; padding: 0; }' +
                     'h3, h4, .af-section-hdr { font-family: "Times New Roman", serif; font-size: 11pt; font-weight: bold; margin: 10pt 0 4pt; page-break-after: avoid; }' +
-                    '.af-meta-strip { text-align: center; font-size: 10.5pt; margin: 3pt 0 7pt; }' +
-                    '.af-meta-strip span { margin: 0 8pt; }' +
                     '.af-note-line { font-size: 9pt; font-style: italic; margin-top: 6pt; }' +
-                    '.af-personal-meta { font-size: 10.5pt; margin: 4pt 0 7pt; line-height: 1.4; }' +
-                    '.af-personal-meta-row { display: block; margin-bottom: 1.5pt; }' +
-                    '.af-personal-meta-row span { margin-right: 18pt; }' +
                     'table.af-wide-cols { font-size: 7.8pt; }' +
-                    'table.af-ultra-wide-cols { font-size: 6.6pt; }' +
+                    'table.af-ultra-wide-cols { font-size: 6.5pt; }' +
                     'tr { page-break-inside: avoid; }' +
                     'thead { display: table-header-group; }' +
                 '</style></head>' +
@@ -1616,7 +2424,19 @@
 
             showToastSafe('Đã xuất Word (.doc) ' + (isLand ? 'Khổ ngang A4' : 'Khổ dọc A4') + ' (Trái 2,5cm · Phải/Trên/Dưới 1,5cm)!');
         } catch (err) {
-// ... existing code ...
+            console.warn('[addon-forms.js] Lỗi xuất Word:', err);
+            showToastSafe('Không xuất được tệp Word. Vui lòng thử lại.');
+        }
+    }
+
+    function exportCurrentFormExcelEnhanced() {
+        try {
+            const sheet = document.getElementById('form-a4-sheet');
+            if (!sheet) {
+                showToastSafe('Chưa có biểu mẫu để xuất Excel.');
+                return;
+            }
+            const clone = prepareCloneForExport(sheet, 'excel');
             const formKey = getActiveFormKey();
             const isLand = isLandscapeForm(formKey);
             // Excel dùng đơn vị inch: 2,5cm = 0,984in | 1,5cm = 0,591in
@@ -1665,9 +2485,31 @@
 
             showToastSafe('Đã xuất Excel (.xls) ' + (isLand ? 'Khổ ngang A4' : 'Khổ dọc A4') + ' (Trái 2,5cm · Phải/Trên/Dưới 1,5cm)!');
         } catch (err) {
-// ... existing code ...
-    function installHooks() {
-        // Liên kết trực tiếp bộ tổng hợp dữ liệu thực (Lịch giảng đã duyệt + Tự nhập giờ cá nhân)
+            console.warn('[addon-forms.js] Lỗi xuất Excel:', err);
+            showToastSafe('Không xuất được tệp Excel. Vui lòng thử lại.');
+        }
+    }
+
+    // =========================================================================
+    // 10. HOOK CHỐNG XUNG ĐỘT & THEO DÕI THAY ĐỔI ĐỘNG
+    // =========================================================================
+    function wrapAfter(fnName, afterFn) {
+        const orig = window[fnName];
+        if (typeof orig !== 'function' || orig.__wrappedAfV22) return;
+        const wrapped = function () {
+            const res = orig.apply(this, arguments);
+            try {
+                afterFn();
+            } catch (err) {
+                console.warn('[addon-forms.js] Lỗi hook sau ' + fnName + ':', err);
+            }
+            return res;
+        };
+        wrapped.__wrappedAfV22 = true;
+        window[fnName] = wrapped;
+    }
+
+    function enforceCriticalOverrides() {
         window.renderFormPreview = function () {
             renderActiveFormLive();
         };
@@ -1684,29 +2526,58 @@
             renderActiveFormLive();
         };
 
-        // Đảm bảo Fit / 100% nhận đúng chiều ngang 1123px cho khổ ngang GIỜ GIẢNG
+        window.afGetVersion = function () {
+            return VERSION_TAG;
+        };
+
+        // Đảm bảo Fit / 100% luôn nhận đúng chiều ngang 1123px cho khổ ngang GIỜ GIẢNG
+        // (bọc lại an toàn kể cả khi addon-lichgiang.js nạp sau và ghi đè fitA4Preview)
         const origFit = window.fitA4Preview;
-        if (typeof origFit === 'function' && !origFit.__wrappedAfV2) {
+        if (typeof origFit === 'function' && !origFit.__wrappedAfV22) {
             const wrappedFit = function () {
                 const res = origFit.apply(this, arguments);
                 try { fitFormSheet(); } catch (e) {}
                 return res;
             };
-            wrappedFit.__wrappedAfV2 = true;
+            wrappedFit.__wrappedAfV22 = true;
             window.fitA4Preview = wrappedFit;
+        } else if (typeof origFit !== 'function') {
+            window.fitA4Preview = fitFormSheet;
+            window.fitA4Preview.__wrappedAfV22 = true;
         }
 
         const origSetMode = window.setA4Mode;
-        if (typeof origSetMode === 'function' && !origSetMode.__wrappedAfV2) {
+        if (typeof origSetMode === 'function' && !origSetMode.__wrappedAfV22) {
             const wrappedMode = function (fit) {
                 isFormFitMode = !!fit;
                 const res = origSetMode.apply(this, arguments);
                 try { fitFormSheet(); } catch (e) {}
                 return res;
             };
-            wrappedMode.__wrappedAfV2 = true;
+            wrappedMode.__wrappedAfV22 = true;
             window.setA4Mode = wrappedMode;
+        } else if (typeof origSetMode !== 'function') {
+            window.setA4Mode = function (fit) {
+                isFormFitMode = !!fit;
+                fitFormSheet();
+            };
+            window.setA4Mode.__wrappedAfV22 = true;
         }
+
+        if (!window.exportCurrentFormWord || !window.exportCurrentFormWord.__wrappedAfV22) {
+            const wFn = function () { exportCurrentFormWordEnhanced(); };
+            wFn.__wrappedAfV22 = true;
+            window.exportCurrentFormWord = wFn;
+        }
+        if (!window.exportCurrentFormExcel || !window.exportCurrentFormExcel.__wrappedAfV22) {
+            const eFn = function () { exportCurrentFormExcelEnhanced(); };
+            eFn.__wrappedAfV22 = true;
+            window.exportCurrentFormExcel = eFn;
+        }
+    }
+
+    function installHooks() {
+        enforceCriticalOverrides();
 
         ['renderAll', 'switchTab', 'saveLog', 'deleteLog', 'setScheduleStatus', 'authDoLogin', 'authLogout', 'techImpersonateUser'].forEach(function (fnName) {
             wrapAfter(fnName, function () {
@@ -1722,17 +2593,92 @@
         window.addEventListener('resize', function () {
             if (isFormsTabActive()) requestAnimationFrame(fitFormSheet);
         });
+        window.addEventListener('orientationchange', function () {
+            if (isFormsTabActive()) {
+                setTimeout(fitFormSheet, 140);
+                setTimeout(fitFormSheet, 320);
+            }
+        });
+        window.addEventListener('beforeprint', function () {
+            syncDynamicPrintPageStyle();
+        });
+    }
 
-        // Bọc xuất Word / Excel để giữ đúng lề A4, khổ ngang GIỜ GIẢNG và độ rộng cột đã canh chỉnh
-        if (typeof window.exportCurrentFormWord === 'function' && !window.exportCurrentFormWord.__wrappedAfV1) {
-// ... existing code ...
+    function installObservers() {
+        if (typeof MutationObserver !== 'undefined') {
+            const scopeSel = document.getElementById('form-scope-select');
+            if (scopeSel && !scopeObserver) {
+                scopeObserver = new MutationObserver(function () {
+                    if (!isPatchingLabels) patchFormStaticLabels();
+                });
+                scopeObserver.observe(scopeSel, { childList: true, subtree: true, characterData: true });
+            }
+
+            const bar = document.getElementById('form-selector-bar');
+            if (bar && !barObserver) {
+                barObserver = new MutationObserver(function () {
+                    if (!isPatchingLabels) patchFormStaticLabels();
+                });
+                barObserver.observe(bar, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+            }
+
+            const tab = document.getElementById('tab-forms');
+            if (tab && !tabClassObserver) {
+                tabClassObserver = new MutationObserver(function () {
+                    syncDynamicPrintPageStyle();
+                    if (isFormsTabActive()) {
+                        patchFormStaticLabels();
+                        clearTimeout(optimizeTimer);
+                        optimizeTimer = setTimeout(renderActiveFormLive, 30);
+                    }
+                });
+                tabClassObserver.observe(tab, { attributes: true, attributeFilter: ['class'] });
+            }
+
+            const sheet = document.getElementById('form-a4-sheet');
+            if (sheet && !sheetObserver) {
+                sheetObserver = new MutationObserver(function () {
+                    if (!isRenderingForm && !isOptimizingSheet) {
+                        clearTimeout(optimizeTimer);
+                        optimizeTimer = setTimeout(function () {
+                            optimizeFormTables(false);
+                        }, 60);
+                    }
+                });
+                sheetObserver.observe(sheet, { childList: true });
+            }
+
+            const cloudPill = document.getElementById('cloud-sync-pill');
+            if (cloudPill && !cloudObserver) {
+                cloudObserver = new MutationObserver(function () {
+                    if (cloudPill.classList.contains('synced') && isFormsTabActive()) {
+                        clearTimeout(optimizeTimer);
+                        optimizeTimer = setTimeout(renderActiveFormLive, 80);
+                    }
+                });
+                cloudObserver.observe(cloudPill, { attributes: true, attributeFilter: ['class'] });
+            }
+        }
+
+        if (typeof ResizeObserver !== 'undefined' && !formResizeObserver) {
+            const outer = document.getElementById('form-scale-outer');
+            if (outer) {
+                formResizeObserver = new ResizeObserver(function () {
+                    if (isFormsTabActive()) fitFormSheet();
+                });
+                formResizeObserver.observe(outer);
+            }
+        }
+    }
+
     function initFormsAddon() {
         if (isInitialized) return;
         const tab = document.getElementById('tab-forms');
         const APP = getApp();
         if (!tab || !APP || typeof APP.getState !== 'function' || !APP.getState()) {
             initAttempts++;
-            if (initAttempts <= 45) setTimeout(initFormsAddon, 180);
+            if (initAttempts <= 50) setTimeout(initFormsAddon, 180);
+            else console.warn('[addon-forms.js] Chưa tìm thấy #tab-forms hoặc window.KHOA_APP sau thời gian chờ.');
             return;
         }
         isInitialized = true;
@@ -1743,12 +2689,31 @@
         installObservers();
         renderActiveFormLive();
 
-        // Chạy bồi nhẹ sau khi các addon khác nạp xong
+        // Chạy bồi để bảo vệ override nếu addon-lichgiang.js nạp xong trễ hơn
         setTimeout(function () {
+            enforceCriticalOverrides();
             patchFormStaticLabels();
             renderActiveFormLive();
-        }, 500);
+        }, 550);
 
-        console.info('[addon-forms.js] v' + VERSION_TAG + ' (Liên kết Tự nhập + Landscape GIỜ GIẢNG) đã kích hoạt.');
+        setTimeout(function () {
+            enforceCriticalOverrides();
+            patchFormStaticLabels();
+            if (isFormsTabActive()) renderActiveFormLive();
+        }, 1400);
+
+        console.info('[addon-forms.js] v' + VERSION_TAG + ' FULL (2 mẫu PDF Giờ giảng Landscape + Liên kết Tự nhập) đã kích hoạt.');
     }
-// ... existing code ...
+
+    try {
+        if (document.readyState === 'complete') {
+            setTimeout(initFormsAddon, 25);
+        } else {
+            window.addEventListener('load', function () {
+                setTimeout(initFormsAddon, 45);
+            });
+        }
+    } catch (err) {
+        console.error('[addon-forms.js] Lỗi khởi tạo:', err);
+    }
+})();
