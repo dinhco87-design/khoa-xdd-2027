@@ -14,15 +14,15 @@
 (function () {
     'use strict';
 
-    // Nếu sau này thầy tải file ảnh logo.png lên GitHub, chỉ cần điền tên file vào giữa dấu nháy dưới đây:
-    // Ví dụ: const LOGO_URL = 'logo.png?v=1';
-    const LOGO_URL = '';
+    // Đã bật sẵn logo.png (khi thay ảnh logo mới trên GitHub, tăng ?v=1 lên ?v=2):
+    const LOGO_URL = 'logo.png?v=1';
 
     const FONT_ID = 'addon-banner-font-barlow';
     const STYLE_ID = 'addon-banner-css';
     const FONT_HREF = 'https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&display=swap';
 
     let logoObserver = null;
+    let logoLoadFailed = false;
 
     // 1. Nạp font chữ Barlow Condensed hỗ trợ đầy đủ dấu tiếng Việt
     function ensureFont() {
@@ -547,24 +547,37 @@
     function syncLogoState(hdrGrid, logoBox) {
         if (!hdrGrid || !logoBox) return;
 
-        // Xóa text node chỉ chứa khoảng trắng để CSS :empty khớp chính xác
-        Array.from(logoBox.childNodes).forEach(function (node) {
-            if (node.nodeType === 3 && !node.nodeValue.trim()) {
-                logoBox.removeChild(node);
+        try {
+            // Xóa text node chỉ chứa khoảng trắng để CSS :empty khớp chính xác
+            Array.from(logoBox.childNodes).forEach(function (node) {
+                if (node.nodeType === 3 && !node.nodeValue.trim()) {
+                    logoBox.removeChild(node);
+                }
+            });
+
+            // Nếu đã cấu hình LOGO_URL, ô đang trống và ảnh chưa báo lỗi thì tự chèn <img>
+            if (LOGO_URL && !logoLoadFailed && !logoBox.querySelector('img')) {
+                logoBox.innerHTML = '';
+                const img = document.createElement('img');
+                img.src = LOGO_URL;
+                img.alt = 'Logo Khoa Xây dựng Đảng';
+                img.onerror = function () {
+                    // Đánh dấu lỗi để ngăn MutationObserver lặp vô hạn nếu chưa tải logo.png hoặc sai tên tệp
+                    logoLoadFailed = true;
+                    if (img.parentNode === logoBox) {
+                        logoBox.removeChild(img);
+                    }
+                    hdrGrid.classList.remove('has-logo');
+                    console.warn('[addon-banner.js] Không tải được ảnh logo:', LOGO_URL);
+                };
+                logoBox.appendChild(img);
             }
-        });
 
-        // Nếu thầy cấu hình LOGO_URL ở đầu tệp và ô đang trống thì tự chèn <img>
-        if (LOGO_URL && !logoBox.querySelector('img')) {
-            logoBox.innerHTML = '';
-            const img = document.createElement('img');
-            img.src = LOGO_URL;
-            img.alt = 'Logo Khoa Xây dựng Đảng';
-            logoBox.appendChild(img);
+            const hasContent = logoBox.children.length > 0 || (logoBox.textContent || '').trim().length > 0;
+            hdrGrid.classList.toggle('has-logo', hasContent);
+        } catch (err) {
+            console.warn('[addon-banner.js] Lỗi đồng bộ logo Banner:', err);
         }
-
-        const hasContent = logoBox.children.length > 0 || (logoBox.textContent || '').trim().length > 0;
-        hdrGrid.classList.toggle('has-logo', hasContent);
     }
 
     // 4. Tự động sắp xếp lại các phần tử sẵn có trong <header> (an toàn, không xóa nút)
