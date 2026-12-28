@@ -1,6 +1,6 @@
 /**
  * =========================================================================
- * GÓI MỞ RỘNG: TRANG BÌA BANNER 2027 — KHÔNG LOGO CỨNG (addon-banner.js v1.0)
+ * GÓI MỞ RỘNG: TRANG BÌA BANNER 2027 — KHÔNG LOGO CỨNG (addon-banner.js v1.1)
  * Khoa Xây dựng Đảng — Trường Chính trị tỉnh Gia Lai
  * =========================================================================
  * Ưu điểm:
@@ -9,6 +9,9 @@
  *  - Tự sắp xếp lại các nút sẵn có (giữ nguyên 100% ID, sự kiện & chức năng).
  *  - Bỏ hoàn toàn logo SVG cứng; khi chưa có ảnh logo, ô tự ẩn không chừa chỗ.
  *  - Hiển thị cân đối trên cả Laptop lẫn điện thoại (320px–430px).
+ *  - (v1.1) Tự động đồng bộ Favicon trong suốt cho Tab trình duyệt từ đúng
+ *    logo đang hiển thị trên Banner (tự lọc viền trắng ngoài nếu có, giữ
+ *    nguyên trang sách trắng bên trong; không đụng icon vuông trên điện thoại).
  * =========================================================================
  */
 (function () {
@@ -23,6 +26,8 @@
 
     let logoObserver = null;
     let logoLoadFailed = false;
+    let lastFaviconSrc = '';
+    let lastFaviconDataUrl = '';
 
     // 1. Nạp font chữ Barlow Condensed hỗ trợ đầy đủ dấu tiếng Việt
     function ensureFont() {
@@ -543,7 +548,139 @@
         document.head.appendChild(style);
     }
 
-    // 3. Làm sạch khoảng trắng thừa trong ô logo & cập nhật cờ .has-logo
+    // 3. Tự động đồng bộ Favicon trong suốt cho Tab trình duyệt từ đúng logo trên Banner
+    function applyTabFaviconDataUrl(dataUrl) {
+        if (!document.head || !dataUrl || dataUrl === lastFaviconDataUrl) return;
+        lastFaviconDataUrl = dataUrl;
+
+        // Xóa mọi thẻ icon cũ/trùng trên Tab (GIỮ NGUYÊN apple-touch-icon & manifest cho điện thoại)
+        Array.from(document.head.querySelectorAll('link[rel]')).forEach(function (el) {
+            const rel = (el.getAttribute('rel') || '').toLowerCase();
+            if (/\bicon\b/.test(rel) && rel.indexOf('apple-touch-icon') === -1 && rel.indexOf('mask-icon') === -1) {
+                if (el.parentNode) el.parentNode.removeChild(el);
+            }
+        });
+
+        const fav = document.createElement('link');
+        fav.id = 'addon-banner-favicon';
+        fav.rel = 'icon';
+        fav.type = 'image/png';
+        fav.sizes = 'any';
+        fav.href = dataUrl;
+        document.head.appendChild(fav);
+    }
+
+    // Lọc nền trắng nối liền 4 cạnh ngoài (chỉ chạy khi 4 góc ảnh bị nền trắng đục)
+    function stripOuterWhiteIfOpaque(ctx, size, boxX, boxY, boxW, boxH) {
+        const imgData = ctx.getImageData(0, 0, size, size);
+        const d = imgData.data;
+        const x0 = Math.max(0, boxX);
+        const y0 = Math.max(0, boxY);
+        const x1 = Math.min(size - 1, boxX + boxW - 1);
+        const y1 = Math.min(size - 1, boxY + boxH - 1);
+
+        const isNearWhite = function (pIdx) {
+            const o = pIdx * 4;
+            const r = d[o];
+            const g = d[o + 1];
+            const b = d[o + 2];
+            const a = d[o + 3];
+            if (a < 100) return false;
+            const maxC = Math.max(r, g, b);
+            const minC = Math.min(r, g, b);
+            return r >= 230 && g >= 230 && b >= 230 && (maxC - minC) <= 18;
+        };
+
+        const corners = [
+            y0 * size + x0,
+            y0 * size + x1,
+            y1 * size + x0,
+            y1 * size + x1
+        ];
+        // Nếu 4 góc đã trong suốt sẵn thì giữ nguyên 100% ảnh gốc
+        if (!corners.some(isNearWhite)) return;
+
+        const visited = new Uint8Array(size * size);
+        const queue = [];
+        const tryPush = function (x, y) {
+            if (x < x0 || x > x1 || y < y0 || y > y1) return;
+            const pIdx = y * size + x;
+            if (visited[pIdx]) return;
+            if (isNearWhite(pIdx)) {
+                visited[pIdx] = 1;
+                queue.push(pIdx);
+            }
+        };
+
+        for (let x = x0; x <= x1; x++) {
+            tryPush(x, y0);
+            tryPush(x, y1);
+        }
+        for (let y = y0; y <= y1; y++) {
+            tryPush(x0, y);
+            tryPush(x1, y);
+        }
+
+        let head = 0;
+        while (head < queue.length) {
+            const pIdx = queue[head++];
+            d[pIdx * 4 + 3] = 0;
+            const x = pIdx % size;
+            const y = (pIdx - x) / size;
+            tryPush(x + 1, y);
+            tryPush(x - 1, y);
+            tryPush(x, y + 1);
+            tryPush(x, y - 1);
+        }
+
+        ctx.putImageData(imgData, 0, 0);
+    }
+
+    function syncTabFaviconFromImg(img) {
+        if (!img) return;
+        const src = img.currentSrc || img.src || '';
+        if (!src || src === lastFaviconSrc) return;
+
+        const run = function () {
+            if (!img.naturalWidth || !img.naturalHeight) return;
+            try {
+                const size = 64;
+                const canvas = document.createElement('canvas');
+                canvas.width = size;
+                canvas.height = size;
+                const ctx = canvas.getContext('2d');
+                if (!ctx) return;
+
+                ctx.clearRect(0, 0, size, size);
+                ctx.imageSmoothingEnabled = true;
+                ctx.imageSmoothingQuality = 'high';
+
+                const ratio = Math.min(size / img.naturalWidth, size / img.naturalHeight);
+                const drawW = Math.max(1, Math.round(img.naturalWidth * ratio));
+                const drawH = Math.max(1, Math.round(img.naturalHeight * ratio));
+                const x = Math.floor((size - drawW) / 2);
+                const y = Math.floor((size - drawH) / 2);
+                ctx.drawImage(img, x, y, drawW, drawH);
+
+                stripOuterWhiteIfOpaque(ctx, size, x, y, drawW, drawH);
+
+                const dataUrl = canvas.toDataURL('image/png');
+                lastFaviconSrc = src;
+                applyTabFaviconDataUrl(dataUrl);
+                console.info('[addon-banner.js] v1.1 đã tự đồng bộ Favicon trong suốt cho Tab trình duyệt.');
+            } catch (err) {
+                console.warn('[addon-banner.js] Không tạo được Favicon tự động từ canvas:', err);
+            }
+        };
+
+        if (img.complete && img.naturalWidth > 0) {
+            run();
+        } else {
+            img.addEventListener('load', run, { once: true });
+        }
+    }
+
+    // 4. Làm sạch khoảng trắng thừa trong ô logo, cập nhật cờ .has-logo & đồng bộ Favicon
     function syncLogoState(hdrGrid, logoBox) {
         if (!hdrGrid || !logoBox) return;
 
@@ -573,6 +710,11 @@
                 logoBox.appendChild(img);
             }
 
+            const activeImg = logoBox.querySelector('img');
+            if (activeImg) {
+                syncTabFaviconFromImg(activeImg);
+            }
+
             const hasContent = logoBox.children.length > 0 || (logoBox.textContent || '').trim().length > 0;
             hdrGrid.classList.toggle('has-logo', hasContent);
         } catch (err) {
@@ -580,7 +722,7 @@
         }
     }
 
-    // 4. Tự động sắp xếp lại các phần tử sẵn có trong <header> (an toàn, không xóa nút)
+    // 5. Tự động sắp xếp lại các phần tử sẵn có trong <header> (an toàn, không xóa nút)
     function applyBannerLayout() {
         ensureFont();
         ensureStyles();
@@ -672,7 +814,12 @@
                 logoObserver = new MutationObserver(function () {
                     syncLogoState(hdrGrid, logoBox);
                 });
-                logoObserver.observe(logoBox, { childList: true });
+                logoObserver.observe(logoBox, {
+                    childList: true,
+                    subtree: true,
+                    attributes: true,
+                    attributeFilter: ['src']
+                });
             }
         }
     }
