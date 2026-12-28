@@ -1663,7 +1663,7 @@
                 </svg>
             </button>
             <div class="brand">
-                <div class="brand-logo" id="brand-logo-box"></div>
+                <div class="brand-logo" id="brand-logo-box"><img src="logo.png?v=1" alt="Logo Khoa Xây dựng Đảng"></div>
                 <div class="brand-text">
                     <div class="brand-school">TRƯỜNG CHÍNH TRỊ TỈNH GIA LAI</div>
                     <div class="brand-title">KHOA XÂY DỰNG ĐẢNG</div>
@@ -4322,7 +4322,16 @@ async function pushToCloud(silent) {
                 if (!lg || !lg.proofFileData) return;
                 const w = window.open();
                 if (w) {
-                    w.document.write(`<title>${esc(lg.proofFileName || 'Minh chứng')}</title><iframe src="${lg.proofFileData}" style="width:100%;height:100vh;border:none;"></iframe>`);
+                    w.document.write(`<title> <link rel="icon" type="image/png" href="logo.png?v=1">
+    <link rel="shortcut icon" type="image/png" href="logo.png?v=1">
+    <link rel="apple-touch-icon" href="icon-192.png?v=1">
+    <link rel="manifest" href="manifest.json?v=1">
+    <meta name="theme-color" content="#59050D">
+    <meta name="apple-mobile-web-app-title" content="Khoa XDĐ">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta property="og:image" content="https://dinhco87-design.github.io/khoa-xdd-2027/icon-512.png">
+</title><iframe src="${lg.proofFileData}" style="width:100%;height:100vh;border:none;"></iframe>`);
                 }
             }
 
