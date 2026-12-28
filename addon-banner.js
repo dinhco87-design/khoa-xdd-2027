@@ -1,6 +1,6 @@
 /**
  * =========================================================================
- * GÓI MỞ RỘNG: TRANG BÌA BANNER 2027 — KHÔNG LOGO CỨNG (addon-banner.js v1.1)
+ * GÓI MỞ RỘNG: TRANG BÌA BANNER 2027 — KHÔNG LOGO CỨNG (addon-banner.js v1.2)
  * Khoa Xây dựng Đảng — Trường Chính trị tỉnh Gia Lai
  * =========================================================================
  * Ưu điểm:
@@ -9,16 +9,18 @@
  *  - Tự sắp xếp lại các nút sẵn có (giữ nguyên 100% ID, sự kiện & chức năng).
  *  - Bỏ hoàn toàn logo SVG cứng; khi chưa có ảnh logo, ô tự ẩn không chừa chỗ.
  *  - Hiển thị cân đối trên cả Laptop lẫn điện thoại (320px–430px).
- *  - (v1.1) Tự động đồng bộ Favicon trong suốt cho Tab trình duyệt từ đúng
- *    logo đang hiển thị trên Banner (tự lọc viền trắng ngoài nếu có, giữ
- *    nguyên trang sách trắng bên trong; không đụng icon vuông trên điện thoại).
+ *  - (v1.1) Tự động đồng bộ Favicon trong suốt cho Tab Chrome/Edge/Firefox
+ *    từ đúng logo đang hiển thị trên Banner (tự lọc viền trắng ngoài nếu có).
+ *  - (v1.2) Sửa dứt điểm lỗi mất icon (hiện chữ G) trên Safari: không xóa
+ *    thẻ icon tĩnh <link rel="icon"> và không thay bằng data:image/png trên
+ *    Safari (giữ nguyên ảnh tĩnh logo.png từ <head> để Safari hiển thị ổn định).
  * =========================================================================
  */
 (function () {
     'use strict';
 
-    // Đã bật sẵn logo.png (khi thay ảnh logo mới trên GitHub, tăng ?v=1 lên ?v=2):
-    const LOGO_URL = 'logo.png?v=1';
+    // Đã bật sẵn logo.png (đồng bộ cùng ?v=5 với phần <head> của index.html):
+    const LOGO_URL = 'logo.png?v=5';
 
     const FONT_ID = 'addon-banner-font-barlow';
     const STYLE_ID = 'addon-banner-css';
@@ -28,6 +30,20 @@
     let logoLoadFailed = false;
     let lastFaviconSrc = '';
     let lastFaviconDataUrl = '';
+
+    // Nhận diện Safari (macOS & iOS) để không thay Favicon tĩnh bằng data:image/png
+    function isSafariBrowser() {
+        const ua = (navigator.userAgent || '').toLowerCase();
+        return ua.indexOf('safari') !== -1 &&
+            ua.indexOf('chrome') === -1 &&
+            ua.indexOf('chromium') === -1 &&
+            ua.indexOf('crios') === -1 &&
+            ua.indexOf('edg') === -1 &&
+            ua.indexOf('opr') === -1 &&
+            ua.indexOf('fxios') === -1 &&
+            ua.indexOf('firefox') === -1 &&
+            ua.indexOf('android') === -1;
+    }
 
     // 1. Nạp font chữ Barlow Condensed hỗ trợ đầy đủ dấu tiếng Việt
     function ensureFont() {
@@ -548,9 +564,34 @@
         document.head.appendChild(style);
     }
 
-    // 3. Tự động đồng bộ Favicon trong suốt cho Tab trình duyệt từ đúng logo trên Banner
+    // 3. Bảo vệ thẻ icon tĩnh trên Safari (không dùng data:image/png vì Safari bỏ qua)
+    function ensureSafariStaticFavicon() {
+        if (!document.head) return;
+        const iconLinks = Array.from(document.head.querySelectorAll('link[rel]')).filter(function (el) {
+            const rel = (el.getAttribute('rel') || '').toLowerCase();
+            return /\bicon\b/.test(rel) && rel.indexOf('apple-touch-icon') === -1 && rel.indexOf('mask-icon') === -1;
+        });
+
+        if (iconLinks.length > 0) {
+            iconLinks.forEach(function (el) {
+                if (el.getAttribute('sizes') === 'any') {
+                    el.removeAttribute('sizes');
+                }
+            });
+            return;
+        }
+
+        // Chỉ chèn dự phòng khi index.html chưa có thẻ rel="icon"
+        const fav = document.createElement('link');
+        fav.rel = 'icon';
+        fav.type = 'image/png';
+        fav.href = LOGO_URL || 'logo.png?v=5';
+        document.head.appendChild(fav);
+    }
+
+    // 4. Tự động đồng bộ Favicon trong suốt cho Tab Chrome/Edge/Firefox từ đúng logo trên Banner
     function applyTabFaviconDataUrl(dataUrl) {
-        if (!document.head || !dataUrl || dataUrl === lastFaviconDataUrl) return;
+        if (isSafariBrowser() || !document.head || !dataUrl || dataUrl === lastFaviconDataUrl) return;
         lastFaviconDataUrl = dataUrl;
 
         // Xóa mọi thẻ icon cũ/trùng trên Tab (GIỮ NGUYÊN apple-touch-icon & manifest cho điện thoại)
@@ -638,6 +679,12 @@
 
     function syncTabFaviconFromImg(img) {
         if (!img) return;
+        // Safari bỏ qua Favicon data:image/png -> giữ nguyên thẻ logo.png tĩnh trong <head>
+        if (isSafariBrowser()) {
+            ensureSafariStaticFavicon();
+            return;
+        }
+
         const src = img.currentSrc || img.src || '';
         if (!src || src === lastFaviconSrc) return;
 
@@ -667,7 +714,7 @@
                 const dataUrl = canvas.toDataURL('image/png');
                 lastFaviconSrc = src;
                 applyTabFaviconDataUrl(dataUrl);
-                console.info('[addon-banner.js] v1.1 đã tự đồng bộ Favicon trong suốt cho Tab trình duyệt.');
+                console.info('[addon-banner.js] v1.2 đã tự đồng bộ Favicon trong suốt cho Tab trình duyệt.');
             } catch (err) {
                 console.warn('[addon-banner.js] Không tạo được Favicon tự động từ canvas:', err);
             }
@@ -680,7 +727,7 @@
         }
     }
 
-    // 4. Làm sạch khoảng trắng thừa trong ô logo, cập nhật cờ .has-logo & đồng bộ Favicon
+    // 5. Làm sạch khoảng trắng thừa trong ô logo, cập nhật cờ .has-logo & đồng bộ Favicon
     function syncLogoState(hdrGrid, logoBox) {
         if (!hdrGrid || !logoBox) return;
 
@@ -713,6 +760,8 @@
             const activeImg = logoBox.querySelector('img');
             if (activeImg) {
                 syncTabFaviconFromImg(activeImg);
+            } else if (isSafariBrowser()) {
+                ensureSafariStaticFavicon();
             }
 
             const hasContent = logoBox.children.length > 0 || (logoBox.textContent || '').trim().length > 0;
@@ -722,10 +771,13 @@
         }
     }
 
-    // 5. Tự động sắp xếp lại các phần tử sẵn có trong <header> (an toàn, không xóa nút)
+    // 6. Tự động sắp xếp lại các phần tử sẵn có trong <header> (an toàn, không xóa nút)
     function applyBannerLayout() {
         ensureFont();
         ensureStyles();
+        if (isSafariBrowser()) {
+            ensureSafariStaticFavicon();
+        }
 
         const header = document.querySelector('header.app-header');
         if (!header) return;
