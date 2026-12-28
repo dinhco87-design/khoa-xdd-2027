@@ -1,48 +1,20 @@
 /**
  * =========================================================================
- * GÓI MỞ RỘNG: TỰ NHẬP GIỜ CÁ NHÂN & QUY ĐỔI QCCTNB 2026 (addon-quydoi.js — v4.9 FULL)
+ * GÓI MỞ RỘNG: TỰ NHẬP GIỜ CÁ NHÂN & QUY ĐỔI QCCTNB 2026 (addon-quydoi.js — v5.2 FULL)
  * Khoa Xây dựng Đảng — Trường Chính trị tỉnh Gia Lai (Năm công tác 2027)
  * =========================================================================
- * Bản ĐẦY ĐỦ 100% — KHÔNG rút gọn, KHÔNG chứa dữ liệu cá nhân/SĐT cứng.
- *
- * Tính năng tích hợp đầy đủ:
- *  1. Giao diện tinh giản 4 nút hạng mục kiểu Capsule nén gọn:
- *       - Laptop (> 900px): 4 nút trên đúng 1 hàng ngang
- *       - Điện thoại / Tablet dọc (<= 900px): 2 hàng x 2 cột
- *         (Hàng trên: GIỜ QUY ĐỔI | GIỜ NCKH — Hàng dưới: NGÀY NCTT | DỰ GIỜ & TG)
- *       - GIỜ QUY ĐỔI   (bản ghi / giờ)
- *       - GIỜ NCKH      (công trình / giờ)
- *       - NGÀY NCTT     (đợt / ngày)
- *       - DỰ GIỜ & TG   (DG - TG / lần)
- *  2. Trọn bộ 11 nhóm nhiệm vụ / 43 dòng công việc theo đúng Quy chế chi
- *     tiêu nội bộ năm 2026 (PDF Trường Chính trị tỉnh Gia Lai):
- *       - Chấm thi HP & TN: 0,2 tiết/bài/lượt (5 bài = 1 tiết)
- *       - Chấm thu hoạch NCTT: 0,25 tiết/bài/lượt (4 bài = 1 tiết)
- *       - Chủ nhiệm lớp: tự gợi ý theo ngạch GVC (43,5t) / GV (40,5t)
- *       - 2 dòng Trưởng ban / Ủy viên Ban đề thi TN (PDF để trống) mở ô tự
- *         nhập định mức kèm cảnh báo vàng rõ ràng.
- *       - Dòng "Làm đáp án" ghi chú rõ đã tính ở dòng ra đề.
- *  3. Lọc chặt nội dung bên trong lõi hộp thoại theo từng ô bấm:
- *       - GIỜ QUY ĐỔI: chọn thẳng 11 nhóm / 43 công việc QCCTNB 2026.
- *       - GIỜ NCKH: biểu mẫu gọn cho đề tài, bài viết, sách, giáo trình.
- *       - NGÀY NCTT: tự tính số ngày từ Từ ngày – Đến ngày.
- *       - DỰ GIỜ & TG: cặp nút chọn nhanh [ Dự giờ ] | [ Thao giảng ].
- *     (Mở từ nút "+ Tự nhập giờ" ở Tổng quan vẫn có thanh chuyển 4 mục.)
- *  4. Tắt triệt để chế độ chờ Trưởng khoa duyệt giờ tự nhập cá nhân:
- *     mọi bản ghi tự động lưu "Đã duyệt" (hiển thị "Đã ghi nhận"), vô hiệu
- *     hóa nút duyệt cũ và ẩn mục duyệt giờ tự nhập khỏi Chuông thông báo.
- *     (Giữ nguyên duyệt Lịch giảng & yêu cầu Quên mật khẩu.)
- *  5. Thanh gập gọn "Lịch sử đã nhập (N bản ghi)" mặc định đóng kín: khi
- *     mở ra có 5 tab lọc, ô tìm kiếm tức thì, lọc GV (riêng Trưởng khoa &
- *     GV13), lọc chi tiết đồng bộ theo tab, sắp xếp và thẻ dọc trên mobile.
- *  6. Bảng tra cứu định mức PDF, đính kèm/nén ảnh minh chứng (<= 900 KB) và
- *     xuất báo cáo Excel (.xls) UTF-8 chạy trực tiếp không cần thư viện ngoài.
+ * Nâng cấp v5.2:
+ *  - Dọn bỏ 2 khai báo trùng của getLogHours() và getNcttDays() (vốn làm
+ *    mất khả năng đọc trường dữ liệu cũ amount / startDate / endDate).
+ *  - Chuẩn hóa getLogHours(), getNcttDays(), getDgtgCount() khớp 100% với
+ *    addon-dashboard.js v4.4 & addon-forms.js v2.2.
+ *  - Dùng getDgtgCount(lg) trong getSortMetric() để sắp xếp Dự giờ & TG chuẩn.
  * =========================================================================
  */
 (function () {
     'use strict';
 
-    const VERSION_TAG = '4.9';
+    const VERSION_TAG = '5.2';
     const ADJUNCT_IDS = new Set(['GV14', 'GV15', 'GV16']);
     const MAX_RAW_FILE_BYTES = 900 * 1024; // 900 KB cho PDF / tệp gốc
 
@@ -768,29 +740,46 @@
     }
 
     function getCategoryBucket(groupName) {
-        const g = String(groupName || '');
+        const g = String(groupName || '').trim();
         if (CONVERT_GROUP_SET.has(g)) return 'CONVERT';
-        if (g === 'NCKH') return 'NCKH';
-        if (g === 'NCTT') return 'NCTT';
-        if (g === 'Dự giờ' || g === 'Thao giảng') return 'DGTG';
+        if (g === 'NCKH' || /nckh|nghiên cứu khoa học/i.test(g)) return 'NCKH';
+        if (g === 'NCTT' || (/nctt|thực tế/i.test(g) && !/hướng dẫn|chấm|thu hoạch/i.test(g))) return 'NCTT';
+        if (g === 'Dự giờ' || g === 'Thao giảng' || /dự giờ|thao giảng/i.test(g)) return 'DGTG';
         return 'CONVERT';
     }
 
     function getLogHours(lg) {
         if (!lg) return 0;
-        if (lg.qdCalc && isFinite(Number(lg.qdCalc.personalHours))) {
+        if (lg.qdCalc && lg.qdCalc.personalHours !== '' && lg.qdCalc.personalHours !== null && isFinite(Number(lg.qdCalc.personalHours))) {
             return Number(lg.qdCalc.personalHours);
         }
-        const raw = lg.qty !== undefined ? lg.qty : (lg.hours !== undefined ? lg.hours : (lg.amount || 0));
-        const n = Number(raw);
-        return isFinite(n) ? n : 0;
+        const candidates = [lg.qty, lg.hours, lg.amount];
+        for (let i = 0; i < candidates.length; i++) {
+            const raw = candidates[i];
+            if (raw !== undefined && raw !== null && raw !== '') {
+                const n = Number(raw);
+                if (isFinite(n)) return n;
+            }
+        }
+        return 0;
     }
 
     function getNcttDays(lg) {
         if (!lg) return 0;
-        const direct = Number(lg.days !== undefined ? lg.days : lg.qty);
-        if (isFinite(direct) && direct > 0) return direct;
-        return calcInclusiveDays(lg.fromDate, lg.toDate);
+        const directRaw = lg.days !== undefined && lg.days !== '' ? lg.days : (lg.qty !== undefined && lg.qty !== '' ? lg.qty : lg.amount);
+        const direct = Number(directRaw);
+        if (directRaw !== undefined && directRaw !== null && directRaw !== '' && isFinite(direct) && direct > 0) {
+            return direct;
+        }
+        const fromIso = String(lg.fromDate || lg.startDate || lg.date || '').slice(0, 10);
+        const toIso = String(lg.toDate || lg.endDate || fromIso).slice(0, 10);
+        return calcInclusiveDays(fromIso, toIso);
+    }
+
+    function getDgtgCount(lg) {
+        if (!lg) return 1;
+        const n = Number(lg.qty !== undefined ? lg.qty : lg.amount);
+        return (isFinite(n) && n >= 1) ? Math.round(n) : 1;
     }
 
     function findTaskById(taskId) {
@@ -1387,6 +1376,47 @@
                 cursor: pointer;
                 transition: all 0.14s ease;
             }
+            .qd-dgtg-btn.active {
+                background: #8B1A1A;
+                border-color: #8B1A1A;
+                color: #FFFFFF;
+                box-shadow: 0 3px 8px rgba(139, 26, 26, 0.24);
+            }
+            .qd-proof-box {
+                background: #F8FAFC;
+                border: 1px dashed #CBD5E1;
+                border-radius: 9px;
+                padding: 10px 12px;
+                margin-bottom: 12px;
+            }
+            .qd-ref-table {
+                width: 100%;
+                border-collapse: collapse;
+                font-size: 12px;
+            }
+            .qd-ref-table th {
+                position: sticky;
+                top: 0;
+                z-index: 2;
+                background: #F1F5F9;
+                color: #334155;
+                font-weight: 800;
+                padding: 8px 9px;
+                border-bottom: 1.5px solid #CBD5E1;
+                text-align: left;
+            }
+            .qd-ref-table td {
+                padding: 7px 9px;
+                border-bottom: 1px solid #E2E8F0;
+                vertical-align: middle;
+            }
+            .qd-ref-table tr.qd-ref-grp td {
+                background: #FEF2F2;
+                color: #7F1D1D;
+                font-weight: 800;
+                font-size: 12.2px;
+                padding: 7px 9px;
+            }
             /* Laptop màn hình vừa/nhỏ (<= 1220px): giữ 4 mục gọn trên 1 hàng, không tràn chữ */
             @media (max-width: 1220px) {
                 .qd-quick-grid { gap: 8px; }
@@ -1876,7 +1906,7 @@
     function getSortMetric(lg) {
         const bucket = getCategoryBucket(lg.group);
         if (bucket === 'NCTT') return getNcttDays(lg);
-        if (bucket === 'DGTG') return Number(lg.qty) || 1;
+        if (bucket === 'DGTG') return getDgtgCount(lg);
         return getLogHours(lg);
     }
 
@@ -1907,8 +1937,9 @@
                 ncttDays += getNcttDays(lg);
                 ncttCnt++;
             } else if (b === 'DGTG') {
-                if (lg.group === 'Thao giảng') tgCnt++;
-                else dgCnt++;
+                const cnt = getDgtgCount(lg);
+                if (/thao giảng/i.test(String(lg.group || ''))) tgCnt += cnt;
+                else dgCnt += cnt;
             }
         });
 
@@ -1994,7 +2025,7 @@
             const chipCls = bucket === 'NCKH' ? 'is-nckh' : (bucket === 'NCTT' ? 'is-nctt' : (bucket === 'DGTG' ? 'is-dgtg' : 'is-convert'));
             let valTxt = '';
             if (bucket === 'NCTT') valTxt = `${fmtNum(getNcttDays(lg), 0)} ngày`;
-            else if (bucket === 'DGTG') valTxt = `${fmtNum(Number(lg.qty) || 1, 0)} lần`;
+            else if (bucket === 'DGTG') valTxt = `${fmtNum(getDgtgCount(lg), 0)} lần`;
             else valTxt = `${fmtNum(getLogHours(lg), 2)} giờ`;
 
             const dateDisplay = (bucket === 'NCTT' && lg.fromDate && lg.toDate)
@@ -2092,10 +2123,10 @@
 
         const modeTabsHTML = modalState.allowModeSwitch ? `
             <div class="qd-modal-tabs">
-                <button type="button" class="qd-modal-tab-btn ${mode === 'CONVERT' ? 'active' : ''}" onclick="qdSelectModalTab('CONVERT')">Giờ quy đổi</button>
-                <button type="button" class="qd-modal-tab-btn ${mode === 'NCKH' ? 'active' : ''}" onclick="qdSelectModalTab('NCKH')">NCKH</button>
-                <button type="button" class="qd-modal-tab-btn ${mode === 'NCTT' ? 'active' : ''}" onclick="qdSelectModalTab('NCTT')">NCTT</button>
-                <button type="button" class="qd-modal-tab-btn ${mode === 'DGTG' ? 'active' : ''}" onclick="qdSelectModalTab('DGTG')">Dự giờ &amp; TG</button>
+                <button type="button" class="qd-modal-tab-btn ${mode === 'CONVERT' ? 'active' : ''}" onclick="qdSelectModalTab('CONVERT')">GIỜ QUY ĐỔI</button>
+                <button type="button" class="qd-modal-tab-btn ${mode === 'NCKH' ? 'active' : ''}" onclick="qdSelectModalTab('NCKH')">GIỜ NCKH</button>
+                <button type="button" class="qd-modal-tab-btn ${mode === 'NCTT' ? 'active' : ''}" onclick="qdSelectModalTab('NCTT')">NGÀY NCTT</button>
+                <button type="button" class="qd-modal-tab-btn ${mode === 'DGTG' ? 'active' : ''}" onclick="qdSelectModalTab('DGTG')">DỰ GIỜ &amp; TG</button>
             </div>
         ` : '';
 
@@ -2618,6 +2649,8 @@
                 content,
                 desc: content,
                 qty: calc.hours,
+                hours: calc.hours,
+                amount: calc.hours,
                 unit: 'giờ chuẩn',
                 decisionNo,
                 proofUrl,
@@ -2664,6 +2697,8 @@
                 desc: content,
                 nckhCode,
                 qty: Math.round(qty * 100) / 100,
+                hours: Math.round(qty * 100) / 100,
+                amount: Math.round(qty * 100) / 100,
                 unit: 'giờ chuẩn',
                 decisionNo,
                 proofUrl,
@@ -2698,11 +2733,15 @@
                 date: fromDate,
                 fromDate,
                 toDate,
+                startDate: fromDate,
+                endDate: toDate,
                 days: Math.round(days * 10) / 10,
                 qty: Math.round(days * 10) / 10,
+                amount: Math.round(days * 10) / 10,
                 unit: 'ngày',
                 group: 'NCTT',
                 location,
+                place: location,
                 content,
                 desc: content,
                 decisionNo,
@@ -2730,6 +2769,7 @@
                 content,
                 desc: content,
                 qty,
+                amount: qty,
                 unit: 'lần',
                 decisionNo,
                 proofUrl,
@@ -2752,6 +2792,9 @@
 
         saveStateSafe(false);
         if (typeof window.renderAll === 'function') window.renderAll();
+        if (typeof window.renderDashboard === 'function') window.renderDashboard();
+        if (typeof window.renderFormPreview === 'function') window.renderFormPreview();
+        if (typeof window.afRefreshForms === 'function') window.afRefreshForms();
         renderLogsPage();
         patchBellRemovePersonalLogs();
 
@@ -2808,6 +2851,9 @@
         saveStateSafe(false);
         if (APP && typeof APP.closeModal === 'function') APP.closeModal();
         if (typeof window.renderAll === 'function') window.renderAll();
+        if (typeof window.renderDashboard === 'function') window.renderDashboard();
+        if (typeof window.renderFormPreview === 'function') window.renderFormPreview();
+        if (typeof window.afRefreshForms === 'function') window.afRefreshForms();
         renderLogsPage();
         toastSafe('🗑️ Đã xóa bản ghi khỏi lịch sử.');
     }
@@ -2911,7 +2957,7 @@
         const bodyHTML = sorted.map((lg, i) => {
             const bucket = getCategoryBucket(lg.group);
             const c = lg.qdCalc || {};
-            const val = bucket === 'NCTT' ? getNcttDays(lg) : (bucket === 'DGTG' ? (Number(lg.qty) || 1) : getLogHours(lg));
+            const val = bucket === 'NCTT' ? getNcttDays(lg) : (bucket === 'DGTG' ? getDgtgCount(lg) : getLogHours(lg));
             const unit = bucket === 'NCTT' ? 'ngày' : (bucket === 'DGTG' ? 'lần' : 'giờ chuẩn');
             return `
                 <tr>
@@ -3022,8 +3068,12 @@
             window.openLogModal = function (prefillOrGroup) {
                 try {
                     if (typeof prefillOrGroup === 'string') {
-                        const b = getCategoryBucket(prefillOrGroup);
-                        qdOpenQuickModal(b);
+                        const raw = prefillOrGroup.trim();
+                        if (!raw || raw.toUpperCase() === 'ALL') {
+                            qdOpenQuickModal('ALL');
+                        } else {
+                            qdOpenQuickModal(getCategoryBucket(raw));
+                        }
                     } else {
                         qdOpenQuickModal('ALL');
                     }

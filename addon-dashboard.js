@@ -1,28 +1,22 @@
 /**
  * =========================================================================
- * GÓI MỞ RỘNG: TRANG TỔNG QUAN ĐIỀU HÀNH (addon-dashboard.js — v4.2 FULL)
+ * GÓI MỞ RỘNG: TRANG TỔNG QUAN ĐIỀU HÀNH (addon-dashboard.js — v4.4 FULL)
  * Khoa Xây dựng Đảng — Trường Chính trị tỉnh Gia Lai (Năm công tác 2027)
  * =========================================================================
- * Nâng cấp v4.2 theo góp ý điều hành:
- *  1. Ẩn hẳn dòng phụ đề "Phạm vi: Toàn Khoa (13 giảng viên cơ hữu) · Năm
- *     công tác 2027" ở đầu trang Tổng quan để giao diện thoáng gọn.
- *  2. Thiết kế lại "Bảng theo dõi định mức giảng viên" thành ma trận tiến độ
- *     5 cột cô đọng (tích hợp thanh chồng Đứng lớp + Quy đổi ngay trong từng
- *     dòng, cột NCKH / NCTT / DG-TG căn sát, dòng Tổng cộng toàn Khoa ở chân)
- *     + danh sách thẻ 2 dòng không cuộn ngang trên điện thoại.
- *  3. Thay biểu đồ cột "Giờ chuẩn theo tháng" bằng 2 góc nhìn khoa học hơn:
- *     - "Lũy kế KH": Biểu đồ đường lũy kế % thực hiện (GD+QĐ & NCKH) đối chiếu
- *       trực tiếp với đường Kế hoạch chuẩn đều theo tháng (0% → 100%).
- *     - "Cơ cấu": Tỷ trọng nguồn giờ, phân bổ lịch 2 cơ sở & từng học phần.
- *  4. Giữ nguyên trọn vẹn: dải 4 KPI phẳng không trùng lặp, lịch tuần điện
- *     thoại mã hóa gọn (v4.1), phân vai Trưởng khoa / Cá nhân, tự ghi nhận
- *     giờ tự nhập và ẩn duyệt giờ tự nhập khỏi Chuông thông báo.
+ * Nâng cấp v4.4:
+ *  1. Xóa hẳn nút "Xem số liệu mẫu" và "Tải lịch .ics" khỏi DOM thanh tiêu đề
+ *     Trang TỔNG QUAN (thay vì chỉ ẩn CSS), giữ duy nhất nút "+ Tự nhập giờ"
+ *     sát mép phải trên cùng 1 hàng ở cả laptop lẫn điện thoại.
+ *  2. Đồng bộ trực tiếp nút "+ Tự nhập giờ" và công thức tính giờ/ngày với
+ *     Trang TỰ NHẬP GIỜ CÁ NHÂN (addon-quydoi.js QCCTNB 2026).
+ *  3. Bỏ hẳn bảng tổng hợp "Các buổi giảng sắp tới của tôi" trên Trang
+ *     TỔNG QUAN (tránh trùng lặp với ô "Lịch giảng tuần — Cá nhân").
  * =========================================================================
  */
 (function () {
     'use strict';
 
-    const VERSION_TAG = '4.2';
+    const VERSION_TAG = '4.4';
     const ADJUNCT_IDS = new Set(['GV14', 'GV15', 'GV16']);
 
     // Hệ màu hành chính trung tính & trang trọng (Executive Minimalist)
@@ -79,10 +73,38 @@
             }
 
             #tab-overview .section-head {
+                display: flex !important;
+                flex-direction: row !important;
+                flex-wrap: nowrap !important;
+                align-items: center !important;
+                justify-content: space-between !important;
+                gap: 12px !important;
+                width: 100% !important;
+                box-sizing: border-box !important;
+                padding: 0 0 11px 0 !important;
                 margin-bottom: 14px;
-                padding-bottom: 11px;
                 border-bottom: 1px solid #E2E8F0;
-                align-items: center;
+            }
+            #tab-overview .section-head > div:first-child {
+                min-width: 0;
+                flex: 1 1 auto;
+            }
+            #tab-overview .section-head .toolbar {
+                display: flex !important;
+                flex-wrap: nowrap !important;
+                align-items: center !important;
+                justify-content: flex-end !important;
+                margin-left: auto !important;
+                margin-right: 0 !important;
+                padding-right: 0 !important;
+                flex: 0 0 auto !important;
+                width: auto !important;
+                gap: 0 !important;
+            }
+            /* Ẩn dự phòng nút "Xem số liệu mẫu" và "Tải lịch .ics" tại trang Tổng quan */
+            #tab-overview #btn-dash-demo-toggle,
+            #tab-overview .section-head .toolbar button[onclick*="downloadAllICS"] {
+                display: none !important;
             }
             #tab-overview .section-title {
                 font-size: 20px;
@@ -109,6 +131,10 @@
                 background: #7F1D1D !important;
                 border-color: #7F1D1D !important;
                 color: #FFFFFF !important;
+                flex: 0 0 auto !important;
+                width: auto !important;
+                margin: 0 !important;
+                white-space: nowrap !important;
             }
             #tab-overview .section-head .toolbar .btn-primary:hover {
                 background: #611515 !important;
@@ -1196,6 +1222,11 @@
 
             @media (max-width: 768px) {
                 #tab-overview .section-title { font-size: 18px; }
+                #tab-overview .section-head .toolbar .btn-primary {
+                    padding: 7px 11px !important;
+                    font-size: 12px !important;
+                    white-space: nowrap !important;
+                }
                 .dx-kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
                 .dx-kpi-cell {
                     padding: 13px 14px 12px;
@@ -1287,27 +1318,58 @@
         return -1;
     }
 
+    // Đồng bộ cách đọc số giờ với addon-quydoi.js & addon-forms.js (bỏ qua chuỗi rỗng)
     function getLogHours(lg) {
         if (!lg) return 0;
-        if (lg.qdCalc && isFinite(Number(lg.qdCalc.personalHours))) {
+        if (lg.qdCalc && lg.qdCalc.personalHours !== '' && lg.qdCalc.personalHours !== null && isFinite(Number(lg.qdCalc.personalHours))) {
             return Number(lg.qdCalc.personalHours);
         }
-        const v = Number(lg.qty !== undefined ? lg.qty : (lg.hours !== undefined ? lg.hours : (lg.amount || 0)));
-        return isFinite(v) ? v : 0;
+        const candidates = [lg.qty, lg.hours, lg.amount];
+        for (let i = 0; i < candidates.length; i++) {
+            const raw = candidates[i];
+            if (raw !== undefined && raw !== null && raw !== '') {
+                const n = Number(raw);
+                if (isFinite(n)) return n;
+            }
+        }
+        return 0;
     }
 
+    // Tính số ngày NCTT đồng bộ múi giờ địa phương (T12:00:00 tránh lệch 1 ngày)
     function getNcttDays(lg) {
         if (!lg) return 0;
-        const direct = Number(lg.days !== undefined ? lg.days : lg.qty);
-        if (isFinite(direct) && direct > 0) return direct;
-        if (lg.fromDate && lg.toDate) {
-            const d1 = new Date(lg.fromDate);
-            const d2 = new Date(lg.toDate);
+        const directRaw = lg.days !== undefined && lg.days !== '' ? lg.days : (lg.qty !== undefined && lg.qty !== '' ? lg.qty : lg.amount);
+        const direct = Number(directRaw);
+        if (directRaw !== undefined && directRaw !== null && directRaw !== '' && isFinite(direct) && direct > 0) {
+            return direct;
+        }
+        const fromIso = String(lg.fromDate || lg.startDate || lg.date || '').slice(0, 10);
+        const toIso = String(lg.toDate || lg.endDate || fromIso).slice(0, 10);
+        if (fromIso && toIso) {
+            const d1 = new Date(fromIso + 'T12:00:00');
+            const d2 = new Date(toIso + 'T12:00:00');
             if (!isNaN(d1.getTime()) && !isNaN(d2.getTime()) && d2 >= d1) {
                 return Math.round((d2 - d1) / 86400000) + 1;
             }
         }
         return 0;
+    }
+
+    function getDgtgCount(lg) {
+        if (!lg) return 1;
+        const n = Number(lg.qty !== undefined ? lg.qty : lg.amount);
+        return (isFinite(n) && n >= 1) ? Math.round(n) : 1;
+    }
+
+    // Đồng bộ cách phân loại nhóm giờ giữa Tổng quan, Tự nhập giờ cá nhân & Số liệu chi tiết
+    function classifyLogGroup(rawGroup) {
+        const g = String(rawGroup || '').trim();
+        if (EXAM_GROUPS.has(g) || OTHER_CONVERT_GROUPS.has(g)) return 'CONVERT';
+        if (g === 'NCKH' || /nckh|nghiên cứu khoa học/i.test(g)) return 'NCKH';
+        if (g === 'NCTT' || (/nctt|thực tế/i.test(g) && !/hướng dẫn|chấm|thu hoạch/i.test(g))) return 'NCTT';
+        if (g === 'Thao giảng' || /thao giảng/i.test(g)) return 'TG';
+        if (g === 'Dự giờ' || /dự giờ/i.test(g)) return 'DG';
+        return 'CONVERT';
     }
 
     function parseVNNumber(raw) {
@@ -1677,35 +1739,48 @@
         const tab = document.getElementById('tab-overview');
         if (!tab) return false;
 
-        const toolbar = tab.querySelector('.section-head .toolbar');
-        if (toolbar && !document.getElementById('btn-dash-demo-toggle')) {
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.id = 'btn-dash-demo-toggle';
-            btn.className = 'btn dx-btn-secondary';
-            btn.textContent = 'Xem số liệu mẫu';
-            btn.onclick = dashToggleDemo;
-            toolbar.insertBefore(btn, toolbar.firstChild);
-        }
+        // Bỏ hẳn nút "Xem số liệu mẫu" và "Tải lịch .ics" ở thanh tiêu đề Tổng quan
+        const oldDemoBtn = document.getElementById('btn-dash-demo-toggle');
+        if (oldDemoBtn) oldDemoBtn.remove();
 
-        const icsBtn = tab.querySelector('.section-head .toolbar button[onclick*="downloadAllICS"]');
-        if (icsBtn && /📅/.test(icsBtn.textContent || '')) {
-            icsBtn.textContent = 'Tải lịch .ics';
+        const oldDemoBanner = document.getElementById('dash-demo-banner');
+        if (oldDemoBanner) oldDemoBanner.remove();
+
+        const toolbar = tab.querySelector('.section-head .toolbar');
+        if (toolbar) {
+            toolbar.style.marginLeft = 'auto';
+            toolbar.style.marginRight = '0';
+            toolbar.style.justifyContent = 'flex-end';
+
+            // Xóa hẳn nút "Xem số liệu mẫu" và "Tải lịch .ics" trên thanh tiêu đề Tổng quan
+            toolbar.querySelectorAll('button').forEach(function (btn) {
+                const oc = btn.getAttribute('onclick') || '';
+                const txt = (btn.textContent || '').trim();
+                if (
+                    btn.id === 'btn-dash-demo-toggle' ||
+                    /downloadAllICS/i.test(oc) ||
+                    /xem số liệu mẫu|xem thử mẫu|tải lịch/i.test(txt)
+                ) {
+                    btn.remove();
+                }
+            });
+
+            // Đồng bộ nút "+ Tự nhập giờ" sát mép phải, gọi thẳng hộp thoại QCCTNB 2026
+            const logBtn = toolbar.querySelector('button[onclick*="openLogModal"], button[data-dx-synced-log="1"]');
+            if (logBtn) {
+                logBtn.style.marginLeft = 'auto';
+                if (logBtn.getAttribute('data-dx-synced-log') !== '1') {
+                    logBtn.setAttribute('data-dx-synced-log', '1');
+                    logBtn.removeAttribute('onclick');
+                    logBtn.addEventListener('click', function (ev) {
+                        ev.preventDefault();
+                        dashOpenSyncedLogModal();
+                    });
+                }
+            }
         }
 
         const anchor = tab.querySelector('.kpi-strip');
-        if (!document.getElementById('dash-demo-banner')) {
-            const banner = document.createElement('div');
-            banner.id = 'dash-demo-banner';
-            banner.className = 'dx-demo-banner no-print';
-            banner.innerHTML = `
-                <span>Đang hiển thị <strong>dữ liệu mẫu minh họa</strong> (không làm thay đổi dữ liệu thật trên Google Sheets).</span>
-                <button type="button" class="dx-text-link" onclick="dashToggleDemo()">Quay về số liệu thật</button>
-            `;
-            if (anchor) tab.insertBefore(banner, anchor);
-            else tab.appendChild(banner);
-        }
-
         if (!document.getElementById('dash-visual-root')) {
             const root = document.createElement('div');
             root.id = 'dash-visual-root';
@@ -2509,71 +2584,7 @@
         `;
     }
 
-    /**
-     * HÀNG 3 (CÁ NHÂN): Bảng các buổi giảng sắp tới
-     */
-    function buildGoogleCalUrl(e) {
-        const m = String(e.date || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
-        if (!m) return '#';
-        const ymd = `${m[1]}${m[2]}${m[3]}`;
-        const st = e.session === 'C' ? '133000' : '073000';
-        const en = e.session === 'C' ? '170000' : '110000';
-        const title = `${e.shortCls} (${e.displayHp}) - ${e.fullLesson}`;
-        const loc = `${e.room ? e.room + ', ' : ''}${e.campusTag}`;
-        return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${ymd}T${st}/${ymd}T${en}&ctz=Asia/Ho_Chi_Minh&location=${encodeURIComponent(loc)}`;
-    }
-
-    function renderUpcomingPersonalTableHTML(m, esc) {
-        const rows = Array.isArray(m.upcomingMine) ? m.upcomingMine.slice(0, 6) : [];
-        return `
-            <div class="dx-card">
-                <div class="dx-card-head">
-                    <div class="dx-card-title-wrap">
-                        <div class="dx-card-title">${getIconSVG('clock')}<span>Các buổi giảng sắp tới của tôi</span></div>
-                        <div class="dx-card-desc">Nhấn GCal hoặc .ics để thêm nhắc lịch vào điện thoại</div>
-                    </div>
-                    <button type="button" class="dx-text-link" onclick="switchTab('schedule'); if(typeof setSchedViewFromDropdown==='function') setSchedViewFromDropdown('my'); else if(typeof setSchedView==='function') setSchedView('my');">Mở lịch cá nhân →</button>
-                </div>
-                <div class="dx-table-scroll">
-                    <table class="dx-ledger">
-                        <thead>
-                            <tr>
-                                <th style="width:130px;">Ngày / Buổi</th>
-                                <th style="width:135px;">Lớp / Học phần</th>
-                                <th>Tên bài giảng</th>
-                                <th style="width:140px;">Cơ sở / Phòng</th>
-                                <th class="ctr" style="width:98px;">Trạng thái</th>
-                                <th class="num" style="width:105px;">Nhắc lịch</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            ${rows.length ? rows.map(e => `
-                                <tr class="is-clickable" onclick="${e.schedId ? `dashOpenScheduleFromWeek('${esc(e.schedId)}')` : `switchTab('schedule')`}">
-                                    <td style="white-space:nowrap;">
-                                        <strong style="color:#0F172A;">${esc(fmtShortDayWord(e.date))} ${esc(fmtDdMmYyyy(e.date))}</strong><br>
-                                        <span style="font-size:11px; color:#64748B;">${e.session === 'C' ? 'Chiều' : 'Sáng'}${e.hours ? ` · ${e.hours} tiết` : ''}</span>
-                                    </td>
-                                    <td style="white-space:nowrap;">
-                                        <strong>${esc(e.shortCls)}</strong><br>
-                                        <span style="font-size:11px; color:#64748B;">Học phần ${esc(e.displayHp)}</span>
-                                    </td>
-                                    <td style="white-space:normal; min-width:200px;">${esc(e.fullLesson)}</td>
-                                    <td style="white-space:nowrap;">${esc(e.campusTag)}${e.room ? `<br><span style="font-size:11px; color:#64748B;">${esc(e.room)}</span>` : ''}</td>
-                                    <td class="ctr"><span class="dx-status ${getStatusClass(e.status)}">${esc(e.status)}</span></td>
-                                    <td class="num" style="white-space:nowrap;" onclick="event.stopPropagation()">
-                                        <a class="dx-action-link" href="${esc(buildGoogleCalUrl(e))}" target="_blank" rel="noopener noreferrer">GCal</a>
-                                        ${e.schedId && typeof window.exportSingleSessionICS === 'function'
-                                            ? `<button type="button" class="dx-action-link" onclick="exportSingleSessionICS('${esc(e.schedId)}', ${Number(e.sIdx) || 0})">.ics</button>`
-                                            : ''}
-                                    </td>
-                                </tr>
-                            `).join('') : `<tr><td colspan="6" class="dx-empty-state">Hiện chưa có buổi giảng sắp tới được phân công cho tài khoản của bạn.</td></tr>`}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        `;
-    }
+    // Đã bỏ hẳn bảng "Các buổi giảng sắp tới của tôi" (tránh trùng với "Lịch giảng tuần — Cá nhân")
 
     // =========================================================================
     // 6. TÍNH TOÁN SỐ LIỆU THẬT & DỮ LIỆU MẪU
@@ -2822,43 +2833,47 @@
             }
         }
 
-        const upcomingMine = allWeekEntries
-            .filter(e => e.isMine && e.date >= todayISO)
-            .sort((a, b) => (a.date !== b.date ? a.date.localeCompare(b.date) : (a.session === 'C' ? 1 : 0) - (b.session === 'C' ? 1 : 0)));
-
         (Array.isArray(st.logs) ? st.logs : []).forEach(lg => {
-            if (!lg || !coreIds.has(lg.gvId)) return;
-            const grp = String(lg.group || '');
-            const mIdx = getMonthFromISO(lg.date || lg.fromDate);
-            const inScope = scopedIds.has(lg.gvId);
+            if (!lg) return;
+            let gvId = lg.gvId || lg.lecturerId || '';
+            if (!gvId && (lg.lecturerName || lg.gvName)) {
+                const matched = pureNameToGv[extractPureName(lg.lecturerName || lg.gvName)];
+                if (matched) gvId = matched.id;
+            }
+            if (!gvId || !coreIds.has(gvId)) return;
 
-            if (EXAM_GROUPS.has(grp) || OTHER_CONVERT_GROUPS.has(grp)) {
+            const bucket = classifyLogGroup(lg.group);
+            const mIdx = getMonthFromISO(lg.date || lg.fromDate || lg.startDate);
+            const inScope = scopedIds.has(gvId);
+
+            if (bucket === 'CONVERT') {
                 const h = getLogHours(lg);
-                if (staffMap[lg.gvId]) staffMap[lg.gvId].convert += h;
+                if (staffMap[gvId]) staffMap[gvId].convert += h;
                 if (inScope) {
                     convertHours += h;
                     if (mIdx >= 0 && mIdx < 12) monthly.convert[mIdx] += h;
                 }
-            } else if (grp === 'NCKH') {
+            } else if (bucket === 'NCKH') {
                 const h = getLogHours(lg);
-                if (staffMap[lg.gvId]) staffMap[lg.gvId].nckh += h;
+                if (staffMap[gvId]) staffMap[gvId].nckh += h;
                 if (inScope) {
                     nckhHours += h;
                     nckhCount++;
                     if (mIdx >= 0 && mIdx < 12) monthly.nckh[mIdx] += h;
                 }
-            } else if (grp === 'NCTT') {
+            } else if (bucket === 'NCTT') {
                 const d = getNcttDays(lg);
-                if (staffMap[lg.gvId]) staffMap[lg.gvId].nctt += d;
+                if (staffMap[gvId]) staffMap[gvId].nctt += d;
                 if (inScope) {
                     ncttDays += d;
                     ncttTrips++;
                 }
-            } else if (grp === 'Dự giờ' || grp === 'Thao giảng') {
-                if (staffMap[lg.gvId]) staffMap[lg.gvId].dgtg += 1;
+            } else if (bucket === 'DG' || bucket === 'TG') {
+                const cnt = getDgtgCount(lg);
+                if (staffMap[gvId]) staffMap[gvId].dgtg += cnt;
                 if (inScope) {
-                    if (grp === 'Dự giờ') dgCount++;
-                    else tgCount++;
+                    if (bucket === 'TG') tgCount += cnt;
+                    else dgCount += cnt;
                 }
             }
         });
@@ -2894,7 +2909,6 @@
             todayISO,
             dashDefaultWeekISO,
             allWeekEntries,
-            upcomingMine,
             khoaSchedCounts,
             schedCounts,
             directHours: Math.round(directHours * 10) / 10,
@@ -3013,7 +3027,6 @@
             todayISO: '2027-01-05',
             dashDefaultWeekISO: '2027-01-04',
             allWeekEntries,
-            upcomingMine: allWeekEntries.filter(e => e.isMine),
             khoaSchedCounts: { total: 9, approved: 6, pending: 2, draft: 1 },
             schedCounts: { total: isHeadScope ? 9 : 4, approved: isHeadScope ? 6 : 3, pending: isHeadScope ? 2 : 1, draft: isHeadScope ? 1 : 0, conflicts: 0 },
             directHours: sumArr(monthly.direct),
@@ -3078,7 +3091,8 @@
             const esc = APP.esc;
             const curUser = APP.getCurrentUser();
             const isHeadScope = isHeadOverviewScope(APP, curUser);
-            const m = isDemoMode ? buildDemoMetrics(isHeadScope, curUser) : computeRealMetrics(APP);
+            isDemoMode = false;
+            const m = computeRealMetrics(APP);
 
             // Yêu cầu 3: Bỏ dòng "Phạm vi: Toàn Khoa (13 giảng viên cơ hữu) · Năm công tác 2027"
             const ovSub = document.getElementById('ov-subtitle');
@@ -3093,12 +3107,9 @@
             }
 
             const btnDemo = document.getElementById('btn-dash-demo-toggle');
+            if (btnDemo) btnDemo.remove();
             const demoBanner = document.getElementById('dash-demo-banner');
-            if (btnDemo) {
-                btnDemo.textContent = isDemoMode ? 'Về số liệu thật' : 'Xem số liệu mẫu';
-                btnDemo.className = isDemoMode ? 'btn dx-btn-demo-active' : 'btn dx-btn-secondary';
-            }
-            if (demoBanner) demoBanner.classList.toggle('show', isDemoMode);
+            if (demoBanner) demoBanner.remove();
 
             const root = document.getElementById('dash-visual-root');
             if (!root) return;
@@ -3110,9 +3121,7 @@
                     ${renderWeeklyScheduleCardHTML(m, esc)}
                     ${renderAnalyticsCardHTML(m, esc)}
                 </div>
-                ${m.isHeadScope
-                    ? renderStaffLedgerTableHTML(m, esc)
-                    : renderUpcomingPersonalTableHTML(m, esc)}
+                ${m.isHeadScope ? renderStaffLedgerTableHTML(m, esc) : ''}
             `;
 
             bindInteractions();
@@ -3197,10 +3206,27 @@
     }
 
     function dashToggleDemo() {
-        isDemoMode = !isDemoMode;
-        dashWeekMondayISO = '';
+        isDemoMode = false;
         hideTooltip();
         renderDashboard();
+    }
+
+    function dashOpenSyncedLogModal() {
+        if (typeof window.qdOpenQuickModal === 'function') {
+            window.qdOpenQuickModal('ALL');
+            return;
+        }
+        if (typeof window.openLogModal === 'function') {
+            window.openLogModal();
+            return;
+        }
+        if (typeof window.switchTab === 'function') {
+            window.switchTab('logs');
+        }
+        const APP = window.KHOA_APP;
+        if (APP && typeof APP.showToast === 'function') {
+            APP.showToast('Đang tải biểu mẫu Tự nhập giờ cá nhân, vui lòng thử lại sau giây lát.');
+        }
     }
 
     function dashSetChartView(mode) {
@@ -3243,6 +3269,7 @@
 
         Object.assign(window, {
             dashToggleDemo,
+            dashOpenSyncedLogModal,
             dashSetChartView,
             dashSetStaffScope,
             dashSetStaffSort,
@@ -3348,7 +3375,7 @@
         }
 
         scheduleRender(70);
-        console.info(`[addon-dashboard.js] v${VERSION_TAG} FULL (Burn-up KH + Ma trận 5 cột) đã kích hoạt thành công.`);
+        console.info(`[addon-dashboard.js] v${VERSION_TAG} FULL (Đồng bộ Tự nhập giờ, căn phải nút, xóa Xem mẫu/Tải lịch, bỏ bảng sắp tới trùng) đã kích hoạt thành công.`);
     }
 
     try {
