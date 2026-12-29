@@ -6169,6 +6169,91 @@ async function pushToCloud(silent) {
     <script src="addon-forms.js?v=6"></script>
     <script src="addon-thuvien.js?v=1"></script>
     <script src="addon-nckh-nctt.js?v=1"></script>
+      <!-- Tinh gọn 6 nhãn chữ Mục NHÂN SỰ (không can thiệp chức năng) -->
+    <script>
+    (function () {
+        'use strict';
+
+        var applying = false;
+
+        function applyStaffLabels() {
+            if (applying) return;
+            applying = true;
+            try {
+                // 1. Bỏ "(13 GV cơ hữu & Định mức)" trong tooltip menu trái
+                var railStaff = document.querySelector('.rail-btn[data-tab="staff"]');
+                if (railStaff && railStaff.getAttribute('data-tip') !== 'NHÂN SỰ') {
+                    railStaff.setAttribute('data-tip', 'NHÂN SỰ');
+                }
+
+                var tab = document.getElementById('tab-staff');
+                if (!tab) return;
+
+                // 2 & 3. Rút gọn 2 tiêu đề cột trong bảng Nhân sự
+                tab.querySelectorAll('table thead th').forEach(function (th) {
+                    var txt = (th.textContent || '').replace(/\s+/g, ' ').trim();
+                    if (/^Định mức năm\s*&/i.test(txt)) {
+                        th.textContent = 'Định mức năm';
+                    } else if (/^Tiết ĐG Lần 4/i.test(txt)) {
+                        th.textContent = 'Tiết Đồng giảng';
+                    }
+                });
+
+                // 4. Bỏ đoạn mô tả phụ dưới tiêu đề NHÂN SỰ
+                var sub = tab.querySelector('.section-sub');
+                if (sub && (sub.style.display !== 'none' || sub.textContent !== '')) {
+                    sub.textContent = '';
+                    sub.style.display = 'none';
+                }
+
+                // 5. Đổi tiêu đề khung danh sách giảng viên
+                var title = tab.querySelector('.panel-title');
+                var newTitle = 'Danh sách giảng viên của Khoa, định mức, phân quyền soạn lịch giảng';
+                if (title && title.textContent.trim() !== newTitle) {
+                    title.textContent = newTitle;
+                }
+
+                // 6. Đổi nút "Danh bạ mời giảng (11 đ/c)" -> "Danh sách Mời giảng"
+                var btnInv = document.getElementById('btn-open-invited-staff');
+                var newBtn = '🏛️ Danh sách Mời giảng';
+                if (btnInv && btnInv.textContent.trim() !== newBtn) {
+                    btnInv.textContent = newBtn;
+                }
+            } finally {
+                applying = false;
+            }
+        }
+
+        function startStaffLabelGuard() {
+            applyStaffLabels();
+            setTimeout(applyStaffLabels, 300);
+            setTimeout(applyStaffLabels, 1000);
+
+            if (typeof MutationObserver !== 'undefined') {
+                var obs = new MutationObserver(function () {
+                    if (!applying) applyStaffLabels();
+                });
+                var tab = document.getElementById('tab-staff');
+                if (tab) {
+                    obs.observe(tab, { childList: true, subtree: true, characterData: true });
+                }
+                var railStaff = document.querySelector('.rail-btn[data-tab="staff"]');
+                if (railStaff) {
+                    obs.observe(railStaff, { attributes: true, attributeFilter: ['data-tip'] });
+                }
+            }
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', startStaffLabelGuard);
+        } else {
+            startStaffLabelGuard();
+        }
+        window.addEventListener('load', function () {
+            setTimeout(applyStaffLabels, 100);
+        });
+    })();
+    </script>
 </body>
 </html>
  
