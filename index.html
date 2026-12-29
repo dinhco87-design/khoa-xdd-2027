@@ -6254,6 +6254,127 @@ async function pushToCloud(silent) {
         });
     })();
     </script>
+    <!-- Ẩn GV14, GV15, GV16 khỏi bảng NHÂN SỰ & file CSV (vẫn giữ trong Danh sách Mời giảng) -->
+    <script>
+    (function () {
+        'use strict';
+
+        var HIDDEN_IDS = { GV14: true, GV15: true, GV16: true };
+        var hiding = false;
+
+        function isAdjunctRow(tr) {
+            var firstCell = tr.cells && tr.cells[0] ? String(tr.cells[0].textContent || '').trim() : '';
+            if (HIDDEN_IDS[firstCell]) return true;
+            var txt = String(tr.textContent || '');
+            return /\bGV1[456]\b/.test(txt) || /kiêm giảng/i.test(txt);
+        }
+
+        function hideAdjunctInStaffTable() {
+            if (hiding) return;
+            hiding = true;
+            try {
+                var tbody = document.getElementById('staff-table-body');
+                if (tbody) {
+                    Array.prototype.forEach.call(tbody.rows, function (tr) {
+                        if (isAdjunctRow(tr) && tr.style.display !== 'none') {
+                            tr.style.display = 'none';
+                        }
+                    });
+                }
+                // Làm gọn danh sách tra cứu nhanh trong hộp thoại đăng nhập cũ (nếu còn dùng)
+                ['log-filter-gv', 'lec-filter-gv', 'tech-target-gv'].forEach(function (id) {
+                    var sel = document.getElementById(id);
+                    if (!sel) return;
+                    Array.prototype.slice.call(sel.options).forEach(function (opt) {
+                        if (HIDDEN_IDS[opt.value] || /kiêm giảng/i.test(opt.textContent || '')) {
+                            opt.remove();
+                        }
+                    });
+                });
+            } finally {
+                hiding = false;
+            }
+        }
+
+        function wrapStaffFunctions() {
+            // Bọc renderStaff để luôn ẩn GV14–GV16 sau khi bấm phân quyền / sửa định mức
+            if (typeof window.renderStaff === 'function' && !window.renderStaff.__hideGv1416) {
+                var origRenderStaff = window.renderStaff;
+                var wrappedRenderStaff = function () {
+                    var res = origRenderStaff.apply(this, arguments);
+                    hideAdjunctInStaffTable();
+                    return res;
+                };
+                wrappedRenderStaff.__hideGv1416 = true;
+                window.renderStaff = wrappedRenderStaff;
+            }
+
+            // Bọc exportStaffCSV để tệp CSV xuất ra chỉ gồm 13 GV cơ hữu
+            if (typeof window.exportStaffCSV === 'function' && !window.exportStaffCSV.__hideGv1416) {
+                var origExport = window.exportStaffCSV;
+                var wrappedExport = function () {
+                    var app = window.KHOA_APP;
+                    var st = (app && typeof app.getState === 'function') ? app.getState() : null;
+                    if (!st || !Array.isArray(st.lecturers)) {
+                        return origExport.apply(this, arguments);
+                    }
+                    var core = st.lecturers.filter(function (l) {
+                        return l && !HIDDEN_IDS[l.id] && !/kiêm giảng/i.test(String(l.role || ''));
+                    });
+                    var rows = [['Ma', 'HoTen', 'ChucVu', 'Ngach', 'TyLe', 'DM_GD', 'DM_NCKH', 'DM_NCTT', 'SDT']];
+                    core.forEach(function (l) {
+                        rows.push([l.id, l.name, l.role, l.rank, l.rate + '%', l.dmGD, l.dmNCKH, l.dmNCTT, l.phone]);
+                    });
+                    var csv = '\uFEFF' + rows.map(function (r) {
+                        return r.map(function (v) {
+                            return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+                        }).join(',');
+                    }).join('\n');
+                    var blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+                    var url = URL.createObjectURL(blob);
+                    var a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'DanhSach_13GV_KhoaXDD_2027.csv';
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+                    if (app && typeof app.showToast === 'function') {
+                        app.showToast('Đã xuất danh sách 13 giảng viên cơ hữu (CSV)!');
+                    }
+                };
+                wrappedExport.__hideGv1416 = true;
+                window.exportStaffCSV = wrappedExport;
+            }
+        }
+
+        function startGuard() {
+            wrapStaffFunctions();
+            hideAdjunctInStaffTable();
+            setTimeout(function () { wrapStaffFunctions(); hideAdjunctInStaffTable(); }, 350);
+            setTimeout(function () { wrapStaffFunctions(); hideAdjunctInStaffTable(); }, 1000);
+
+            if (typeof MutationObserver !== 'undefined') {
+                var tbody = document.getElementById('staff-table-body');
+                if (tbody) {
+                    var obs = new MutationObserver(function () {
+                        if (!hiding) hideAdjunctInStaffTable();
+                    });
+                    obs.observe(tbody, { childList: true });
+                }
+            }
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', startGuard);
+        } else {
+            startGuard();
+        }
+        window.addEventListener('load', function () {
+            setTimeout(startGuard, 120);
+        });
+    })();
+    </script>
 </body>
 </html>
  
