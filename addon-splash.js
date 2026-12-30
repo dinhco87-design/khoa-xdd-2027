@@ -20,7 +20,7 @@
 (function () {
     'use strict';
 
-    const VERSION_TAG = '2.4';
+    const VERSION_TAG = '2.5';
     const SPLASH_ID = 'kx-splash-overlay';
     const NETBAR_ID = 'kx-net-status-bar';
     const STYLE_ID = 'addon-splash-css';
@@ -423,7 +423,7 @@
                 bannerLogo = bannerImg.currentSrc || bannerImg.getAttribute('src');
             }
         } catch (e) {}
-        return { name: name, avatar: avatar, logo: 'splash-logo.png?v=1', fallbackLogo: bannerLogo || 'logo.png?v=5' };
+        return { name: name, avatar: avatar, logo: bannerLogo || 'logo.png?v=5', fallbackLogo: 'logo.png?v=5' };
     }
 
     function buildSplashElement() {
@@ -473,41 +473,7 @@
                 '<div class="kx-sp-foot">Thầy/ Cô cần hỗ trợ kỹ thuật liên hệ <strong>Zalo Nguyễn Đình Cơ</strong></div>' +
             '</main>';
 
-        // Giữ nguyên bản logo.png?v=5; chỉ tự lọc nền trắng ngoài NẾU rơi về ảnh dự phòng LogoXDD.jpg
-        const logoImg = el.querySelector('#kx-sp-logo-img');
-        if (logoImg) {
-            logoImg.addEventListener('error', function onErr() {
-                if (logoImg.dataset.fb) return;
-                logoImg.dataset.fb = '1';
-                logoImg.addEventListener('load', function onFbLoad() {
-                    try {
-                        const w = logoImg.naturalWidth, h = logoImg.naturalHeight;
-                        if (!w || !h) return;
-                        const cv = document.createElement('canvas');
-                        cv.width = w; cv.height = h;
-                        const ctx = cv.getContext('2d');
-                        ctx.drawImage(logoImg, 0, 0);
-                        const imgData = ctx.getImageData(0, 0, w, h);
-                        const d = imgData.data;
-                        const isWhite = function (i) {
-                            const o = i * 4;
-                            return d[o + 3] > 120 && d[o] >= 236 && d[o + 1] >= 236 && d[o + 2] >= 236;
-                        };
-                        const visited = new Uint8Array(w * h);
-                        const q = [];
-                        const push = function (x, y) {
-                            if (x < 0 || x >= w || y < 0 || y >= h) return;
-                            const idx = y * w + x;
-                            if (visited[idx] || !isWhite(idx)) return;
-                            visited[idx] = 1; q.push(idx);
-                        };
-                        for (let x = 0; x < w; x++) { push(x, 0); push(x, h - 1); }
-                        for (let y = 0; y < h; y++) { push(0, y); push(w - 1, y); }
-                        for (let head = 0; head < q.length; head++) {
-                            const idx = q[head];
-                            d[idx * 4 + 3] = 0;
-                            const x = idx % w, y = (idx - x) / w;
-        // Ưu tiên splash-logo.png do thầy tự tải lên; nếu chưa có sẽ tự rơi về logo Banner
+        // Ưu tiên dùng trực tiếp logo không nền của Banner chính; nếu lỗi thì rơi về logo.png?v=5
         const logoImg = el.querySelector('#kx-sp-logo-img');
         if (logoImg) {
             logoImg.addEventListener('error', function () {
