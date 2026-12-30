@@ -1,18 +1,17 @@
 /* =========================================================================
- * SERVICE WORKER (sw.js — v2.2 Strict Offline Screen)
+ * SERVICE WORKER (sw.js — v2.3 Clean Strict Offline Screen)
  * Khoa Xây dựng Đảng — Trường Chính trị tỉnh Gia Lai
  * =========================================================================
- * Cập nhật v2.2:
- *  - Tăng tên cache lên 'khoa-xdd-shell-v4' để tự thay thế bản cũ ngay.
- *  - Khi mất mạng (offline), CHỈ hiển thị màn hình chờ offline.html
- *    (không mở dữ liệu cũ để làm việc tránh sai lệch/xung đột).
- *  - Luôn ưu tiên bản mới từ GitHub (Network-First) & KHÔNG đệm Google Sheets.
+ * - Đã dọn sạch đoạn code cũ gây SyntaxError ở v2.2.
+ * - Nâng cache lên 'khoa-xdd-shell-v5' để ép trình duyệt cập nhật ngay.
+ * - Khi mất mạng (offline), CHỈ trả về màn hình chờ offline.html.
+ * - Không đệm Google Sheets API (script.google.com).
  * =========================================================================
  */
 'use strict';
 
-const CACHE_NAME = 'khoa-xdd-shell-v4';
-const NAV_TIMEOUT_MS = 5000;
+const CACHE_NAME = 'khoa-xdd-shell-v5';
+const NAV_TIMEOUT_MS = 4500;
 
 const CORE_ASSETS = [
     './offline.html',
@@ -88,38 +87,18 @@ self.addEventListener('fetch', function (event) {
     if (url.origin !== self.location.origin) return;
     if (url.searchParams.has('ping')) return;
 
-    // 1. Điều hướng mở trang chính
+    // 1. Mở trang chính: khi mất mạng -> CHỈ trả về màn hình chờ offline.html
     if (req.mode === 'navigate') {
         event.respondWith(
-            fetchWithTimeout(req, NAV_TIMEOUT_MS)
-                .then(function (res) {
-                    if (res && res.status === 200 && res.type === 'basic') {
-                        const copy = res.clone();
-                        caches.open(CACHE_NAME).then(function (cache) {
-                            cache.put('./index.html', copy).catch(function () {});
-                        });
-                    }
-                    return res;
-                })
-                .catch(function () {
-                    return caches.match(req)
-                        .then(function (cached) {
-                            if (cached) return cached;
-                            return caches.match('./index.html');
-                        })
-    // 1. Điều hướng mở trang chính: khi mất mạng -> CHỈ trả về offline.html
-    if (req.mode === 'navigate') {
-        event.respondWith(
-            fetchWithTimeout(req, NAV_TIMEOUT_MS)
-                .catch(function () {
-                    return caches.match('./offline.html').then(function (fallback) {
-                        if (fallback) return fallback;
-                        return new Response(
-                            '<!DOCTYPE html><html lang="vi"><meta charset="utf-8"><title>Ngoại tuyến</title><body style="font-family:sans-serif;text-align:center;padding:40px;background:#26040C;color:#fff;"><h2>Không có kết nối mạng</h2><p>Thầy/ Cô cần hỗ trợ kỹ thuật liên hệ Zalo Nguyễn Đình Cơ.</p></body></html>',
-                            { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
-                        );
-                    });
-                })
+            fetchWithTimeout(req, NAV_TIMEOUT_MS).catch(function () {
+                return caches.match('./offline.html').then(function (fallback) {
+                    if (fallback) return fallback;
+                    return new Response(
+                        '<!DOCTYPE html><html lang="vi"><meta charset="utf-8"><title>Ngoại tuyến</title><body style="font-family:sans-serif;text-align:center;padding:40px;background:#26040C;color:#fff;"><h2>Không có kết nối mạng</h2><p>Thầy/ Cô cần hỗ trợ kỹ thuật liên hệ Zalo Nguyễn Đình Cơ.</p></body></html>',
+                        { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
+                    );
+                });
+            })
         );
         return;
     }
