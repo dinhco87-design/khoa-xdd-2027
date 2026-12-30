@@ -20,7 +20,7 @@
 (function () {
     'use strict';
 
-    const VERSION_TAG = '2.3';
+    const VERSION_TAG = '2.4';
     const SPLASH_ID = 'kx-splash-overlay';
     const NETBAR_ID = 'kx-net-status-bar';
     const STYLE_ID = 'addon-splash-css';
@@ -423,7 +423,7 @@
                 bannerLogo = bannerImg.currentSrc || bannerImg.getAttribute('src');
             }
         } catch (e) {}
-        return { name: name, avatar: avatar, logo: bannerLogo || 'logo.png?v=5' };
+        return { name: name, avatar: avatar, logo: 'splash-logo.png?v=1', fallbackLogo: bannerLogo || 'logo.png?v=5' };
     }
 
     function buildSplashElement() {
@@ -507,13 +507,13 @@
                             const idx = q[head];
                             d[idx * 4 + 3] = 0;
                             const x = idx % w, y = (idx - x) / w;
-                            push(x + 1, y); push(x - 1, y); push(x, y + 1); push(x, y - 1);
-                        }
-                        ctx.putImageData(imgData, 0, 0);
-                        logoImg.src = cv.toDataURL('image/png');
-                    } catch (e) {}
-                }, { once: true });
-                logoImg.src = 'LogoXDD.jpg';
+        // Ưu tiên splash-logo.png do thầy tự tải lên; nếu chưa có sẽ tự rơi về logo Banner
+        const logoImg = el.querySelector('#kx-sp-logo-img');
+        if (logoImg) {
+            logoImg.addEventListener('error', function () {
+                if (logoImg.dataset.fb) return;
+                logoImg.dataset.fb = '1';
+                logoImg.src = profile.fallbackLogo || 'logo.png?v=5';
             }, { once: true });
         }
 
