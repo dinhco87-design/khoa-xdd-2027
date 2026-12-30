@@ -20,7 +20,7 @@
 (function () {
     'use strict';
 
-    const VERSION_TAG = '2.5';
+    const VERSION_TAG = '2.6';
     const SPLASH_ID = 'kx-splash-overlay';
     const NETBAR_ID = 'kx-net-status-bar';
     const STYLE_ID = 'addon-splash-css';
@@ -482,6 +482,29 @@
                 logoImg.src = profile.fallbackLogo || 'logo.png?v=5';
             }, { once: true });
         }
+
+        // Bắt sống logo từ Banner chính ngay khi #brand-logo-box img vừa được nạp từ state/Google Sheets
+        try {
+            const syncFromBanner = function () {
+                const bImg = document.querySelector('#brand-logo-box img');
+                const spImg = el.querySelector('#kx-sp-logo-img');
+                if (bImg && spImg) {
+                    const src = bImg.currentSrc || bImg.getAttribute('src') || '';
+                    if (src && spImg.getAttribute('src') !== src) {
+                        spImg.src = src;
+                    }
+                }
+            };
+            const bannerBox = document.getElementById('brand-logo-box');
+            if (bannerBox && typeof MutationObserver !== 'undefined') {
+                const obs = new MutationObserver(syncFromBanner);
+                obs.observe(bannerBox, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
+                setTimeout(function () { obs.disconnect(); }, 4500);
+            }
+            setTimeout(syncFromBanner, 120);
+            setTimeout(syncFromBanner, 450);
+            setTimeout(syncFromBanner, 900);
+        } catch (e) {}
 
         return el;
     }
