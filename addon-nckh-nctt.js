@@ -1,16 +1,16 @@
 /**
  * =========================================================================
  * GÓI MỞ RỘNG: TÁI TẠO HẠNG MỤC NCKH (35 MÃ) & NCTT CHUẨN 2026
- * (addon-nckh-nctt.js — v1.0 FULL)
+ * (addon-nckh-nctt.js — v1.1 FULL)
  * Khoa Xây dựng Đảng — Trường Chính trị tỉnh Gia Lai (Năm công tác 2027)
  * =========================================================================
  * Nguyên tắc an toàn:
- *  - Chạy cắm rời, song song sau addon-quydoi.js và addon-forms.js.
+ *  - Chạy cắm rời, song song sau addon-quydoi.js và trước addon-forms.js.
  *  - GIỮ NGUYÊN 100% phần "GIỜ QUY ĐỔI" và "DỰ GIỜ & TG" của addon-quydoi.js
  *    (không ghi đè, không sửa công thức, không đổi giao diện Giờ Quy đổi).
  *  - Chỉ tiếp nhận khi người dùng chọn mở/sửa hạng mục NCKH hoặc NCTT.
  *
- * Tính năng đầy đủ:
+ * Tính năng đầy đủ (v1.1):
  *  1. Chuẩn hóa đủ 6 nhóm (I–VI) và 35 mã tính NCKH theo Mẫu kê khai 2026:
  *       - Tìm kiếm mã tính nhanh, tự động tính Giờ thực nhận = Giờ chuẩn / Số người.
  *       - Hỗ trợ minh chứng (số QĐ nghiệm thu / tạp chí, link Drive, tệp <= 900 KB).
@@ -22,16 +22,18 @@
  *       - Tự động cảnh báo TRÙNG NGÀY giữa các đợt NCTT và TRÙNG LỊCH GIẢNG.
  *       - Bảng tóm tắt trực tiếp 5 dòng: Định mức / Đã kê khai / Còn thiếu /
  *         Vượt định mức / Kết quả đánh giá (ĐẠT / THIẾU X NGÀY / VƯỢT X NGÀY).
- *  3. Bổ sung thanh truy cập nhanh gọn nhẹ (thu gọn/mở rộng) ngay trong
+ *  3. (Mới ở v1.1) Đồng bộ định mức thật dmNCKH / dmNCTT, tỷ lệ PTK 80% và
+ *     định mức NCKH mặc định của GV = 270h (khớp 100% Trang Tổng quan & A4).
+ *  4. Bổ sung thanh truy cập nhanh gọn nhẹ (thu gọn/mở rộng) ngay trong
  *     Trang TỰ NHẬP GIỜ CÁ NHÂN (#tab-logs) cho 6 nhóm NCKH (35 mã) & NCTT,
  *     đồng thời tự động cập nhật sang SỐ LIỆU CHI TIẾT & TỔNG QUAN.
- *  4. Không dùng alert() / confirm(); kiểm soát lỗi bằng try/catch.
+ *  5. Không dùng alert() / confirm(); kiểm soát lỗi bằng try/catch.
  * =========================================================================
  */
 (function () {
     'use strict';
 
-    const VERSION_TAG = '1.0';
+    const VERSION_TAG = '1.1';
     const STYLE_ID = 'addon-nckh-nctt-css';
     const STRIP_ID = 'nn-quick-strip';
     const MAX_PROOF_BYTES = 900 * 1024; // 900 KB để bảo vệ hạn mức ô Google Sheets
@@ -41,12 +43,12 @@
     // 1. DANH MỤC CHUẨN 6 NHÓM (I–VI) & 35 MÃ TÍNH NCKH (MẪU 2026)
     // =========================================================================
     const NCKH_GROUPS_2026 = [
-        { id: 'I',   title: 'I. Đề tài khoa học',                     short: 'I. Đề tài KH' },
+        { id: 'I',   title: 'I. Đề tài khoa học',                       short: 'I. Đề tài KH' },
         { id: 'II',  title: 'II. Biên soạn giáo trình, sách, tài liệu', short: 'II. Giáo trình, sách' },
-        { id: 'III', title: 'III. Công bố bài báo, tham luận, kỷ yếu', short: 'III. Bài báo, kỷ yếu' },
+        { id: 'III', title: 'III. Công bố bài báo, tham luận, kỷ yếu',  short: 'III. Bài báo, kỷ yếu' },
         { id: 'IV',  title: 'IV. Tổng kết thực tiễn, báo cáo kiến nghị', short: 'IV. Tổng kết TT' },
-        { id: 'V',   title: 'V. Bài viết trang thông tin điện tử',    short: 'V. Bài điện tử' },
-        { id: 'VI',  title: 'VI. Sáng kiến, mô hình',                 short: 'VI. Sáng kiến, MH' }
+        { id: 'V',   title: 'V. Bài viết trang thông tin điện tử',      short: 'V. Bài điện tử' },
+        { id: 'VI',  title: 'VI. Sáng kiến, mô hình',                   short: 'VI. Sáng kiến, MH' }
     ];
 
     const NCKH_CATALOG_2026 = [
@@ -257,22 +259,24 @@
         const ratioRaw = Number(gv && (gv.ratio !== undefined ? gv.ratio : gv.rate));
         const ratio = (isFinite(ratioRaw) && ratioRaw > 0)
             ? (ratioRaw > 2 ? ratioRaw / 100 : ratioRaw)
-            : (isHead ? 0.75 : (isVice ? 0.85 : 1));
+            : (isHead ? 0.75 : (isVice ? 0.80 : 1));
         const qObj = (gv && typeof gv.quota === 'object' && gv.quota)
             ? gv.quota
             : ((gv && typeof gv.quotas === 'object' && gv.quotas) ? gv.quotas : {});
 
         const pick = function (vals, fb) {
             for (let i = 0; i < vals.length; i++) {
-                const n = Number(vals[i]);
-                if (isFinite(n) && n > 0) return n;
+                const raw = vals[i];
+                if (raw === undefined || raw === null || raw === '') continue;
+                const n = Number(raw);
+                if (isFinite(n) && n >= 0) return n;
             }
             return fb;
         };
 
         return {
-            nckh: pick([gv && gv.nckhQuota, gv && gv.quotaNCKH, qObj.nckh], Math.round((isGvc ? 290 : 200) * ratio * 10) / 10),
-            nctt: pick([gv && gv.ncttQuota, gv && gv.quotaNCTT, qObj.nctt], isGvc ? 12 : 15),
+            nckh: pick([gv && gv.dmNCKH, gv && gv.nckhQuota, gv && gv.quotaNCKH, qObj.nckh], Math.round((isGvc ? 290 : 270) * ratio * 10) / 10),
+            nctt: pick([gv && gv.dmNCTT, gv && gv.ncttQuota, gv && gv.quotaNCTT, qObj.nctt], isGvc ? 12 : 15),
             ratioPct: Math.round(ratio * 100)
         };
     }

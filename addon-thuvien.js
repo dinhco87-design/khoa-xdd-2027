@@ -1,6 +1,6 @@
 /**
  * =========================================================================
- * GÓI MỞ RỘNG: THƯ VIỆN CÁ NHÂN & TRÌNH XEM GIÁO ÁN / SLIDE PDF (addon-thuvien.js — v1.0 FULL)
+ * GÓI MỞ RỘNG: THƯ VIỆN CÁ NHÂN & TRÌNH XEM GIÁO ÁN / SLIDE PDF (addon-thuvien.js — v1.1 FULL)
  * Khoa Xây dựng Đảng — Trường Chính trị tỉnh Gia Lai (Năm công tác 2027)
  * =========================================================================
  * Bản ĐẦY ĐỦ 100% — KHÔNG rút gọn, KHÔNG dùng alert() / confirm().
@@ -35,7 +35,7 @@
 (function () {
     'use strict';
 
-    const VERSION_TAG = '1.0';
+    const VERSION_TAG = '1.1';
     const STYLE_ID = 'addon-thuvien-css';
     const VIEWER_ID = 'tv-viewer-overlay';
     const PDFJS_CDN_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
@@ -1162,10 +1162,32 @@
         const APP = getApp();
         if (!APP || typeof APP.getState !== 'function') return [];
         const st = APP.getState();
-        if (!st || !st.lectures) return [];
-        if (Array.isArray(st.lectures)) return st.lectures;
-        if (typeof st.lectures === 'object') return Object.values(st.lectures);
-        return [];
+        if (!st) return [];
+        const out = [];
+        // Đọc đúng cả assignedLectures (bài phân công) & extraLectures (tài liệu bổ sung) của index.html
+        if (st.assignedLectures && typeof st.assignedLectures === 'object') {
+            Object.keys(st.assignedLectures).forEach(function (k) {
+                const rec = st.assignedLectures[k];
+                if (rec && typeof rec === 'object') {
+                    out.push(Object.assign({ assignKey: k, id: k }, rec));
+                }
+            });
+        }
+        if (Array.isArray(st.extraLectures)) {
+            st.extraLectures.forEach(function (rec) {
+                if (rec && typeof rec === 'object') out.push(rec);
+            });
+        }
+        if (Array.isArray(st.lectures)) {
+            st.lectures.forEach(function (rec) {
+                if (rec && typeof rec === 'object') out.push(rec);
+            });
+        } else if (st.lectures && typeof st.lectures === 'object') {
+            Object.values(st.lectures).forEach(function (rec) {
+                if (rec && typeof rec === 'object') out.push(rec);
+            });
+        }
+        return out;
     }
 
     function getCurrentViewedGvId() {
@@ -1197,13 +1219,21 @@
     }
 
     function resolveRowRecord(tr) {
-        if (!tr) return null;
         const lectures = getLecturesListFromState();
-        if (!lectures.length) return null;
+        if (!tr || !lectures.length) return null;
 
-        // Ưu tiên khớp chính xác theo ID nếu tìm thấy trong onclick của các nút ở dòng
+        // Ưu tiên khớp chính xác theo key/ID trong onclick của các nút downloadLecFile / openAssignedLectureModal / deleteExtraLecture
         const html = tr.innerHTML || '';
-        const idMatches = html.match(/['"]((?:LEC|DOC|TL|ASS)[A-Za-z0-9_-]+)['"]/g) || [];
+        const fnKeyMatch = html.match(/(?:downloadLecFile|openAssignedLectureModal|deleteExtraLecture)\(\s*['"]([^'"]+)['"]/);
+        if (fnKeyMatch) {
+            const kTarget = fnKeyMatch[1];
+            const exactByFn = lectures.find(function (l) {
+                return l && (l.assignKey === kTarget || l.id === kTarget || l.key === kTarget);
+            });
+            if (exactByFn) return exactByFn;
+        }
+
+        const idMatches = html.match(/['"]((?:LEC|DOC|TL|ASS|EX_)[A-Za-z0-9_-]+)['"]/g) || [];
         for (let i = 0; i < idMatches.length; i++) {
             const candidateId = idMatches[i].slice(1, -1);
             const exact = lectures.find(function (l) {

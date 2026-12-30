@@ -1,6 +1,6 @@
 /**
  * =========================================================================
- * GÓI MỞ RỘNG: SỐ LIỆU CHI TIẾT & BIỂU MẪU A4 CHUẨN (addon-forms.js — v2.4 FULL)
+ * GÓI MỞ RỘNG: SỐ LIỆU CHI TIẾT & BIỂU MẪU A4 CHUẨN (addon-forms.js — v2.5 FULL)
  * Khoa Xây dựng Đảng — Trường Chính trị tỉnh Gia Lai (Năm công tác 2027)
  * =========================================================================
  * Bản ĐẦY ĐỦ 100% — KHÔNG rút gọn, KHÔNG dùng alert() / confirm().
@@ -32,7 +32,7 @@
 (function () {
     'use strict';
 
-    const VERSION_TAG = '2.4';
+    const VERSION_TAG = '2.5';
     const STYLE_ID = 'addon-forms-css';
     const PRINT_PAGE_STYLE_ID = 'af-dynamic-print-page';
     const COL_WIDTHS_KEY = 'KHOA_XDD_FORM_COL_WIDTHS_V3';
@@ -294,11 +294,43 @@
         return Math.round((d2 - d1) / 86400000) + 1;
     }
 
+    function normNFC(str) {
+        const s = String(str == null ? '' : str);
+        return typeof s.normalize === 'function' ? s.normalize('NFC') : s;
+    }
+
+    function stripAccentsLower(str) {
+        return normNFC(str)
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .replace(/đ/g, 'd')
+            .replace(/Đ/g, 'D')
+            .toLowerCase();
+    }
+
+    function parseVNNumber(raw) {
+        if (raw === null || raw === undefined || raw === '') return 0;
+        if (typeof raw === 'number') return isFinite(raw) ? raw : 0;
+        let s = String(raw).trim().replace(/[^\d.,-]/g, '');
+        if (!s) return 0;
+        if (s.includes(',') && s.includes('.')) {
+            s = s.lastIndexOf(',') > s.lastIndexOf('.') ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
+        } else if (s.includes(',')) {
+            const parts = s.split(',');
+            s = (parts.length === 2 && parts[1].length <= 2) ? (parts[0] + '.' + parts[1]) : s.replace(/,/g, '');
+        }
+        const n = Number(s);
+        return isFinite(n) ? n : 0;
+    }
+
     function extractPureName(name) {
-        return String(name || '')
+        return normNFC(name)
+            .replace(/\([^)]*\)/g, ' ')
+            .replace(/(?:sđt|đt|tel)\s*[:.]?\s*[\d.\s+\-]+/gi, ' ')
             .replace(/^\d+\.\s*/, '')
             .replace(/\b(PGS|GS|TS|ThS|CN|GVC|GV)\b\.?\s*/gi, '')
             .replace(/đ\/c\.?\s*/gi, '')
+            .replace(/[.,;:]+/g, ' ')
             .replace(/\s+/g, ' ')
             .trim()
             .toLowerCase();
@@ -1001,33 +1033,37 @@
         const ratioRaw = Number(gv && (gv.ratio !== undefined ? gv.ratio : gv.rate));
         const ratio = (isFinite(ratioRaw) && ratioRaw > 0)
             ? (ratioRaw > 2 ? ratioRaw / 100 : ratioRaw)
-            : (isHead ? 0.75 : (isVice ? 0.85 : 1));
+            : (isHead ? 0.75 : (isVice ? 0.80 : 1));
         const qObj = (gv && typeof gv.quota === 'object' && gv.quota)
             ? gv.quota
             : ((gv && typeof gv.quotas === 'object' && gv.quotas) ? gv.quotas : {});
 
         const pick = function (vals, fb) {
             for (let i = 0; i < vals.length; i++) {
-                const n = Number(vals[i]);
-                if (isFinite(n) && n > 0) return n;
+                const raw = vals[i];
+                if (raw === undefined || raw === null || raw === '') continue;
+                const n = Number(raw);
+                if (isFinite(n) && n >= 0) return n;
             }
             return fb;
         };
 
+        // Đồng bộ chuẩn DEFAULT_LECTURERS trong index.html & addon-dashboard.js v4.6
         const gdDef = Math.round((isGvc ? 290 : 270) * ratio * 10) / 10;
-        const nckhDef = Math.round((isGvc ? 290 : 200) * ratio * 10) / 10;
+        const nckhDef = Math.round((isGvc ? 290 : 270) * ratio * 10) / 10;
         const ncttDef = isGvc ? 12 : 15;
-        const dgtgDef = isHead ? 2 : 3;
+        const dgtgDef = 5;
 
-        const dgPart = Number(gv && (gv.dgQuota !== undefined ? gv.dgQuota : qObj.dg));
-        const tgPart = Number(gv && (gv.tgQuota !== undefined ? gv.tgQuota : qObj.tg));
-        const dgtgSum = (isFinite(dgPart) ? dgPart : 0) + (isFinite(tgPart) ? tgPart : 0);
+        const dgRaw = (gv && gv.dmDG !== undefined) ? gv.dmDG : ((gv && gv.dgQuota !== undefined) ? gv.dgQuota : qObj.dg);
+        const tgRaw = (gv && gv.dmTG !== undefined) ? gv.dmTG : ((gv && gv.tgQuota !== undefined) ? gv.tgQuota : qObj.tg);
+        const hasDgTgPair = (dgRaw !== undefined && dgRaw !== null && dgRaw !== '') || (tgRaw !== undefined && tgRaw !== null && tgRaw !== '');
+        const dgtgSum = (Number(dgRaw) || 0) + (Number(tgRaw) || 0);
 
         return {
-            gd: pick([gv && gv.directQuota, gv && gv.quotaGD, gv && gv.quotaTeaching, gv && gv.gdQuota, qObj.gd, qObj.direct, qObj.teaching], gdDef),
-            nckh: pick([gv && gv.nckhQuota, gv && gv.quotaNCKH, qObj.nckh], nckhDef),
-            nctt: pick([gv && gv.ncttQuota, gv && gv.quotaNCTT, qObj.nctt], ncttDef),
-            dgtg: pick([gv && gv.dgtgQuota, gv && gv.quotaDGTG, dgtgSum > 0 ? dgtgSum : 0, qObj.dgtg], dgtgDef),
+            gd: pick([gv && gv.dmGD, gv && gv.directQuota, gv && gv.quotaGD, gv && gv.quotaTeaching, gv && gv.gdQuota, qObj.gd, qObj.direct, qObj.teaching], gdDef),
+            nckh: pick([gv && gv.dmNCKH, gv && gv.nckhQuota, gv && gv.quotaNCKH, qObj.nckh], nckhDef),
+            nctt: pick([gv && gv.dmNCTT, gv && gv.ncttQuota, gv && gv.quotaNCTT, qObj.nctt], ncttDef),
+            dgtg: pick([gv && gv.dgtgQuota, gv && gv.quotaDGTG, hasDgTgPair ? dgtgSum : undefined, qObj.dgtg], dgtgDef),
             ratioPct: Math.round(ratio * 100)
         };
     }
@@ -1065,14 +1101,15 @@
 
     function getLogHours(lg) {
         if (!lg) return 0;
-        if (lg.qdCalc && lg.qdCalc.personalHours !== '' && lg.qdCalc.personalHours !== null && isFinite(Number(lg.qdCalc.personalHours))) {
-            return Number(lg.qdCalc.personalHours);
+        if (lg.qdCalc && lg.qdCalc.personalHours !== '' && lg.qdCalc.personalHours !== null && lg.qdCalc.personalHours !== undefined) {
+            const p = parseVNNumber(lg.qdCalc.personalHours);
+            if (isFinite(p)) return p;
         }
         const candidates = [lg.qty, lg.hours, lg.amount];
         for (let i = 0; i < candidates.length; i++) {
             const raw = candidates[i];
-            if (raw !== undefined && raw !== null && raw !== '') {
-                const n = Number(raw);
+            if (raw !== undefined && raw !== null && String(raw).trim() !== '') {
+                const n = parseVNNumber(raw);
                 if (isFinite(n)) return n;
             }
         }
@@ -1081,9 +1118,11 @@
 
     function getNcttDays(lg) {
         if (!lg) return 0;
-        const directRaw = lg.days !== undefined && lg.days !== '' ? lg.days : (lg.qty !== undefined && lg.qty !== '' ? lg.qty : lg.amount);
-        const direct = Number(directRaw);
-        if (directRaw !== undefined && directRaw !== null && directRaw !== '' && isFinite(direct) && direct > 0) {
+        const directRaw = (lg.days !== undefined && lg.days !== null && String(lg.days).trim() !== '')
+            ? lg.days
+            : ((lg.qty !== undefined && lg.qty !== null && String(lg.qty).trim() !== '') ? lg.qty : lg.amount);
+        const direct = parseVNNumber(directRaw);
+        if (directRaw !== undefined && directRaw !== null && String(directRaw).trim() !== '' && isFinite(direct) && direct > 0) {
             return direct;
         }
         return calcInclusiveDays(lg.fromDate || lg.startDate || lg.date, lg.toDate || lg.endDate || lg.fromDate || lg.date);
@@ -1091,7 +1130,8 @@
 
     function getDgtgCount(lg) {
         if (!lg) return 1;
-        const n = Number(lg.qty !== undefined ? lg.qty : lg.amount);
+        const raw = (lg.qty !== undefined && lg.qty !== null && String(lg.qty).trim() !== '') ? lg.qty : lg.amount;
+        const n = parseVNNumber(raw);
         return (isFinite(n) && n >= 1) ? Math.round(n) : 1;
     }
 
@@ -1129,10 +1169,19 @@
         const scopedIds = new Set(scopedLecturers.map(function (l) { return l.id; }));
 
         const pureNameToGv = {};
+        const noAccNameToGv = {};
         coreLecturers.forEach(function (l) {
             const p = extractPureName(l.name);
-            if (p) pureNameToGv[p] = l;
+            if (p) {
+                pureNameToGv[p] = l;
+                noAccNameToGv[stripAccentsLower(p)] = l;
+            }
         });
+        const resolveGv = function (raw) {
+            const p = extractPureName(raw);
+            if (!p) return null;
+            return pureNameToGv[p] || noAccNameToGv[stripAccentsLower(p)] || null;
+        };
 
         const headObj = coreLecturers.find(function (l) { return l.isHead; }) || { name: 'TS. Lê Văn Minh' };
 
@@ -1176,10 +1225,10 @@
             sessions.forEach(function (s) {
                 if (!s || s.isGuest) return;
                 const rawGv = String(s.lecturer || '').trim();
-                if (!rawGv || /tự nghiên cứu|phòng qlđt|ban coi thi/i.test(rawGv)) return;
-                const gv = pureNameToGv[extractPureName(rawGv)];
+                if (!rawGv || /tự\s*nghiên\s*cứu|phòng\s*qlđt|ban\s*coi\s*thi|^tự\s*nc$/i.test(rawGv)) return;
+                const gv = resolveGv(rawGv);
                 if (!gv || !scopedIds.has(gv.id)) return;
-                const hrs = Number(s.hours) || 0;
+                const hrs = parseVNNumber(s.hours);
                 if (hrs <= 0) return;
                 statsById[gv.id].directHours += hrs;
                 directRows.push({
@@ -1206,7 +1255,7 @@
             if (!lg) return;
             let gvId = lg.gvId || lg.lecturerId || '';
             if (!gvId && (lg.lecturerName || lg.gvName)) {
-                const matchedGv = pureNameToGv[extractPureName(lg.lecturerName || lg.gvName)];
+                const matchedGv = resolveGv(lg.lecturerName || lg.gvName);
                 if (matchedGv) gvId = matchedGv.id;
             }
             if (!gvId || !scopedIds.has(gvId)) return;
@@ -1243,409 +1292,6 @@
                 if (cls.canonicalGroup === 'Thao giảng') stItem.tgCount += cnt;
                 else stItem.dgCount += cnt;
                 dgtgRows.push({ lg: lg, gvId: gvId, gvName: stItem.name, date: dateVal, type: cls.canonicalGroup, count: cnt });
-            }
-        });
-
-        const byDateAsc = function (a, b) {
-            return String(a.date || a.fromDate || '').localeCompare(String(b.date || b.fromDate || ''));
-        };
-        directRows.sort(byDateAsc);
-        convRows.sort(byDateAsc);
-        nckhRows.sort(byDateAsc);
-        ncttRows.sort(byDateAsc);
-        dgtgRows.sort(byDateAsc);
-
-        return {
-            scope: scope,
-            curUser: curUser,
-            headObj: headObj,
-            ncttPlans: (st.ncttPlans && typeof st.ncttPlans === 'object') ? st.ncttPlans : {},
-            rows: scopedLecturers.map(function (l) { return statsById[l.id]; }),
-            directRows: directRows,
-            convRows: convRows,
-            nckhRows: nckhRows,
-            ncttRows: ncttRows,
-            dgtgRows: dgtgRows,
-            schedMeta: { approved: approvedSchedCnt, pending: pendingSchedCnt, draft: draftSchedCnt }
-        };
-    }
-
-    // =========================================================================
-    // 5. CHUẨN HÓA TÊN LỚP & SẮP XẾP CỘT LỚP ĐỘNG
-    // =========================================================================
-    function parseClassInfo(raw) {
-        const clean = String(raw || '').replace(/\s+/g, ' ').trim();
-        if (!clean) return { key: '__OTHER__', label: 'Khác', isOther: true, num: 999999, suffix: '', group: 9 };
-
-        const s = clean
-            .replace(/^lớp\s+/i, '')
-            .replace(/\(\s*(?:cs\s*\d+|58\s*ltt|112\s*tbh|cơ sở\s*\d+)\s*\)/gi, '')
-            .replace(/\s+/g, ' ')
-            .trim();
-
-        let prefix = 'TC';
-        let labelPrefix = '';
-        if (/cao\s*cấp|\bccllct\b/i.test(s)) {
-            prefix = 'CC';
-            labelPrefix = 'CC.';
-        } else if (/sơ\s*cấp|\bscllct\b/i.test(s)) {
-            prefix = 'SC';
-            labelPrefix = 'SC.';
-        } else if (/bồi\s*dưỡng|\bbd\b/i.test(s) && !/trung\s*cấp|\btcllct\b/i.test(s)) {
-            const rawKey = 'RAW_' + s.toLowerCase().replace(/[^a-z0-9\u00C0-\u1EF9]+/g, '');
-            return { key: rawKey, label: s, isOther: false, num: 500000, suffix: '', group: 2 };
-        }
-
-        // Loại bỏ cụm tên chương trình để gộp gọn cả "Lớp Trung cấp LLCT 1B", "1B", "K1B" và "TCLLCT K6A"
-        const sTrim = s
-            .replace(/trung\s*cấp\s*(?:lý\s*luận\s*chính\s*trị|llct)|\btcllct\b/gi, '')
-            .replace(/cao\s*cấp\s*(?:lý\s*luận\s*chính\s*trị|llct)|\bccllct\b/gi, '')
-            .replace(/sơ\s*cấp\s*(?:lý\s*luận\s*chính\s*trị|llct)|\bscllct\b/gi, '')
-            .replace(/^[\s\-–—:]+/, '')
-            .trim();
-
-        const mCohort = sTrim.match(/(?:khóa|khoá|\bk\.?)\s*(\d+)([a-z]?)\b/i)
-            || sTrim.match(/^(\d+)([a-z]?)\b/i)
-            || sTrim.match(/\b(\d+)([a-z])\b/i);
-        if (mCohort) {
-            const num = parseInt(mCohort[1], 10);
-            const suf = (mCohort[2] || '').toUpperCase();
-            const code = 'K' + num + suf;
-            return {
-                key: prefix + '_' + code,
-                label: labelPrefix + code,
-                isOther: false,
-                num: isFinite(num) ? num : 99999,
-                suffix: suf,
-                group: prefix === 'TC' ? 0 : 1
-            };
-        }
-
-        const rawKey = 'RAW_' + s.toLowerCase().replace(/[^a-z0-9\u00C0-\u1EF9]+/g, '');
-        return { key: rawKey, label: s, isOther: false, num: 500000, suffix: '', group: 2 };
-    }
-
-    function compareClassInfo(a, b) {
-        if (a.isOther !== b.isOther) return a.isOther ? 1 : -1;
-        if (a.group !== b.group) return a.group - b.group;
-        if (a.num !== b.num) return a.num - b.num;
-        if ((a.suffix || '') !== (b.suffix || '')) return String(a.suffix || '').localeCompare(String(b.suffix || ''));
-        return String(a.label || '').localeCompare(String(b.label || ''), 'vi');
-    }
-
-    function extractHpCodesFromText(text) {
-        const matches = String(text || '').match(/\b[A-E]\.(?:III|II|IV|I|V)\b/gi);
-        return matches ? matches.map(function (x) { return x.toUpperCase(); }) : [];
-    }
-
-    function computeFacultyWidths(numClassCols) {
-        const m = Math.max(1, numClassCols);
-        let stt, name, role, eachRight;
-        if (m <= 6) {
-            stt = 3.0; name = 14.5; role = 6.5; eachRight = 5.8;
-        } else if (m <= 13) {
-            stt = 2.6; name = 12.2; role = 5.4; eachRight = 5.0;
-        } else {
-            stt = 2.3; name = 10.2; role = 4.6; eachRight = 4.4;
-        }
-        const rem = Math.max(10, 100 - stt - name - role - (eachRight * 7));
-        const eachClass = Math.round((rem / m) * 100) / 100;
-        const arr = [stt, name, role];
-        for (let i = 0; i < m; i++) arr.push(eachClass);
-        for (let j = 0; j < 7; j++) arr.push(eachRight);
-
-        const sumSoFar = arr.reduce(function (s, v) { return s + v; }, 0);
-        arr[arr.length - 1] = Math.round((arr[arr.length - 1] + (100 - sumSoFar)) * 100) / 100;
-        return arr;
-    }
-
-    // =========================================================================
-    // 6. DỰNG 4 BIỂU MẪU A4 CHUẨN ĐẢNG (2 MẪU GIỜ GIẢNG LANDSCAPE + 3 MẪU DỌC)
-    // =========================================================================
-    function buildPartyHeaderHTML(subDeptLine, showDate) {
-        const withDate = showDate !== false;
-        return (
-            '<div class="a4-head-grid">' +
-                '<div>' +
-                    '<div style="text-transform:uppercase;">TRƯỜNG CHÍNH TRỊ TỈNH GIA LAI</div>' +
-                    '<div style="font-weight:700; text-transform:uppercase;">' + esc(subDeptLine || 'KHOA XÂY DỰNG ĐẢNG') + '</div>' +
-                    '<div style="font-weight:700; line-height:1.1; margin-top:2px;">*</div>' +
-                '</div>' +
-                '<div>' +
-                    '<div style="font-weight:700; text-transform:uppercase; display:inline-block; border-bottom:1px solid #000000; padding-bottom:2px;">ĐẢNG CỘNG SẢN VIỆT NAM</div>' +
-                    (withDate ? ('<div style="font-style:italic; margin-top:5px;">' + esc(buildDocDateLine()) + '</div>') : '') +
-                '</div>' +
-            '</div>'
-        );
-    }
-
-    function buildSignatureFooterHTML(ds, isPersonalReport) {
-        const headName = (ds.headObj && ds.headObj.name) ? ds.headObj.name : 'Trưởng khoa';
-        const userName = (ds.curUser && formatFullLecturerName(ds.curUser)) || headName;
-        if (isPersonalReport) {
-            return (
-                '<div class="a4-footer-grid">' +
-                    '<div style="text-align:center;">' +
-                        '<div style="font-weight:700;">XÁC NHẬN CỦA KHOA</div>' +
-                        '<div style="font-weight:700;">TRƯỞNG KHOA</div>' +
-                        '<br><br><br>' +
-                        '<div style="font-weight:700;">' + esc(headName) + '</div>' +
-                    '</div>' +
-                    '<div style="text-align:center;">' +
-                        '<div style="font-weight:700;">NGƯỜI KÊ KHAI</div>' +
-                        '<div style="font-style:italic; font-size:10.5pt;">(Ký và ghi rõ họ tên)</div>' +
-                        '<br><br><br>' +
-                        '<div style="font-weight:700;">' + esc(userName) + '</div>' +
-                    '</div>' +
-                '</div>'
-            );
-        }
-        return (
-            '<div class="a4-footer-grid">' +
-                '<div style="font-size:10.5pt; line-height:1.4;">' +
-                    '<strong><i>Nơi nhận:</i></strong><br>' +
-                    '- Ban Giám hiệu (báo cáo);<br>' +
-                    '- Phòng QLĐT&amp;NCKH;<br>' +
-                    '- Lưu Khoa Xây dựng Đảng.' +
-                '</div>' +
-                '<div style="text-align:center;">' +
-                    '<div style="font-weight:700;">KHOA XÂY DỰNG ĐẢNG</div>' +
-                    '<div style="font-weight:700;">TRƯỞNG KHOA</div>' +
-                    '<br><br><br>' +
-                    '<div style="font-weight:700;">' + esc(headName) + '</div>' +
-                '</div>' +
-            '</div>'
-        );
-    }
-
-    function fmtDiffHTML(val, unit) {
-        const r = Math.round(val * 100) / 100;
-        if (r > 0) return '<span class="af-diff-pos">+' + fmtNum(r, 2) + (unit || '') + '</span>';
-        if (r < 0) return '<span class="af-diff-neg">' + fmtNum(r, 2) + (unit || '') + '</span>';
-        return '0' + (unit || '');
-    }
-
-    // 1. MẪU GIỜ GIẢNG — KHỔ NGANG (LANDSCAPE A4) KHỚP ĐÚNG 2 MẪU PDF CHUẨN 2026
-    function buildGioGiangHTML(ds) {
-        const workYear = getWorkingYear();
-        const updatedStr = formatUpdatedDateVN();
-        const docDateLine = buildDocDateLine();
-        const headCleanName = formatCleanNameForPdf(ds.headObj) || 'Trưởng khoa';
-
-        // ---------- MẪU 1: TỔNG HỢP GIỜ GIẢNG TOÀN KHOA (CHỈ TRƯỞNG KHOA) ----------
-        if (ds.scope === 'KHOA' && isHeadOnly(ds.curUser)) {
-            const classInfoMap = {};
-            const perGvByClass = {};
-            const perGvCnl = {};
-            const perGvOtherConv = {};
-
-            ds.rows.forEach(function (r) {
-                perGvByClass[r.id] = {};
-                perGvCnl[r.id] = 0;
-                perGvOtherConv[r.id] = 0;
-            });
-
-            ds.directRows.forEach(function (dr) {
-                const cInfo = parseClassInfo(dr.className);
-                if (!classInfoMap[cInfo.key]) classInfoMap[cInfo.key] = cInfo;
-                if (!perGvByClass[dr.gvId]) perGvByClass[dr.gvId] = {};
-                perGvByClass[dr.gvId][cInfo.key] = (perGvByClass[dr.gvId][cInfo.key] || 0) + (Number(dr.hours) || 0);
-            });
-
-            ds.convRows.forEach(function (cr) {
-                const lg = cr.lg || {};
-                const gvId = cr.gvId || lg.gvId || lg.lecturerId || '';
-                if (!gvId || !perGvByClass[gvId]) return;
-                const rawCls = (lg.qdCalc && lg.qdCalc.className) || lg.className || '';
-                const cInfo = parseClassInfo(rawCls);
-                if (!classInfoMap[cInfo.key]) classInfoMap[cInfo.key] = cInfo;
-                const h = Number(cr.hours) || 0;
-                perGvByClass[gvId][cInfo.key] = (perGvByClass[gvId][cInfo.key] || 0) + h;
-                if (cr.group === 'Chủ nhiệm Lớp') {
-                    perGvCnl[gvId] = (perGvCnl[gvId] || 0) + h;
-                } else {
-                    perGvOtherConv[gvId] = (perGvOtherConv[gvId] || 0) + h;
-                }
-            });
-
-            if (!classInfoMap['__OTHER__']) {
-                classInfoMap['__OTHER__'] = { key: '__OTHER__', label: 'Khác', isOther: true, num: 999999, suffix: '', group: 9 };
-            }
-
-            const classCols = Object.values(classInfoMap).sort(compareClassInfo);
-            const totalCols = 3 + classCols.length + 7;
-            const widthArr = computeFacultyWidths(classCols.length);
-            const tableCls = totalCols >= 18 ? 'a4-table af-ultra-wide-cols' : 'a4-table af-wide-cols';
-
-            const classSums = {};
-            classCols.forEach(function (c) { classSums[c.key] = 0; });
-
-            let sumDirect = 0;
-            let sumCnl = 0;
-            let sumOtherConv = 0;
-            let sumTotalConv = 0;
-            let sumTcllct = 0;
-            let sumQuota = 0;
-            let sumDiff = 0;
-
-            const bodyRows = ds.rows.map(function (r, idx) {
-                const cMap = perGvByClass[r.id] || {};
-                const direct = Number(r.directHours) || 0;
-                const cnl = Number(perGvCnl[r.id]) || 0;
-                const otherConv = Number(perGvOtherConv[r.id]) || 0;
-                const totalConv = cnl + otherConv;
-                const totalTcllct = direct + totalConv;
-                const quota = Number(r.quotas.gd) || 0;
-                const diff = totalTcllct - quota;
-
-                sumDirect += direct;
-                sumCnl += cnl;
-                sumOtherConv += otherConv;
-                sumTotalConv += totalConv;
-                sumTcllct += totalTcllct;
-                sumQuota += quota;
-                sumDiff += diff;
-
-                const classCells = classCols.map(function (c) {
-                    const val = Number(cMap[c.key]) || 0;
-                    classSums[c.key] += val;
-                    if (val > 0) {
-                        return '<td class="af-align-center">' + fmtPdfNum(val, 0, 2) + '</td>';
-                    }
-                    return '<td class="af-align-center af-zero-muted">0</td>';
-                }).join('');
-
-                return (
-                    '<tr>' +
-                        '<td class="af-align-center">' + (idx + 1) + '</td>' +
-                        '<td class="af-align-left"><strong>' + esc(formatCleanNameForPdf(r.gv) || r.name) + '</strong></td>' +
-                        '<td class="af-align-center">' + esc(formatShortPosRank(r.gv)) + '</td>' +
-                        classCells +
-                        '<td class="af-align-center">' + fmtPdfNum(direct, 0, 2) + '</td>' +
-                        '<td class="af-align-center">' + fmtPdfNum(cnl, 0, 2) + '</td>' +
-                        '<td class="af-align-center">' + fmtPdfNum(otherConv, 0, 2) + '</td>' +
-                        '<td class="af-align-center"><strong>' + fmtPdfNum(totalConv, 0, 2) + '</strong></td>' +
-                        '<td class="af-align-center"><strong>' + fmtPdfNum(totalTcllct, 0, 2) + '</strong></td>' +
-                        '<td class="af-align-center">' + fmtPdfNum(quota, 0, 1) + '</td>' +
-                        '<td class="af-align-center">' + fmtDiffHTML(diff, '') + '</td>' +
-                    '</tr>'
-                );
-            }).join('');
-
-            const totalClassCells = classCols.map(function (c) {
-                return '<td class="af-align-center"><strong>' + fmtPdfNum(classSums[c.key], 0, 2) + '</strong></td>';
-            }).join('');
-
-            return (
-                buildPartyHeaderHTML('KHOA XÂY DỰNG ĐẢNG', false) +
-                '<div class="a4-title">BẢNG TỔNG HỢP GIỜ GIẢNG TRUNG CẤP LÝ LUẬN CHÍNH TRỊ NĂM ' + esc(workYear) + '</div>' +
-                '<div class="a4-sub" style="font-style:italic; font-size:9.5pt;">(Tổng hợp đầy đủ các cột theo biểu mẫu quy đổi mới, tính 100% giờ chủ nhiệm lớp, cập nhật ngày ' + esc(updatedStr) + ')</div>' +
-                '<table class="' + tableCls + '" data-af-init-widths="' + esc(JSON.stringify(widthArr)) + '">' +
-                    '<thead>' +
-                        '<tr>' +
-                            '<th rowspan="2">STT</th>' +
-                            '<th rowspan="2">HỌ VÀ TÊN GIẢNG VIÊN</th>' +
-                            '<th rowspan="2">Chức vụ / Ngạch</th>' +
-                            '<th colspan="' + classCols.length + '">SỐ GIỜ THỰC HIỆN Ở CÁC LỚP TRUNG CẤP LÝ LUẬN CHÍNH TRỊ (GIỜ)</th>' +
-                            '<th colspan="4">CHI TIẾT GIỜ GIẢNG VÀ GIỜ QUY ĐỔI</th>' +
-                            '<th colspan="3">TỔNG HỢP THỰC HIỆN NGHĨA VỤ NĂM ' + esc(workYear) + '</th>' +
-                        '</tr>' +
-                        '<tr>' +
-                            classCols.map(function (c) { return '<th>' + esc(c.label) + '</th>'; }).join('') +
-                            '<th>Giảng bài, báo cáo</th>' +
-                            '<th>Chủ nhiệm lớp (100%)</th>' +
-                            '<th>Quy đổi khác</th>' +
-                            '<th>Tổng giờ quy đổi</th>' +
-                            '<th>Tổng số giờ TCLLCT</th>' +
-                            '<th>Giờ nghĩa vụ</th>' +
-                            '<th>Giờ vượt/thiếu</th>' +
-                        '</tr>' +
-                    '</thead>' +
-                    '<tbody>' +
-                        bodyRows +
-                        '<tr class="af-row-total">' +
-                            '<td class="af-align-center"><strong>Σ</strong></td>' +
-                            '<td class="af-align-center"><strong>TỔNG CỘNG</strong></td>' +
-                            '<td class="af-align-center"><strong>' + ds.rows.length + ' giảng viên</strong></td>' +
-                            totalClassCells +
-                            '<td class="af-align-center"><strong>' + fmtPdfNum(sumDirect, 0, 2) + '</strong></td>' +
-                            '<td class="af-align-center"><strong>' + fmtPdfNum(sumCnl, 0, 2) + '</strong></td>' +
-                            '<td class="af-align-center"><strong>' + fmtPdfNum(sumOtherConv, 0, 2) + '</strong></td>' +
-                            '<td class="af-align-center"><strong>' + fmtPdfNum(sumTotalConv, 0, 2) + '</strong></td>' +
-                            '<td class="af-align-center"><strong>' + fmtPdfNum(sumTcllct, 0, 2) + '</strong></td>' +
-                            '<td class="af-align-center"><strong>' + fmtPdfNum(sumQuota, 0, 1) + '</strong></td>' +
-                            '<td class="af-align-center">' + fmtDiffHTML(sumDiff, '') + '</td>' +
-                        '</tr>' +
-                    '</tbody>' +
-                '</table>' +
-                '<div class="af-note-line">Ghi chú: Số liệu tự động tổng hợp từ các phiếu Lịch giảng <strong>Đã duyệt</strong> (' + ds.schedMeta.approved + ' lịch) và toàn bộ kê khai trong mục <em>"TỰ NHẬP GIỜ CÁ NHÂN"</em> (cả 11 hạng mục quy đổi).</div>' +
-                '<div class="a4-footer-grid">' +
-                    '<div style="text-align:center;">' +
-                        '<div style="font-weight:700; text-transform:uppercase;">NGƯỜI LẬP BẢNG</div>' +
-                        '<div style="font-style:italic; font-size:10pt;">(Ký, ghi họ và tên)</div>' +
-                        '<br><br><br>' +
-                        '<div style="font-weight:700;">' + esc(headCleanName) + '</div>' +
-                    '</div>' +
-                    '<div style="text-align:center;">' +
-                        '<div style="font-style:italic; margin-bottom:2px;">' + esc(docDateLine) + '</div>' +
-                        '<div style="font-weight:700; text-transform:uppercase;">TRƯỞNG KHOA/PHÒNG</div>' +
-                        '<div style="font-style:italic; font-size:10pt;">(Ký, ghi họ và tên)</div>' +
-                        '<br><br><br>' +
-                        '<div style="font-weight:700;">' + esc(headCleanName) + '</div>' +
-                    '</div>' +
-                '</div>'
-            );
-        }
-
-        // ---------- MẪU 2: BẢNG KÊ KHAI SỐ GIỜ THỰC HIỆN CÁ NHÂN (16 CỘT, 3 TẦNG TIÊU ĐỀ) ----------
-        const me = ds.rows[0];
-        const meGv = me ? me.gv : ds.curUser;
-        const meId = me ? me.id : (meGv ? meGv.id : '');
-        const meCleanName = formatCleanNameForPdf(meGv) || (me ? me.name : '');
-        const meQuota = me ? (Number(me.quotas.gd) || 0) : 0;
-
-        const byClass = {};
-        function ensureClassBucket(rawCls) {
-            const cInfo = parseClassInfo(rawCls);
-            if (!byClass[cInfo.key]) {
-                const convObj = {};
-                CONVERT_COLS.forEach(function (c) { convObj[c.key] = 0; });
-                byClass[cInfo.key] = {
-                    info: cInfo,
-                    hpList: [],
-                    directHours: 0,
-                    conv: convObj
-                };
-            }
-            return byClass[cInfo.key];
-        }
-
-        function pushHpUnique(bucket, hpCode) {
-            const code = String(hpCode || '').trim().toUpperCase();
-            if (!code || code === 'PDF') return;
-            if (bucket.hpList.indexOf(code) < 0) {
-                bucket.hpList.push(code);
-            }
-        }
-
-        ds.directRows.forEach(function (dr) {
-            if (meId && dr.gvId && dr.gvId !== meId) return;
-            const b = ensureClassBucket(dr.className);
-            b.directHours += Number(dr.hours) || 0;
-            pushHpUnique(b, dr.hp);
-        });
-
-        ds.convRows.forEach(function (cr) {
-            const lg = cr.lg || {};
-            if (meId && cr.gvId && cr.gvId !== meId) return;
-            const rawCls = (lg.qdCalc && lg.qdCalc.className) || lg.className || '';
-            const b = ensureClassBucket(rawCls);
-            b.conv[cr.group] = (b.conv[cr.group] || 0) + (Number(cr.hours) || 0);
-            const explicitHp = lg.hp || (lg.qdCalc && lg.qdCalc.hp) || '';
-            if (explicitHp) {
-                extractHpCodesFromText(explicitHp).forEach(function (code) {
-                    pushHpUnique(b, code);
-                });
             }
         });
 
