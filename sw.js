@@ -10,7 +10,7 @@
  */
 'use strict';
 
-const CACHE_NAME = 'khoa-xdd-shell-v5';
+const CACHE_NAME = 'khoa-xdd-shell-v6';
 const NAV_TIMEOUT_MS = 4500;
 
 const CORE_ASSETS = [
