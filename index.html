@@ -3130,10 +3130,12 @@ async function pushToCloud(silent) {
                         renderAll();
                         updateCloudPill('synced', '☁️ Đã đồng bộ');
                         if (!silent) showToast('☁️ Đã tải dữ liệu mới nhất từ Google Sheets!');
-                    } else {
-                        // Sheet mới tinh chưa có dữ liệu -> tự đẩy cấu hình gốc lên làm mốc ban đầu
+                                    } else if (parsed && parsed.ok === true && parsed.empty === true) {
+                        // CHỈ khởi tạo dữ liệu gốc khi Google Sheets xác nhận thật sự trống
                         await pushToCloud(true);
                         if (!silent) showToast('☁️ Đã kết nối Google Sheets mới và khởi tạo dữ liệu chuẩn!');
+                    } else {
+                        throw new Error((parsed && parsed.error) ? parsed.error : 'Phản hồi Google Sheets chưa hợp lệ — đã chặn ghi đè để bảo vệ dữ liệu.');
                     }
                     return true;
                 } catch (err) {
@@ -6152,11 +6154,15 @@ async function pushToCloud(silent) {
             };
         })();
 </script>
-    <script src="addon-lichgiang.js?v=15"></script>
+    <script src="addon-banner.js?v=5"></script>
     <script src="addon-auth.js?v=1"></script>
-    <script src="addon-quydoi.js?v=15"></script>
-    <script src="addon-dashboard.js?v=17"></script>
-      <script src="addon-banner.js?v=5"></script>
+    <script src="addon-lichgiang.js?v=16"></script>
+    <script src="addon-pdf-import.js?v=1"></script>
+    <script src="addon-quydoi.js?v=16"></script>
+    <script src="addon-nckh-nctt.js?v=2"></script>
+    <script src="addon-forms.js?v=7"></script>
+    <script src="addon-thuvien.js?v=2"></script>
+    <script src="addon-dashboard.js?v=18"></script>
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', function () {
@@ -6166,9 +6172,6 @@ async function pushToCloud(silent) {
             });
         }
     </script>
-    <script src="addon-forms.js?v=6"></script>
-    <script src="addon-thuvien.js?v=1"></script>
-    <script src="addon-nckh-nctt.js?v=1"></script>
       <!-- Tinh gọn 6 nhãn chữ Mục NHÂN SỰ (không can thiệp chức năng) -->
     <script>
     (function () {
@@ -6375,7 +6378,6 @@ async function pushToCloud(silent) {
         });
     })();
     </script>
-    <script src="addon-pdf-import.js?v=1"></script>
 </body>
 </html>
  
