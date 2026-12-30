@@ -425,10 +425,6 @@
         } catch (e) {}
         return { name: name, avatar: avatar, logo: bannerLogo || 'logo.png?v=5' };
     }
-            }
-        } catch (e) {}
-        return { name: name, avatar: avatar };
-    }
 
     function buildSplashElement() {
         const profile = readUserProfile();
