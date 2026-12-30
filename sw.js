@@ -1,18 +1,18 @@
 /* =========================================================================
- * SERVICE WORKER (sw.js — v2.1 Smart Offline & Branded Fallback)
+ * SERVICE WORKER (sw.js — v2.2 Strict Offline Screen)
  * Khoa Xây dựng Đảng — Trường Chính trị tỉnh Gia Lai
  * =========================================================================
- * Cập nhật v2.1:
- *  - Tăng tên cache lên 'khoa-xdd-shell-v3' để tự thay thế offline.html cũ.
- *  - Đệm sẵn './LogoXDD.jpg' để màn hình chờ & ngoại tuyến hiện đúng logo
- *    ngay cả khi điện thoại bật Chế độ máy bay.
+ * Cập nhật v2.2:
+ *  - Tăng tên cache lên 'khoa-xdd-shell-v4' để tự thay thế bản cũ ngay.
+ *  - Khi mất mạng (offline), CHỈ hiển thị màn hình chờ offline.html
+ *    (không mở dữ liệu cũ để làm việc tránh sai lệch/xung đột).
  *  - Luôn ưu tiên bản mới từ GitHub (Network-First) & KHÔNG đệm Google Sheets.
  * =========================================================================
  */
 'use strict';
 
-const CACHE_NAME = 'khoa-xdd-shell-v3';
-const NAV_TIMEOUT_MS = 6000;
+const CACHE_NAME = 'khoa-xdd-shell-v4';
+const NAV_TIMEOUT_MS = 5000;
 
 const CORE_ASSETS = [
     './offline.html',
@@ -107,17 +107,18 @@ self.addEventListener('fetch', function (event) {
                             if (cached) return cached;
                             return caches.match('./index.html');
                         })
-                        .then(function (cachedIndex) {
-                            if (cachedIndex) return cachedIndex;
-                            return caches.match('./offline.html');
-                        })
-                        .then(function (fallback) {
-                            if (fallback) return fallback;
-                            return new Response(
-                                '<!DOCTYPE html><html lang="vi"><meta charset="utf-8"><title>Ngoại tuyến</title><body style="font-family:sans-serif;text-align:center;padding:40px;background:#26040C;color:#fff;"><h2>Không có kết nối mạng</h2><p>Thầy/ Cô cần hỗ trợ kỹ thuật liên hệ Zalo Nguyễn Đình Cơ.</p></body></html>',
-                                { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
-                            );
-                        });
+    // 1. Điều hướng mở trang chính: khi mất mạng -> CHỈ trả về offline.html
+    if (req.mode === 'navigate') {
+        event.respondWith(
+            fetchWithTimeout(req, NAV_TIMEOUT_MS)
+                .catch(function () {
+                    return caches.match('./offline.html').then(function (fallback) {
+                        if (fallback) return fallback;
+                        return new Response(
+                            '<!DOCTYPE html><html lang="vi"><meta charset="utf-8"><title>Ngoại tuyến</title><body style="font-family:sans-serif;text-align:center;padding:40px;background:#26040C;color:#fff;"><h2>Không có kết nối mạng</h2><p>Thầy/ Cô cần hỗ trợ kỹ thuật liên hệ Zalo Nguyễn Đình Cơ.</p></body></html>',
+                            { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
+                        );
+                    });
                 })
         );
         return;
