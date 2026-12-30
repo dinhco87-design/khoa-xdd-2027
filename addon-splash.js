@@ -10,13 +10,17 @@
  *  - Kéo nhẹ thời gian chờ tối thiểu (MIN_SHOW_MS = 2350ms, tối đa 3600ms)
  *    để dòng chữ "Chúc các đồng chí làm việc vui vẻ!" chạy trọn hiệu ứng
  *    hiện dần + lướt ánh sáng vàng kim (shimmer) thật đẹp mắt trước khi vào App.
+ *  - (v2.2) Khôi phục tự xóa nền trắng CHỈ KHI rơi về ảnh dự phòng LogoXDD.jpg
+ *    (bảo toàn 100% ảnh logo.png?v=5 đã xóa nền chuẩn của Khoa).
+ *  - (v2.3) Ưu tiên dùng CHUNG đúng ảnh logo của Banner chính (#brand-logo-box img
+ *    hoặc state.logoUrl lưu cục bộ trong localStorage).
  *  - Kiểm tra nhanh qua Console: kxPreviewSplash() | kxGetSplashVersion().
  * =========================================================================
  */
 (function () {
     'use strict';
 
-    const VERSION_TAG = '2.1';
+    const VERSION_TAG = '2.3';
     const SPLASH_ID = 'kx-splash-overlay';
     const NETBAR_ID = 'kx-net-status-bar';
     const STYLE_ID = 'addon-splash-css';
@@ -401,16 +405,26 @@
     function readUserProfile() {
         let name = '';
         let avatar = '';
+        let bannerLogo = '';
         try {
             const uid = localStorage.getItem('KHOA_XDD_LOCAL_USER_ID_V1') || '';
             avatar = localStorage.getItem(AVATAR_STORAGE_PREFIX + (uid || 'DEFAULT')) || '';
             const rawState = localStorage.getItem('KHOA_XDD_GIALAI_2027_OFFICIAL_V1') || '';
-            if (uid && rawState) {
+            if (rawState) {
                 const parsed = JSON.parse(rawState);
-                if (parsed && Array.isArray(parsed.lecturers)) {
+                if (parsed && parsed.logoUrl) bannerLogo = parsed.logoUrl;
+                if (uid && parsed && Array.isArray(parsed.lecturers)) {
                     const hit = parsed.lecturers.find(function (l) { return l && l.id === uid; });
                     if (hit && hit.name) name = hit.name;
                 }
+            }
+            const bannerImg = document.querySelector('#brand-logo-box img');
+            if (bannerImg && (bannerImg.currentSrc || bannerImg.getAttribute('src'))) {
+                bannerLogo = bannerImg.currentSrc || bannerImg.getAttribute('src');
+            }
+        } catch (e) {}
+        return { name: name, avatar: avatar, logo: bannerLogo || 'logo.png?v=5' };
+    }
             }
         } catch (e) {}
         return { name: name, avatar: avatar };
@@ -442,8 +456,7 @@
                 '</svg>' +
                 '<div class="kx-sp-topbar">' +
                     '<div class="kx-sp-logo">' +
-                        '<img src="logo.png?v=5" alt="Logo Khoa Xây dựng Đảng" ' +
-                        'onerror="if(!this.dataset.fb){this.dataset.fb=\'1\';this.src=\'LogoXDD.jpg\';}">' +
+                        '<img id="kx-sp-logo-img" src="' + profile.logo + '" alt="Logo Khoa Xây dựng Đảng">' +
                     '</div>' +
                     '<div class="kx-sp-pill"><span class="kx-sp-dot"></span><span>Đang mở ứng dụng</span></div>' +
                 '</div>' +
@@ -463,6 +476,51 @@
                 '</div>' +
                 '<div class="kx-sp-foot">Thầy/ Cô cần hỗ trợ kỹ thuật liên hệ <strong>Zalo Nguyễn Đình Cơ</strong></div>' +
             '</main>';
+
+        // Giữ nguyên bản logo.png?v=5; chỉ tự lọc nền trắng ngoài NẾU rơi về ảnh dự phòng LogoXDD.jpg
+        const logoImg = el.querySelector('#kx-sp-logo-img');
+        if (logoImg) {
+            logoImg.addEventListener('error', function onErr() {
+                if (logoImg.dataset.fb) return;
+                logoImg.dataset.fb = '1';
+                logoImg.addEventListener('load', function onFbLoad() {
+                    try {
+                        const w = logoImg.naturalWidth, h = logoImg.naturalHeight;
+                        if (!w || !h) return;
+                        const cv = document.createElement('canvas');
+                        cv.width = w; cv.height = h;
+                        const ctx = cv.getContext('2d');
+                        ctx.drawImage(logoImg, 0, 0);
+                        const imgData = ctx.getImageData(0, 0, w, h);
+                        const d = imgData.data;
+                        const isWhite = function (i) {
+                            const o = i * 4;
+                            return d[o + 3] > 120 && d[o] >= 236 && d[o + 1] >= 236 && d[o + 2] >= 236;
+                        };
+                        const visited = new Uint8Array(w * h);
+                        const q = [];
+                        const push = function (x, y) {
+                            if (x < 0 || x >= w || y < 0 || y >= h) return;
+                            const idx = y * w + x;
+                            if (visited[idx] || !isWhite(idx)) return;
+                            visited[idx] = 1; q.push(idx);
+                        };
+                        for (let x = 0; x < w; x++) { push(x, 0); push(x, h - 1); }
+                        for (let y = 0; y < h; y++) { push(0, y); push(w - 1, y); }
+                        for (let head = 0; head < q.length; head++) {
+                            const idx = q[head];
+                            d[idx * 4 + 3] = 0;
+                            const x = idx % w, y = (idx - x) / w;
+                            push(x + 1, y); push(x - 1, y); push(x, y + 1); push(x, y - 1);
+                        }
+                        ctx.putImageData(imgData, 0, 0);
+                        logoImg.src = cv.toDataURL('image/png');
+                    } catch (e) {}
+                }, { once: true });
+                logoImg.src = 'LogoXDD.jpg';
+            }, { once: true });
+        }
+
         return el;
     }
 
