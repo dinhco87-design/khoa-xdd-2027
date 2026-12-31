@@ -35,7 +35,7 @@
 (function () {
     'use strict';
 
-    const VERSION_TAG = '1.1';
+    const VERSION_TAG = '1.2';
     const STYLE_ID = 'addon-thuvien-css';
     const VIEWER_ID = 'tv-viewer-overlay';
     const PDFJS_CDN_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
@@ -55,6 +55,9 @@
     // Trạng thái tải thư viện ngoài theo nhu cầu
     let pdfJsPromise = null;
     let mammothPromise = null;
+    // Ghi nhớ các luồng đã bấm "Xóa tệp" trong hộp thoại hiện tại
+    const pendingClearKinds = { ga: false, slide: false };
+    let currentModalAssignKey = '';
 
     // Trạng thái trình xem tài liệu đang mở
     const viewerState = {
@@ -474,18 +477,33 @@
                 border-color: #FCD34D;
                 color: #92400E;
             }
-
-            /* =====================================================
-               GIAO DIỆN ĐIỆN THOẠI (<= 768px):
-               - 3 ô lọc nằm trọn 1 hàng
-               - Từng bài giảng biến thành thẻ gọn, KHÔNG cuộn ngang
-               ===================================================== */
-            @media (max-width: 768px) {
-                #tab-lectures .section-head {
-                    flex-direction: column;
-                    align-items: stretch;
-                    gap: 8px;
-                }
+            .tv-del-file-btn {
+                display: inline-flex;
+                align-items: center;
+                gap: 4px;
+                margin-left: 8px;
+                padding: 3px 8px;
+                border-radius: 6px;
+                border: 1px solid #FCA5A5;
+                background: #FEF2F2;
+                color: #991B1B;
+                font-size: 11px;
+                font-weight: 700;
+                cursor: pointer;
+                vertical-align: middle;
+                transition: background 0.14s ease, border-color 0.14s ease;
+            }
+            .tv-del-file-btn:hover {
+                background: #FEE2E2;
+                border-color: #DC2626;
+            }
+            .tv-cleared-tag {
+                display: inline-block;
+                color: #991B1B;
+                font-size: 11.5px;
+                font-weight: 700;
+                font-style: italic;
+            }
                 #tab-lectures .section-title {
                     font-size: 16px;
                 }
@@ -1061,411 +1079,104 @@
     }
 
     // =========================================================================
-    // 3. CẬP NHẬT NHÃN, TIÊU ĐỀ, 3 LỌC 1 HÀNG & DỮ LIỆU XEM TRỰC TIẾP
+    // 4. NHẮC NHẸ & ƯU TIÊN ĐỊNH DẠNG .PDF KHI TẢI LÊN SLIDE + NÚT XÓA TỆP
     // =========================================================================
-    function patchStaticTextsAndHeaders() {
-        const tab = document.getElementById('tab-lectures');
-        if (!tab) return;
-
-        // 1. Đổi tiêu đề chính
-        const mainTitle = tab.querySelector('.section-head .section-title');
-        const targetMain = 'THƯ VIỆN CÁ NHÂN (Giáo án, Slide)';
-        if (mainTitle && mainTitle.textContent.trim() !== targetMain) {
-            mainTitle.textContent = targetMain;
+    function findModalSaveAssignKey(bodyEl) {
+        if (!bodyEl) return '';
+        const saveBtn = bodyEl.querySelector('button[onclick*="saveAssignedLecture"], button[onclick*="saveLecture"]');
+        if (saveBtn) {
+            const m = String(saveBtn.getAttribute('onclick') || '').match(/\(\s*['"]([^'"]+)['"]/);
+            if (m) return m[1];
         }
-
-        // 2. Ẩn dòng phụ đề
-        const sub = document.getElementById('lec-sub');
-        if (sub && sub.style.display !== 'none') {
-            sub.style.display = 'none';
-        }
-
-        // Làm gọn chữ phụ ở các ô KPI cho đồng bộ (không đổi id hay số liệu)
-        tab.querySelectorAll('.kpi-cell').forEach(function (cell) {
-            const lbl = cell.querySelector('.kpi-label');
-            const meta = cell.querySelector('.kpi-meta');
-            if (lbl && lbl.textContent.trim() === 'Thiếu Slide trình bày') {
-                lbl.textContent = 'Thiếu Slide';
-            }
-            if (meta && /2 luồng bắt buộc/i.test(meta.textContent || '')) {
-                meta.textContent = 'Hoàn thiện Giáo án & Slide';
-            }
-        });
-
-        // 3. Đổi tiêu đề bảng 1
-        const assignedBody = document.getElementById('lectures-assigned-body');
-        if (assignedBody) {
-            const panel1 = assignedBody.closest('.panel');
-            if (panel1) {
-                const pTitle = panel1.querySelector('.panel-title');
-                const targetP1 = 'DANH MỤC BÀI GIẢNG ĐƯỢC PHÂN CÔNG';
-                if (pTitle && pTitle.textContent.trim() !== targetP1) {
-                    pTitle.textContent = targetP1;
-                }
-            }
-            const tbl1 = assignedBody.closest('table');
-            if (tbl1) {
-                tbl1.classList.add('tv-compact-table');
-                const ths = tbl1.querySelectorAll('thead th');
-                const map1 = ['hp', 'title', 'ga', 'slide', 'status', 'action'];
-                ths.forEach(function (th, idx) {
-                    if (map1[idx]) th.setAttribute('data-tv-col', map1[idx]);
-                    if (idx === 1 && th.textContent.trim() !== 'Tên Bài giảng') {
-                        th.textContent = 'Tên Bài giảng';
-                    } else if (idx === 2 && th.textContent.trim() !== 'Giáo án') {
-                        th.textContent = 'Giáo án';
-                    } else if (idx === 3 && th.textContent.trim() !== 'Slide') {
-                        th.textContent = 'Slide';
-                    }
-                });
-            }
-        }
-
-        // 6b. Gọn tiêu đề bảng 2 (Tài liệu ngoài phân công)
-        const extraBody = document.getElementById('lectures-table-body');
-        if (extraBody) {
-            const tbl2 = extraBody.closest('table');
-            if (tbl2) {
-                tbl2.classList.add('tv-compact-table');
-                const ths = tbl2.querySelectorAll('thead th');
-                const map2 = ['hp', 'title', 'ga', 'slide', 'status', 'action'];
-                ths.forEach(function (th, idx) {
-                    if (map2[idx]) th.setAttribute('data-tv-col', map2[idx]);
-                    if (idx === 1 && th.textContent.trim() !== 'Tên bài giảng / Tài liệu') {
-                        th.textContent = 'Tên bài giảng / Tài liệu';
-                    } else if (idx === 2 && th.textContent.trim() !== 'Giáo án') {
-                        th.textContent = 'Giáo án';
-                    } else if (idx === 3 && th.textContent.trim() !== 'Slide') {
-                        th.textContent = 'Slide';
-                    }
-                });
-            }
-        }
-
-        // 4. Đổi "Tất cả vai trò (ĐG1/ĐG2/DP)" -> "Tất cả vai trò"
-        const roleSel = document.getElementById('lec-filter-role');
-        if (roleSel) {
-            const optAll = roleSel.querySelector('option[value="ALL"]');
-            if (optAll && optAll.textContent.trim() !== 'Tất cả vai trò') {
-                optAll.textContent = 'Tất cả vai trò';
-            }
-        }
-
-        // 5. Gắn class cho thanh chứa 3 ô lọc để nén nằm gọn trên 1 hàng ở điện thoại
-        const hpSel = document.getElementById('lec-filter-hp');
-        if (hpSel && hpSel.parentNode) {
-            hpSel.parentNode.classList.add('tv-filter-row');
-        }
+        return '';
     }
 
-    function getLecturesListFromState() {
+    function clearUploadedFileInModal(kind, spanEl, inpEl, saveKey) {
+        pendingClearKinds[kind] = true;
+        if (inpEl) {
+            try { inpEl.value = ''; } catch (e) {}
+        }
+
+        // Xóa ngay trong state.assignedLectures / state.extraLectures nếu có khóa
         const APP = getApp();
-        if (!APP || typeof APP.getState !== 'function') return [];
-        const st = APP.getState();
-        if (!st) return [];
-        const out = [];
-        // Đọc đúng cả assignedLectures (bài phân công) & extraLectures (tài liệu bổ sung) của index.html
-        if (st.assignedLectures && typeof st.assignedLectures === 'object') {
-            Object.keys(st.assignedLectures).forEach(function (k) {
-                const rec = st.assignedLectures[k];
-                if (rec && typeof rec === 'object') {
-                    out.push(Object.assign({ assignKey: k, id: k }, rec));
+        const st = APP && typeof APP.getState === 'function' ? APP.getState() : null;
+        if (st && saveKey) {
+            const rec = (st.assignedLectures && st.assignedLectures[saveKey])
+                || (Array.isArray(st.extraLectures) && st.extraLectures.find(function (x) { return x && x.id === saveKey; }))
+                || null;
+            if (rec) {
+                if (kind === 'ga') {
+                    rec.gaData = '';
+                    rec.gaFileData = '';
+                    rec.gaName = '';
+                    rec.gaFileName = '';
+                } else {
+                    rec.slideData = '';
+                    rec.slideFileData = '';
+                    rec.slideName = '';
+                    rec.slideFileName = '';
                 }
-            });
-        }
-        if (Array.isArray(st.extraLectures)) {
-            st.extraLectures.forEach(function (rec) {
-                if (rec && typeof rec === 'object') out.push(rec);
-            });
-        }
-        if (Array.isArray(st.lectures)) {
-            st.lectures.forEach(function (rec) {
-                if (rec && typeof rec === 'object') out.push(rec);
-            });
-        } else if (st.lectures && typeof st.lectures === 'object') {
-            Object.values(st.lectures).forEach(function (rec) {
-                if (rec && typeof rec === 'object') out.push(rec);
-            });
-        }
-        return out;
-    }
-
-    function getCurrentViewedGvId() {
-        const sel = document.getElementById('lec-filter-gv');
-        if (sel && sel.style.display !== 'none' && sel.value) {
-            return sel.value;
-        }
-        const APP = getApp();
-        const u = APP && typeof APP.getCurrentUser === 'function' ? APP.getCurrentUser() : null;
-        return u ? u.id : '';
-    }
-
-    function pickFileFromRecord(rec, kind) {
-        if (!rec || typeof rec !== 'object') return null;
-
-        if (kind === 'ga') {
-            const url = safeUrl(rec.gaUrl || rec.gaLink || rec.lessonPlanUrl || rec.planUrl || (typeof rec.ga === 'string' ? rec.ga : '') || '');
-            const data = safeUrl(rec.gaData || rec.gaFileData || rec.lessonPlanData || rec.planData || '');
-            const name = rec.gaName || rec.gaFileName || rec.lessonPlanName || rec.planName || '';
-            const chosen = data || url;
-            return chosen ? { url: chosen, filename: name, isData: !!data && chosen === data } : null;
-        }
-
-        const url = safeUrl(rec.slideUrl || rec.slideLink || rec.slidesUrl || rec.pdfUrl || (typeof rec.slide === 'string' ? rec.slide : '') || '');
-        const data = safeUrl(rec.slideData || rec.slideFileData || rec.slidesData || rec.pdfData || '');
-        const name = rec.slideName || rec.slideFileName || rec.slidesName || rec.pdfName || '';
-        const chosen = data || url;
-        return chosen ? { url: chosen, filename: name, isData: !!data && chosen === data } : null;
-    }
-
-    function resolveRowRecord(tr) {
-        const lectures = getLecturesListFromState();
-        if (!tr || !lectures.length) return null;
-
-        // Ưu tiên khớp chính xác theo key/ID trong onclick của các nút downloadLecFile / openAssignedLectureModal / deleteExtraLecture
-        const html = tr.innerHTML || '';
-        const fnKeyMatch = html.match(/(?:downloadLecFile|openAssignedLectureModal|deleteExtraLecture)\(\s*['"]([^'"]+)['"]/);
-        if (fnKeyMatch) {
-            const kTarget = fnKeyMatch[1];
-            const exactByFn = lectures.find(function (l) {
-                return l && (l.assignKey === kTarget || l.id === kTarget || l.key === kTarget);
-            });
-            if (exactByFn) return exactByFn;
-        }
-
-        const idMatches = html.match(/['"]((?:LEC|DOC|TL|ASS|EX_)[A-Za-z0-9_-]+)['"]/g) || [];
-        for (let i = 0; i < idMatches.length; i++) {
-            const candidateId = idMatches[i].slice(1, -1);
-            const exact = lectures.find(function (l) {
-                return l && (l.id === candidateId || l.assignKey === candidateId || l.key === candidateId);
-            });
-            if (exact) return exact;
-        }
-
-        // Khớp dự phòng theo học phần + tiêu đề bài giảng + mã GV đang xem
-        const hpTxt = normalizeText((tr.cells[0] && tr.cells[0].textContent) || '').toUpperCase();
-        const titleRaw = (tr.cells[1] && tr.cells[1].textContent) || '';
-        const titleNorm = normalizeText(titleRaw);
-        const gvId = getCurrentViewedGvId();
-
-        const candidates = lectures.filter(function (l) {
-            if (!l) return false;
-            if (gvId && gvId !== 'ALL' && l.gvId && l.gvId !== gvId) return false;
-            const lHp = normalizeText(l.hp || '').toUpperCase();
-            if (hpTxt && lHp && hpTxt.indexOf(lHp) < 0 && lHp.indexOf(hpTxt) < 0) return false;
-            const lTitle = normalizeText(l.title || l.lesson || l.name || '');
-            if (!lTitle) return false;
-            return titleNorm.indexOf(lTitle) >= 0 || lTitle.indexOf(titleNorm.slice(0, 26)) >= 0;
-        });
-
-        return candidates.length === 1 ? candidates[0] : null;
-    }
-
-    function extractRowDisplayTitle(tr, kind) {
-        if (!tr || !tr.cells || !tr.cells[1]) {
-            return kind === 'slide' ? 'Slide bài giảng' : 'Giáo án bài giảng';
-        }
-        const hp = ((tr.cells[0] && tr.cells[0].textContent) || '').replace(/\s+/g, ' ').trim();
-        const titleCell = tr.cells[1];
-        const strongEl = titleCell.querySelector('strong, b');
-        const mainText = (strongEl ? strongEl.textContent : titleCell.textContent) || '';
-        const cleanTitle = mainText.replace(/\s+/g, ' ').trim();
-        return hp ? (hp + ' — ' + cleanTitle) : cleanTitle;
-    }
-
-    function isActionButtonNotView(el) {
-        const oc = String(el.getAttribute('onclick') || '');
-        const txt = normalizeText(el.textContent || '');
-        const tt = normalizeText(el.getAttribute('title') || '');
-        if (/delete|remove|edit|openlecturemodal|openassigned|update|upload|save|bổ sung|xóa|sửa|cập nhật|thêm/i.test(oc)) {
-            return true;
-        }
-        if (/^(xóa|sửa|bổ sung|cập nhật|thêm|tải lên|upload|\+)/i.test(txt)) {
-            return true;
-        }
-        if (/xóa|chỉnh sửa|bổ sung|cập nhật/i.test(tt)) {
-            return true;
-        }
-        return false;
-    }
-
-    function makeChipLabel(kind, isPdf, rawText, filename) {
-        const cleanRaw = String(rawText || '').replace(/[🔗📎👁️👁📄📊]+/g, '').replace(/\s+/g, ' ').trim();
-        if (cleanRaw && cleanRaw.length >= 2 && cleanRaw.length <= 24 && !/^(https?:|data:)/i.test(cleanRaw)) {
-            if (/^mở link$|^xem link$|^link$/i.test(cleanRaw)) {
-                return kind === 'slide' ? 'Xem Slide' : 'Xem Giáo án';
-            }
-            if (/^tải về$|^download$|^xem tệp$|^xem$/i.test(cleanRaw)) {
-                return kind === 'slide' ? (isPdf ? 'Xem Slide' : 'Xem tệp') : 'Xem Giáo án';
-            }
-            return cleanRaw;
-        }
-        if (filename && String(filename).trim()) {
-            const fn = String(filename).trim();
-            return fn.length > 20 ? (fn.slice(0, 18) + '…') : fn;
-        }
-        return kind === 'slide' ? (isPdf ? 'Xem Slide' : 'Xem tệp') : 'Xem Giáo án';
-    }
-
-    function enhanceFileCell(td, tr, kind) {
-        if (!td) return;
-        const docTitle = extractRowDisplayTitle(tr, kind);
-        const rec = resolveRowRecord(tr);
-        const recFile = pickFileFromRecord(rec, kind);
-        const isSlide = kind === 'slide';
-
-        // 1. Nâng cấp các thẻ <a> có sẵn trong ô
-        let foundAnyPreview = false;
-        Array.from(td.querySelectorAll('a[href]')).forEach(function (a) {
-            if (isActionButtonNotView(a)) return;
-            const rawHref = a.getAttribute('href') || '';
-            const href = safeUrl(rawHref);
-            if (!href) return;
-
-            foundAnyPreview = true;
-            const fileName = a.getAttribute('download') || a.getAttribute('data-tv-name') || (recFile && recFile.filename) || '';
-            const isPdf = isPdfResource(href, fileName, '') || (isSlide && !!extractGoogleDriveInfo(href));
-
-            a.classList.add('tv-view-chip', isSlide ? 'is-slide' : 'is-ga');
-            a.setAttribute('data-tv-preview', '1');
-            a.setAttribute('data-tv-kind', kind);
-            a.setAttribute('data-tv-url', href);
-            a.setAttribute('data-tv-name', fileName);
-            a.setAttribute('data-tv-title', docTitle);
-            a.setAttribute('title', isSlide ? 'Bấm để xem trực tiếp Slide trên giao diện' : 'Bấm để xem trực tiếp Giáo án trên giao diện');
-
-            if (a.getAttribute('data-tv-labeled') !== '1') {
-                const lbl = makeChipLabel(kind, isPdf, a.textContent, fileName);
-                a.innerHTML =
-                    '<span aria-hidden="true">👁</span>' +
-                    '<span class="tv-chip-txt">' + esc(lbl) + '</span>' +
-                    (isPdf ? '<span class="tv-pdf-tag">PDF</span>' : '');
-                a.setAttribute('data-tv-labeled', '1');
-            }
-        });
-
-        // 2. Nâng cấp nút xem tệp sẵn có (nếu index.html render <button> thay vì <a>)
-        Array.from(td.querySelectorAll('button')).forEach(function (btn) {
-            if (btn.classList.contains('tv-injected-chip')) {
-                foundAnyPreview = true;
-                return;
-            }
-            if (isActionButtonNotView(btn)) return;
-
-            const oc = String(btn.getAttribute('onclick') || '');
-            const looksLikeView = /view|preview|openfile|opendata|openproof|download/i.test(oc)
-                || /xem|pdf|giáo án|slide|tệp|file/i.test(btn.textContent || '');
-
-            if (looksLikeView && recFile) {
-                foundAnyPreview = true;
-                const isPdf = isPdfResource(recFile.url, recFile.filename, '') || (isSlide && !!extractGoogleDriveInfo(recFile.url));
-                btn.classList.add('tv-view-chip', isSlide ? 'is-slide' : 'is-ga');
-                btn.setAttribute('data-tv-preview', '1');
-                btn.setAttribute('data-tv-kind', kind);
-                btn.setAttribute('data-tv-url', recFile.url);
-                btn.setAttribute('data-tv-name', recFile.filename || '');
-                btn.setAttribute('data-tv-title', docTitle);
-                if (btn.getAttribute('data-tv-labeled') !== '1') {
-                    const lbl = makeChipLabel(kind, isPdf, btn.textContent, recFile.filename);
-                    btn.innerHTML =
-                        '<span aria-hidden="true">👁</span>' +
-                        '<span class="tv-chip-txt">' + esc(lbl) + '</span>' +
-                        (isPdf ? '<span class="tv-pdf-tag">PDF</span>' : '');
-                    btn.setAttribute('data-tv-labeled', '1');
-                }
-            }
-        });
-
-        // 3. Nếu ô chưa có nút/link xem nào nhưng state.lectures có sẵn URL/file thì tự thêm nút Xem
-        if (!foundAnyPreview && recFile && !td.querySelector('.tv-injected-chip')) {
-            const isPdf = isPdfResource(recFile.url, recFile.filename, '') || (isSlide && !!extractGoogleDriveInfo(recFile.url));
-            const lbl = makeChipLabel(kind, isPdf, '', recFile.filename);
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'tv-view-chip tv-injected-chip ' + (isSlide ? 'is-slide' : 'is-ga');
-            btn.setAttribute('data-tv-preview', '1');
-            btn.setAttribute('data-tv-kind', kind);
-            btn.setAttribute('data-tv-url', recFile.url);
-            btn.setAttribute('data-tv-name', recFile.filename || '');
-            btn.setAttribute('data-tv-title', docTitle);
-            btn.title = isSlide ? 'Bấm để xem trực tiếp Slide' : 'Bấm để xem trực tiếp Giáo án';
-            btn.innerHTML =
-                '<span aria-hidden="true">👁</span>' +
-                '<span class="tv-chip-txt">' + esc(lbl) + '</span>' +
-                (isPdf ? '<span class="tv-pdf-tag">PDF</span>' : '');
-            td.innerHTML = '';
-            td.appendChild(btn);
-            foundAnyPreview = true;
-        }
-
-        // 4. Làm gọn ô trống ("Chưa có" / "Thiếu" / "—")
-        if (!foundAnyPreview && !td.querySelector('.tv-missing-pill') && !td.querySelector('a, button')) {
-            const raw = normalizeText(td.textContent || '');
-            if (!raw || raw === '—' || raw === '-' || /chưa có|chưa nộp|thiếu|trống/i.test(raw)) {
-                td.innerHTML = '<span class="tv-missing-pill">' + (isSlide ? 'Chưa có PDF' : 'Chưa có') + '</span>';
+                if (typeof APP.saveState === 'function') APP.saveState();
             }
         }
+
+        if (spanEl) {
+            spanEl.innerHTML = '<span class="tv-cleared-tag">Đã gỡ tệp — bấm "Lưu 2 luồng học liệu" để cập nhật.</span>';
+        }
+        toastSafe(kind === 'ga' ? 'Đã xóa tệp Giáo án đã tải lên.' : 'Đã xóa tệp Slide đã tải lên.');
     }
 
-    function enhanceLectureTbody(tbodyId) {
-        const tbody = document.getElementById(tbodyId);
-        if (!tbody) return;
-        const map = ['hp', 'title', 'ga', 'slide', 'status', 'action'];
+    function attachDeleteButtonsToModal(bodyEl) {
+        if (!bodyEl) return;
+        const saveKey = findModalSaveAssignKey(bodyEl);
+        if (saveKey && saveKey !== currentModalAssignKey) {
+            currentModalAssignKey = saveKey;
+            pendingClearKinds.ga = false;
+            pendingClearKinds.slide = false;
+        }
 
-        Array.from(tbody.rows).forEach(function (tr) {
-            if (!tr.cells || !tr.cells.length) return;
-            // Dòng thông báo trống (colspan)
-            if (tr.cells.length === 1 && (tr.cells[0].colSpan || 1) >= 4) {
-                tr.classList.add('tv-empty-row');
-                return;
-            }
-            tr.classList.remove('tv-empty-row');
+        const fileInputs = Array.from(bodyEl.querySelectorAll('input[type="file"]'));
+        fileInputs.forEach(function (inp) {
+            const box = inp.closest('.proof-upload-box, .field, div');
+            if (!box) return;
+            const ctxText = [
+                inp.id || '',
+                inp.name || '',
+                box.textContent || ''
+            ].join(' ');
+            const isSlide = /slide/i.test(ctxText);
+            const isGa = /giáo án|ga\b/i.test(ctxText) && !isSlide;
+            const kind = isSlide ? 'slide' : (isGa ? 'ga' : '');
+            if (!kind) return;
 
-            Array.from(tr.cells).forEach(function (td, idx) {
-                if (map[idx]) td.setAttribute('data-tv-col', map[idx]);
+            // Tìm thẻ span/div hiển thị tên tệp cạnh nút chọn tệp (VD: "Bài 7...docx")
+            const candidates = Array.from(box.querySelectorAll('span, div, small')).filter(function (el) {
+                if (el.querySelector('input, button, label')) return false;
+                if (el.classList.contains('tv-slide-pdf-hint') || el.closest('.tv-slide-pdf-hint')) return false;
+                const txt = (el.textContent || '').trim();
+                if (!txt) return false;
+                if (/^(hoặc tải tệp|chưa có tệp|đã gỡ tệp)/i.test(txt)) return false;
+                return txt.length >= 4;
             });
 
-            // Làm gọn nhãn trạng thái ("Đủ 2 luồng" -> "Đã đủ", "Thiếu 2 luồng" -> "Chưa có")
-            const statusCell = tr.cells[4];
-            if (statusCell) {
-                statusCell.querySelectorAll('.badge').forEach(function (b) {
-                    const txt = (b.textContent || '').trim();
-                    if (/đủ\s*2\s*luồng/i.test(txt)) b.textContent = '✓ Đã đủ';
-                    else if (/thiếu\s*2\s*luồng/i.test(txt)) b.textContent = 'Chưa có';
-                });
-            }
+            const fileSpan = candidates[0] || null;
+            if (!fileSpan) return;
+            if (fileSpan.querySelector('.tv-del-file-btn')) return;
 
-            enhanceFileCell(tr.cells[2], tr, 'ga');
-            enhanceFileCell(tr.cells[3], tr, 'slide');
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'tv-del-file-btn';
+            delBtn.title = 'Xóa tệp đã tải lên này khỏi bài giảng';
+            delBtn.innerHTML = '🗑️ Xóa tệp';
+            delBtn.addEventListener('click', function (ev) {
+                ev.preventDefault();
+                ev.stopPropagation();
+                clearUploadedFileInModal(kind, fileSpan, inp, saveKey || currentModalAssignKey);
+            });
+            fileSpan.appendChild(delBtn);
         });
     }
 
-    function enhanceLibraryAll() {
-        if (isEnhancing) return;
-        const tab = document.getElementById('tab-lectures');
-        if (!tab) return;
-
-        isEnhancing = true;
-        try {
-            ensureStyles();
-            patchStaticTextsAndHeaders();
-            enhanceLectureTbody('lectures-assigned-body');
-            enhanceLectureTbody('lectures-table-body');
-        } catch (err) {
-            console.warn('[addon-thuvien.js] Lỗi cập nhật giao diện Thư viện:', err);
-        } finally {
-            isEnhancing = false;
-        }
-    }
-
-    function scheduleEnhance(delay) {
-        clearTimeout(enhanceTimer);
-        enhanceTimer = setTimeout(enhanceLibraryAll, delay !== undefined ? delay : 35);
-    }
-
-    // =========================================================================
-    // 4. NHẮC NHẸ & ƯU TIÊN ĐỊNH DẠNG .PDF KHI TẢI LÊN SLIDE TRONG HỘP THOẠI
-    // =========================================================================
     function enhanceLectureModalIfOpen() {
         const modal = document.getElementById('app-modal');
         if (!modal || !modal.classList.contains('open')) return;
@@ -1477,6 +1188,9 @@
         const looksLikeLectureModal = /(giáo án|slide|bài giảng|tài liệu|thư viện)/i.test(mTitle)
             || /(giáo án|slide)/i.test(bodyEl.textContent || '');
         if (!looksLikeLectureModal) return;
+
+        // Tự gắn nút "🗑️ Xóa tệp" cạnh tên tệp đã tải lên (cả Giáo án & Slide)
+        attachDeleteButtonsToModal(bodyEl);
 
         bodyEl.querySelectorAll('input[type="file"]').forEach(function (inp) {
             if (inp.getAttribute('data-tv-pdf-bound') === '1') return;
