@@ -1236,6 +1236,55 @@
                 background-position: right 6px center !important;
                 background-size: 9px 6px !important;
             }
+        /* =========================================================
+           ĐỔI MŨI TÊN TAM GIÁC ĐỎ ĐÔ CHO 3 Ô LỌC LỊCH GIẢNG &
+           NGÓN TAY CHUYỂN ĐỘNG TRỎ VÀO Ô "DANH SÁCH LỊCH LỚP"
+           ========================================================= */
+        #sched-repo-filters .select {
+            -webkit-appearance: none !important;
+            -moz-appearance: none !important;
+            appearance: none !important;
+            padding-right: 22px !important;
+            background-color: #FFFFFF !important;
+            background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 6 5-6z' fill='%238B1A1A'/%3E%3C/svg%3E") !important;
+            background-repeat: no-repeat !important;
+            background-position: right 7px center !important;
+            background-size: 9px 6px !important;
+        }
+        #sched-repo-filters .select::-ms-expand {
+            display: none;
+        }
+
+        /* Hiệu ứng ngón tay trỏ nhấp nhả vào ô "Danh sách Lịch lớp" */
+        @keyframes schedFingerNudge {
+            0%, 100% { transform: translateX(0); }
+            50%      { transform: translateX(5px); }
+        }
+        #sched-view-select-wrap label {
+            display: inline-flex !important;
+            align-items: center !important;
+            gap: 4px !important;
+        }
+        #sched-view-select-wrap label::after {
+            content: "👉";
+            display: inline-block;
+            font-size: 14px;
+            line-height: 1;
+            margin-left: 2px;
+            animation: schedFingerNudge 1.1s ease-in-out infinite;
+        }
+        #sched-view-select {
+            -webkit-appearance: none !important;
+            -moz-appearance: none !important;
+            appearance: none !important;
+            background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 6 5-6z' fill='%238B1A1A'/%3E%3C/svg%3E") !important;
+            background-repeat: no-repeat !important;
+            background-position: right 8px center !important;
+            background-size: 9px 6px !important;
+        }
+        #sched-view-select::-ms-expand {
+            display: none;
+        }
             #tab-lectures .panel-head .toolbar .select::-ms-expand {
                 display: none;
             }
