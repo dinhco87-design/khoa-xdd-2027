@@ -32,8 +32,9 @@
 (function () {
     'use strict';
 
-    const VERSION_TAG = '1.1';
+    const VERSION_TAG = '1.3';
     const STYLE_ID = 'addon-sync-core-css';
+    const PHONE_OVERRIDE_KEY = 'KHOA_XDD_PHONE_OVERRIDES_V1';
     const ADJUNCT_IDS = new Set(['GV14', 'GV15', 'GV16']);
 
     let isInitialized = false;
@@ -534,6 +535,24 @@
             .sc-dgtg-miss { color: #991B1B; font-weight: 700; font-size: 0.92em; }
             .sc-dgtg-pass { color: #166534; font-weight: 700; }
 
+            /* Ẩn 2 ô NCKH & NCTT dư trong TỰ NHẬP GIỜ CÁ NHÂN (đã có 4 nút Capsule ở trên) */
+            #tab-logs #nn-quick-strip {
+                display: none !important;
+            }
+            /* Khung cuộn dọc cho Lịch sử đã nhập (hiển thị vừa ~10 dòng mới nhất) */
+            #tab-logs #qd-history-shell .table-wrap,
+            #tab-logs #logs-table-body {
+                max-height: 460px;
+                overflow-y: auto;
+                -webkit-overflow-scrolling: touch;
+            }
+            #tab-logs #qd-history-shell thead th {
+                position: sticky;
+                top: 0;
+                z-index: 2;
+                background: #F8FAFC;
+            }
+
             @media (max-width: 768px) {
                 .sc-staff-summary-bar,
                 .sc-form-sync-bar,
@@ -752,12 +771,41 @@
         }
 
         l.phone = newDigits;
+        // Lưu thêm bản đồ phoneOverrides để đồng bộ đăng nhập chắc chắn trên mọi trình duyệt
+        if (!st.phoneOverrides || typeof st.phoneOverrides !== 'object') st.phoneOverrides = {};
+        st.phoneOverrides[l.id] = newDigits;
+        try {
+            const ov = JSON.parse(localStorage.getItem(PHONE_OVERRIDE_KEY) || '{}');
+            ov[l.id] = newDigits;
+            localStorage.setItem(PHONE_OVERRIDE_KEY, JSON.stringify(ov));
+        } catch (e) {}
+
         if (typeof APP.saveState === 'function') APP.saveState();
         if (typeof APP.closeModal === 'function') APP.closeModal();
 
         syncAllViews('quota_saved');
         if (typeof window.renderScheduleA4 === 'function') window.renderScheduleA4();
-        toast('✅ Đã đổi SĐT của ' + l.name + ' sang ' + newDigits + ' và đồng bộ lên Đám mây!');
+        toast('✅ Đã đổi SĐT của ' + l.name + ' sang ' + newDigits + ' và đồng bộ đăng nhập lên Đám mây!');
+    }
+
+    // Áp dụng các SĐT đã đổi vào state.lecturers ngay khi khởi động hoặc sau khi kéo Cloud
+    function applyPhoneOverridesToState() {
+        const APP = getApp();
+        const st = APP && typeof APP.getState === 'function' ? APP.getState() : null;
+        if (!st || !Array.isArray(st.lecturers)) return;
+
+        let localOv = {};
+        try { localOv = JSON.parse(localStorage.getItem(PHONE_OVERRIDE_KEY) || '{}'); } catch (e) {}
+        const cloudOv = (st.phoneOverrides && typeof st.phoneOverrides === 'object') ? st.phoneOverrides : {};
+        const merged = Object.assign({}, localOv, cloudOv);
+
+        st.lecturers.forEach(function (gv) {
+            if (!gv || ADJUNCT_IDS.has(gv.id)) return;
+            const ovPhone = merged[gv.id];
+            if (ovPhone && /^0\d{9}$/.test(String(ovPhone).replace(/\D+/g, ''))) {
+                gv.phone = String(ovPhone).replace(/\D+/g, '');
+            }
+        });
     }
 
     // Hộp thoại sửa định mức nâng cấp: hiển thị đối chiếu số đã đạt + tính nhanh theo % + lưu đồng bộ 3 nơi
@@ -1273,17 +1321,16 @@
             window[fnName] = wrapped;
         });
 
-        // Bọc các hàm chuyển tab / render
-        ['renderStaff', 'renderFormPreview', 'selectForm', 'renderDashboard', 'switchTab', 'renderAll', 'authDoLogin', 'techImpersonateUser'].forEach(function (fnName) {
-            const orig = window[fnName];
-            if (typeof orig !== 'function' || orig.__scWrappedView) return;
-            const wrapped = function () {
-                const res = orig.apply(this, arguments);
-                if (!isSyncing) schedulePatchOnly(40);
-                return res;
+        // Đảm bảo luôn áp dụng SĐT mới trước khi đăng nhập (authDoLogin / submitPhoneLogin)
+        ['authDoLogin', 'submitPhoneLogin'].forEach(function (loginFn) {
+            const origLogin = window[loginFn];
+            if (typeof origLogin !== 'function' || origLogin.__scPhoneWrapped) return;
+            const wrappedLogin = function () {
+                applyPhoneOverridesToState();
+                return origLogin.apply(this, arguments);
             };
-            wrapped.__scWrappedView = true;
-            window[fnName] = wrapped;
+            wrappedLogin.__scPhoneWrapped = true;
+            window[loginFn] = wrappedLogin;
         });
 
         // Observers an toàn
@@ -1347,6 +1394,7 @@
         isInitialized = true;
 
         ensureStyles();
+        applyPhoneOverridesToState();
         Object.assign(window, {
             scGetVersion: function () { return VERSION_TAG; },
             scSyncNow: scSyncNow,
@@ -1371,15 +1419,15 @@
         setTimeout(function () {
             window.exportStaffCSV = scExportStaffCSV;
             window.openQuotaModal = scOpenQuotaModal;
-            window.saveQuotaModal = scSaveQuotaModal;
-            patchStaffView();
-            patchFormsSyncBarAndDgtg();
-            patchOverviewSync();
-        }, 700);
-
-        setTimeout(function () {
-            syncAllViews('init_settled');
-        }, 1500);
+        // 3. Tự động mở sẵn Lịch sử đã nhập trong TỰ NHẬP GIỜ CÁ NHÂN
+        try {
+            const shell = document.getElementById('qd-history-shell');
+            const toggleBtn = document.getElementById('qd-history-toggle');
+            if (shell && !shell.classList.contains('is-open')) {
+                shell.classList.add('is-open');
+                if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'true');
+            }
+        } catch (e) {}
 
         console.info('[addon-sync-core.js] v' + VERSION_TAG + ' FULL (Đồng bộ trung tâm Nhân sự ↔ Tổng quan ↔ Số liệu chi tiết cho 5 chỉ tiêu) đã kích hoạt.');
     }
