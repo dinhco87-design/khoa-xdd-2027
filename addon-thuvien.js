@@ -17,10 +17,10 @@
             || /(giáo án|slide)/i.test(bodyEl.textContent || '');
         if (!looksLikeLectureModal) return;
 
-        // Đổi nhãn 2 luồng trong hộp thoại cho gọn
+        // Đổi nhãn 2 luồng trong hộp thoại cho gọn (chịu được khoảng trắng thừa / xuống dòng)
         bodyEl.querySelectorAll('div, strong, label, h3, h4, span').forEach(function (el) {
             if (el.children.length > 0) return;
-            const txt = (el.textContent || '').trim();
+            const txt = (el.textContent || '').replace(/\s+/g, ' ').trim();
             if (/^Luồng\s*1\s*:\s*Giáo án\s*\(Bắt buộc\)$/i.test(txt)) {
                 el.textContent = 'File Giáo án';
             } else if (/^Luồng\s*2\s*:\s*Slide trình bày\s*\(Bắt buộc\)$/i.test(txt)) {
