@@ -1757,7 +1757,7 @@
             </button>
 
             <div class="rail-divider"></div>
-            <div class="rail-group-title">Quản trị &amp; Hệ thống</div>
+            <div class="rail-group-title">Quản trị - Hệ thống</div>
 
             <button type="button" class="rail-btn" data-tab="assign" data-tip="CHƯƠNG TRÌNH - PHÂN CÔNG GD" onclick="switchTab('assign')">
                 <svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
@@ -1868,7 +1868,7 @@
                 </div>
                 <div class="toolbar">
                     <select class="select" id="form-scope-select" style="width:auto; display:none;" onchange="renderFormPreview()">
-                        <option value="KHOA">Phạm vi: Toàn Khoa (16 GV)</option>
+                        <option value="KHOA">Phạm vi: Toàn Khoa</option>
                         <option value="SELF">Phạm vi: Cá nhân Trưởng khoa</option>
                     </select>
                     <button type="button" class="btn btn-blue" onclick="exportCurrentFormWord()">Xuất Word (.doc)</button>
@@ -2644,7 +2644,7 @@
         </div>
         <div class="drawer-grid">
             <button type="button" class="drawer-item" onclick="toggleDrawer(false); switchTab('assign')">📚 Chương trình - PCGD</button>
-            <button type="button" class="drawer-item" onclick="toggleDrawer(false); switchTab('staff')">👥 Nhân sự (16 GV)</button>
+            <button type="button" class="drawer-item" onclick="toggleDrawer(false); switchTab('staff')">👥 Nhân sự</button>
             <button type="button" class="drawer-item" onclick="toggleDrawer(false); switchTab('settings')">⚙️ Cài đặt &amp; Sao lưu</button>
             <button type="button" class="drawer-item" onclick="toggleDrawer(false); openRoleModal()">👤 Đổi tài khoản</button>
         </div>
@@ -5719,7 +5719,7 @@ async function pushToCloud(silent) {
             }
 
             // =========================================================
-            // TAB 7: NHÂN SỰ (16 GV, THỐNG KÊ TIẾT ĐG LẦN 4 & PHÂN QUYỀN)
+            // TAB 7: NHÂN SỰ, THỐNG KÊ TIẾT ĐG LẦN 4 & PHÂN QUYỀN)
             // =========================================================
             function calcPCGDHours(name) {
                 const clean = name.trim().toLowerCase();
