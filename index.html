@@ -2240,8 +2240,8 @@
         <section id="tab-lectures" class="tab-pane">
             <div class="section-head">
                 <div>
-                    <div class="section-title">THƯ VIỆN CÁ NHÂN — GIÁO ÁN, SLIDE TRÌNH BÀY</div>
-                    <div class="section-sub" id="lec-sub">Tự động liệt kê toàn bộ bài giảng được phân công (ĐG1, ĐG2, Dự phòng) để theo dõi khuyết thiếu và bổ sung 2 luồng Giáo án &amp; Slide</div>
+                    <div class="section-title">THƯ VIỆN CÁ NHÂN — GIÁO ÁN, SLIDE</div>
+                    <div class="section-sub" id="lec-sub">Liệt kê toàn bộ bài giảng được phân công để theo dõi và bổ sung Giáo án, Slide</div>
                 </div>
                 <div class="toolbar">
                     <select class="select" id="lec-filter-gv" style="width:auto; display:none;" onchange="renderLectures()"></select>
@@ -2254,12 +2254,12 @@
                 <div class="kpi-cell">
                     <div class="kpi-label">Bài được phân công</div>
                     <div class="kpi-value" id="lec-kpi-total">0</div>
-                    <div class="kpi-meta">Gồm ĐG1, ĐG2 &amp; Dự phòng</div>
+                    <div class="kpi-meta">Gồm ĐG1, ĐG2, Dự phòng</div>
                 </div>
                 <div class="kpi-cell">
-                    <div class="kpi-label">Đủ Giáo án &amp; Slide</div>
+                    <div class="kpi-label">Đủ Giáo án, Slide</div>
                     <div class="kpi-value" style="color:var(--green);" id="lec-kpi-done">0</div>
-                    <div class="kpi-meta">Hoàn thiện 2 file bắt buộc</div>
+                    <div class="kpi-meta">Hoàn thiện cả 2 file</div>
                 </div>
                 <div class="kpi-cell">
                     <div class="kpi-label">Thiếu Giáo án</div>
@@ -2267,7 +2267,7 @@
                     <div class="kpi-meta">Cần bổ sung tệp / Drive</div>
                 </div>
                 <div class="kpi-cell">
-                    <div class="kpi-label">Thiếu Slide trình bày</div>
+                    <div class="kpi-label">Thiếu Slide</div>
                     <div class="kpi-value" style="color:var(--amber);" id="lec-kpi-miss-slide">0</div>
                     <div class="kpi-meta">Cần bổ sung tệp / Drive</div>
                 </div>
@@ -2276,10 +2276,10 @@
             <!-- Bảng 1: Toàn bộ bài giảng được phân công (ĐG1 / ĐG2 / Dự phòng) -->
             <div class="panel">
                 <div class="panel-head">
-                    <div class="panel-title">📚 Danh mục bài giảng được phân công (Theo dõi khuyết thiếu 2 file)</div>
+                    <div class="panel-title">📚 Danh mục bài giảng được phân công</div>
                     <div class="toolbar">
                         <select class="select" id="lec-filter-hp" style="width:auto;" onchange="renderLectures()">
-                            <option value="ALL">Tất cả học phần</option>
+                            <option value="ALL">Xem Phần học</option>
                             <option value="B.I">B.I — Lịch sử Đảng</option>
                             <option value="B.II">B.II — Đường lối</option>
                             <option value="C.I">C.I — Xây dựng Đảng</option>
@@ -2287,15 +2287,15 @@
                             <option value="E.I">E.I — Thực tiễn ĐP</option>
                         </select>
                         <select class="select" id="lec-filter-role" style="width:auto;" onchange="renderLectures()">
-                            <option value="ALL">Tất cả vai trò (ĐG1/ĐG2/DP)</option>
-                            <option value="DG1">Đồng giảng 1 (ĐG1)</option>
-                            <option value="DG2">Đồng giảng 2 (ĐG2)</option>
+                            <option value="ALL"> Xem ĐG1/ĐG2/DP</option>
+                            <option value="DG1">Đồng giảng 1</option>
+                            <option value="DG2">Đồng giảng 2</option>
                             <option value="DP">Dự phòng</option>
                         </select>
                         <select class="select" id="lec-filter-status" style="width:auto;" onchange="renderLectures()">
-                            <option value="ALL">Tất cả trạng thái</option>
+                            <option value="ALL">Xem trạng thái</option>
                             <option value="MISSING">⚠️ Đang khuyết thiếu</option>
-                            <option value="DONE">✓ Đã đủ Giáo án &amp; Slide</option>
+                            <option value="DONE">✓ Đã đủ Giáo án, Slide</option>
                         </select>
                     </div>
                 </div>
@@ -2306,7 +2306,7 @@
                                 <th>HP</th>
                                 <th>Bài giảng &amp; Vai trò phân công</th>
                                 <th>File Giáo án</th>
-                                <th>File Slide trình bày</th>
+                                <th>File Slide</th>
                                 <th>Tình trạng</th>
                                 <th style="text-align:right;">Bổ sung</th>
                             </tr>
@@ -2328,7 +2328,7 @@
                                 <th>Học phần</th>
                                 <th>Tên bài giảng / Tài liệu</th>
                                 <th>File Giáo án</th>
-                                <th>File Slide trình bày</th>
+                                <th>File Slide</th>
                                 <th>Trạng thái</th>
                                 <th style="text-align:right;">Thao tác</th>
                             </tr>
