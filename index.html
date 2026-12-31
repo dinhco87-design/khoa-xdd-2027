@@ -1208,7 +1208,37 @@
         .week-slot-card.hp-ei { border-left-color: #D97706; background: #FFFBEB; }
 
         .week-agenda-mobile { display: none; }
-
+/* 3 ô lọc Thư viện cá nhân cùng 1 hàng & tam giác ngược đỏ đô trên điện thoại */
+            #tab-lectures .panel-head .toolbar {
+                display: grid !important;
+                grid-template-columns: 1fr 1.15fr 1fr !important;
+                gap: 5px !important;
+                width: 100% !important;
+            }
+            #tab-lectures .panel-head .toolbar .select {
+                width: 100% !important;
+                min-width: 0 !important;
+                height: 36px !important;
+                padding: 4px 19px 4px 6px !important;
+                font-size: 11px !important;
+                font-weight: 600 !important;
+                border-color: #CBD5E1 !important;
+                border-radius: 8px !important;
+                white-space: nowrap !important;
+                overflow: hidden !important;
+                text-overflow: ellipsis !important;
+                -webkit-appearance: none !important;
+                -moz-appearance: none !important;
+                appearance: none !important;
+                background-color: #FFFFFF !important;
+                background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 6 5-6z' fill='%238B1A1A'/%3E%3C/svg%3E") !important;
+                background-repeat: no-repeat !important;
+                background-position: right 6px center !important;
+                background-size: 9px 6px !important;
+            }
+            #tab-lectures .panel-head .toolbar .select::-ms-expand {
+                display: none;
+            }
         .conflict-banner {
             border-radius: 8px;
             padding: 10px 14px;
