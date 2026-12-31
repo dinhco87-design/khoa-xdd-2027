@@ -32,7 +32,7 @@
 (function () {
     'use strict';
 
-    const VERSION_TAG = '1.0';
+    const VERSION_TAG = '1.1';
     const STYLE_ID = 'addon-sync-core-css';
     const ADJUNCT_IDS = new Set(['GV14', 'GV15', 'GV16']);
 
@@ -642,11 +642,122 @@
                     '</div>';
                 cell.setAttribute('data-sc-hash', hash);
             });
+
+            // 4C. Gắn nút "✏️ Đổi SĐT" ở cột 7 ("SĐT / Zalo") — chỉ quyền Trưởng Khoa & Kỹ thuật
+            Array.from(tbody.rows).forEach(function (tr) {
+                if (!tr.cells || tr.cells.length < 7) return;
+                const gvId = String(tr.cells[0].textContent || '').trim();
+                if (ADJUNCT_IDS.has(gvId)) return;
+                const it = ds.byId[gvId];
+                if (!it || !it.gv) return;
+
+                const phoneCell = tr.cells[6];
+                const rawPhone = String(it.gv.phone || '').trim();
+                const pHash = rawPhone + '|' + (isMgr ? '1' : '0');
+                if (phoneCell.getAttribute('data-sc-phone-hash') === pHash) return;
+
+                const editPhoneBtn = isMgr
+                    ? ' <button type="button" class="btn-icon" style="padding:1px 6px; font-size:11px; margin-left:4px;" title="Đổi số điện thoại đăng nhập (GV01 &amp; GV13)" onclick="scOpenPhoneModal(\'' + esc(gvId) + '\')">✏️</button>'
+                    : '';
+
+                phoneCell.innerHTML =
+                    '<span style="white-space:nowrap; font-weight:600;">' +
+                        (rawPhone ? esc(rawPhone) : '<span style="color:#94A3B8;">Chưa có</span>') +
+                        editPhoneBtn +
+                    '</span>';
+                phoneCell.setAttribute('data-sc-phone-hash', pHash);
+            });
         } catch (err) {
             console.warn('[addon-sync-core.js] Lỗi cập nhật NHÂN SỰ:', err);
         } finally {
             isPatchingStaff = false;
         }
+    }
+
+    // =========================================================================
+    // 4D. HỘP THOẠI ĐỔI SĐT ĐĂNG NHẬP (QUYỀN TRƯỞNG KHOA & KỸ THUẬT)
+    // =========================================================================
+    function scOpenPhoneModal(gvId) {
+        if (!isStaffManager()) {
+            toast('Chỉ Trưởng Khoa (GV01) và Kỹ thuật (GV13) mới có quyền đổi SĐT đăng nhập.');
+            return;
+        }
+        const APP = getApp();
+        if (!APP || typeof APP.openModal !== 'function') return;
+        const st = APP.getState();
+        const l = (st && Array.isArray(st.lecturers)) ? st.lecturers.find(function (x) { return x && x.id === gvId; }) : null;
+        if (!l) return;
+
+        APP.openModal('📱 Đổi SĐT đăng nhập — ' + l.name,
+            '<div style="background:#EFF6FF; border:1px solid #BFDBFE; color:#1E3A8A; border-radius:8px; padding:9px 11px; margin-bottom:12px; font-size:12px; line-height:1.5;">' +
+                '<strong>Lưu ý an toàn:</strong> Tài khoản được định danh bằng mã <strong>' + esc(l.id) + '</strong>. ' +
+                'Khi đổi sang SĐT mới, toàn bộ <strong>lịch giảng, giờ tự nhập, NCKH, NCTT, thư viện bài giảng và mật khẩu đã đổi</strong> đều được giữ nguyên 100%.' +
+            '</div>' +
+            '<div class="field" style="margin-bottom:10px;">' +
+                '<label>Số điện thoại hiện tại</label>' +
+                '<input type="text" class="input" value="' + esc(l.phone || '(Chưa có)') + '" readonly style="background:#F1F5F9; color:#475569;">' +
+            '</div>' +
+            '<div class="field" style="margin-bottom:12px;">' +
+                '<label>Số điện thoại mới (10 chữ số, bắt đầu bằng 0) <span style="color:#DC2626;">*</span></label>' +
+                '<input type="tel" class="input" id="sc-new-phone" placeholder="VD: 0912345678" value="' + esc(l.phone || '') + '" onkeydown="if(event.key===\'Enter\') scSavePhoneModal(\'' + esc(l.id) + '\')">' +
+            '</div>' +
+            '<div class="toolbar">' +
+                '<button type="button" class="btn" style="flex:1;" onclick="if(window.KHOA_APP) KHOA_APP.closeModal();">Hủy</button>' +
+                '<button type="button" class="btn btn-primary" style="flex:2;" onclick="scSavePhoneModal(\'' + esc(l.id) + '\')">✅ Lưu SĐT mới &amp; Đồng bộ</button>' +
+            '</div>'
+        );
+        setTimeout(function () {
+            const inp = document.getElementById('sc-new-phone');
+            if (inp) { inp.focus(); inp.select(); }
+        }, 60);
+    }
+
+    function scSavePhoneModal(gvId) {
+        if (!isStaffManager()) {
+            toast('Bạn không có quyền đổi SĐT đăng nhập.');
+            return;
+        }
+        const APP = getApp();
+        if (!APP || typeof APP.getState !== 'function') return;
+        const st = APP.getState();
+        const l = (st && Array.isArray(st.lecturers)) ? st.lecturers.find(function (x) { return x && x.id === gvId; }) : null;
+        if (!l) return;
+
+        const inp = document.getElementById('sc-new-phone');
+        const newDigits = String((inp && inp.value) || '').replace(/\D+/g, '');
+
+        // Chốt 1: Kiểm tra đúng 10 chữ số bắt đầu bằng 0
+        if (!/^0\d{9}$/.test(newDigits)) {
+            toast('⚠️ SĐT chưa hợp lệ! Vui lòng nhập đúng 10 chữ số bắt đầu bằng số 0.');
+            if (inp) inp.focus();
+            return;
+        }
+
+        // Chốt 2: Kiểm tra không trùng với giảng viên cơ hữu khác
+        const dup = (st.lecturers || []).find(function (other) {
+            if (!other || other.id === l.id || ADJUNCT_IDS.has(other.id)) return false;
+            return String(other.phone || '').replace(/\D+/g, '') === newDigits;
+        });
+        if (dup) {
+            toast('⚠️ SĐT ' + newDigits + ' đã được dùng cho ' + dup.name + ' (' + dup.id + ')!');
+            if (inp) inp.focus();
+            return;
+        }
+
+        const oldPhone = String(l.phone || '').trim();
+        if (oldPhone.replace(/\D+/g, '') === newDigits) {
+            if (typeof APP.closeModal === 'function') APP.closeModal();
+            toast('Số điện thoại không thay đổi.');
+            return;
+        }
+
+        l.phone = newDigits;
+        if (typeof APP.saveState === 'function') APP.saveState();
+        if (typeof APP.closeModal === 'function') APP.closeModal();
+
+        syncAllViews('quota_saved');
+        if (typeof window.renderScheduleA4 === 'function') window.renderScheduleA4();
+        toast('✅ Đã đổi SĐT của ' + l.name + ' sang ' + newDigits + ' và đồng bộ lên Đám mây!');
     }
 
     // Hộp thoại sửa định mức nâng cấp: hiển thị đối chiếu số đã đạt + tính nhanh theo % + lưu đồng bộ 3 nơi
@@ -1242,6 +1353,8 @@
             scAuditSync: scAuditSync,
             scOpenAuditDialog: scOpenAuditDialog,
             scRecalcQuotaFromRate: scRecalcQuotaFromRate,
+            scOpenPhoneModal: scOpenPhoneModal,
+            scSavePhoneModal: scSavePhoneModal,
             KHOA_SYNC: {
                 version: VERSION_TAG,
                 getDataset: computeUnifiedDataset,
