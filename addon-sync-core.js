@@ -32,7 +32,7 @@
 (function () {
     'use strict';
 
-    const VERSION_TAG = '1.3';
+    const VERSION_TAG = '1.4';
     const STYLE_ID = 'addon-sync-core-css';
     const PHONE_OVERRIDE_KEY = 'KHOA_XDD_PHONE_OVERRIDES_V1';
     const ADJUNCT_IDS = new Set(['GV14', 'GV15', 'GV16']);
@@ -1419,6 +1419,10 @@
         setTimeout(function () {
             window.exportStaffCSV = scExportStaffCSV;
             window.openQuotaModal = scOpenQuotaModal;
+            applyPhoneOverridesToState();
+            patchStaffView();
+        }, 650);
+
         // 3. Tự động mở sẵn Lịch sử đã nhập trong TỰ NHẬP GIỜ CÁ NHÂN
         try {
             const shell = document.getElementById('qd-history-shell');
