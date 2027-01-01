@@ -23,7 +23,7 @@
 (function () {
     'use strict';
 
-    const VERSION_TAG = '6.4';
+    const VERSION_TAG = '6.5';
     const SUBTITLE_PERM_TEXT = 'Chỉ GV được phân quyền mới chỉnh sửa được Lịch';
     const EDITOR_PANEL_TITLE = 'KHÔNG GIAN SOẠN LỊCH GIẢNG';
     const PDF_BTN_TEXT = '📄 Nhập lịch có sẵn - PDF';
@@ -56,6 +56,8 @@
     let dragSessionIdxs = [];
     let autoKeepDatesOnMove = true;
     let autoDragLessonGroup = true;
+    const undoHistory = [];
+    const MAX_UNDO_STEPS = 25;
 
     try {
         const savedRatio = Number(localStorage.getItem(SPLIT_RATIO_KEY));
@@ -86,6 +88,16 @@
             .drag-handle { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 24px; border-radius: 5px; cursor: grab; color: #64748B; font-size: 15px; font-weight: 800; vertical-align: middle; margin-right: 2px; }
             .drag-handle:hover { background: #E2E8F0; color: var(--red, #8B1A1A); }
             .drag-handle:active { cursor: grabbing; }
+            .lg-action-cluster { display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; }
+            .lg-tri-stack { display: inline-flex; flex-direction: column; gap: 1px; vertical-align: middle; }
+            .lg-tri-stack .btn-icon { width: 24px; height: 18px; padding: 0 !important; font-size: 9px !important; line-height: 1; display: inline-flex; align-items: center; justify-content: center; }
+            .lg-sess-day-lbl { font-size: 11px; font-weight: 800; color: #1E40AF; margin-bottom: 3px; white-space: nowrap; cursor: pointer; }
+            .lg-sess-day-lbl:hover { text-decoration: underline; }
+            .lg-undo-btn { border: 1px solid #CBD5E1; background: #FFFFFF; color: #334155; border-radius: 6px; padding: 2px 7px; font-size: 11px; font-weight: 700; cursor: pointer; margin-right: 6px; vertical-align: middle; }
+            .lg-undo-btn:hover:not(:disabled) { border-color: var(--red, #8B1A1A); color: var(--red, #8B1A1A); background: #FEF2F2; }
+            .lg-undo-btn:disabled { opacity: 0.4; cursor: default; }
+            .sched-card { position: relative; }
+            .ext-pdf-card-link.is-top-right { position: absolute !important; top: 9px; right: 9px; margin: 0 !important; padding: 3px 8px !important; font-size: 10.8px !important; z-index: 2; }
             tr.sched-row-dragging { opacity: 0.45; }
             tr.sched-drop-above td { border-top: 3px solid var(--red, #8B1A1A) !important; }
             tr.sched-drop-below td { border-bottom: 3px solid var(--red, #8B1A1A) !important; }
@@ -995,13 +1007,11 @@
                     }
                     if (sc.sourcePdfUrl && !card.querySelector('.ext-pdf-card-link')) {
                         const a = document.createElement('a');
-                        a.className = 'btn btn-sm btn-blue ext-pdf-card-link';
+                        a.className = 'btn btn-sm btn-blue ext-pdf-card-link is-top-right';
                         a.href = sc.sourcePdfUrl;
                         a.target = '_blank';
                         a.rel = 'noopener noreferrer';
                         a.style.textDecoration = 'none';
-                        a.style.alignSelf = 'flex-start';
-                        a.style.marginTop = '2px';
                         a.textContent = '📄 Mở PDF gốc';
                         a.onclick = function (e) { e.stopPropagation(); };
                         card.appendChild(a);
@@ -1092,6 +1102,7 @@
         function clearSessionSelection() { selectedSessionIdxs.clear(); lastCheckedSessionIdx = null; updateBulkSelectionUI(); }
 
         function applyReorderedSessions(sc, newSessions, origSlots, newSelIndices) {
+            pushUndoSnapshot(sc);
             if (autoKeepDatesOnMove && origSlots && origSlots.length === newSessions.length) {
                 newSessions.forEach(function (s, i) { s.date = origSlots[i].date; s.session = origSlots[i].session; });
             }
@@ -1192,6 +1203,7 @@
         function updateSessionHoursInline(idx, val) {
             const sc = getActiveSchedule();
             if (!sc || !sc.sessions[idx]) return;
+            pushUndoSnapshot(sc);
             sc.sessions[idx].hours = Math.max(0, parseVNNumber(val));
             saveState();
             renderScheduleA4Ext();
@@ -1730,70 +1742,52 @@
             if (document.getElementById('meta-custom-hp')) sc.customHpTitle = document.getElementById('meta-custom-hp').value.trim();
             if (document.getElementById('meta-custom-hp-code')) sc.customHpCode = document.getElementById('meta-custom-hp-code').value.trim();
             if (document.getElementById('meta-pdf-url')) sc.sourcePdfUrl = document.getElementById('meta-pdf-url').value.trim();
-            saveState(); closeModal(); syncCore13AllViews(); showToast('Đã cập nhật thông tin phiếu lịch!');
+        function pushUndoSnapshot(sc) {
+            if (!sc || !Array.isArray(sc.sessions)) return;
+            undoHistory.push({
+                schedId: sc.id,
+                sessions: JSON.parse(JSON.stringify(sc.sessions)),
+                fromDate: sc.fromDate || '',
+                toDate: sc.toDate || ''
+            });
+            if (undoHistory.length > MAX_UNDO_STEPS) undoHistory.shift();
+            updateUndoBtnUI();
         }
 
-        function openAddSessionModalExt() {
-            const sc = getActiveSchedule();
-            if (!sc) return;
-            const last = sc.sessions && sc.sessions.length ? sc.sessions[sc.sessions.length - 1] : null;
-            const nextSlot = last ? getNextSessionSlot(last.date, last.session, true) : { date: sc.fromDate || formatDateLocalISO(new Date()), session: 'S' };
-            const coreLecturers = getCoreLecturers(), guests = ensureGuestStore();
-            setModalWide(false);
-            openModal('Thêm buổi giảng mới', `
-                <div class="form-grid" style="margin-bottom:12px;">
-                    <div class="field"><label>Ngày bắt đầu</label><input type="date" class="input" id="as-date" value="${esc(nextSlot.date)}"></div>
-                    <div class="field"><label>Buổi bắt đầu</label><select class="select" id="as-sess"><option value="S" ${nextSlot.session === 'S' ? 'selected' : ''}>Sáng</option><option value="C" ${nextSlot.session === 'C' ? 'selected' : ''}>Chiều</option></select></div>
-                    <div class="field field-full"><label>Nội dung bài giảng</label><input type="text" class="input" id="as-content"></div>
-                    <div class="field"><label>Tổng số tiết</label><input type="number" min="0" step="1" class="input" id="as-hours" value="4"></div>
-                    <div class="field"><label>Giảng viên</label><select class="select" id="as-gv" onchange="document.getElementById('as-guest-box').style.display=(this.value==='__CUSTOM_GUEST__'?'grid':'none')"><optgroup label="13 Giảng viên cơ hữu Khoa XDĐ">${coreLecturers.map(function (l) { return `<option value="${esc(l.name)}">${esc(formatFullLecturerName(l))}</option>`; }).join('')}</optgroup>${guests.length ? `<optgroup label="Danh bạ mời giảng (${guests.length})">${guests.map(function (g, i) { return `<option value="__GUEST__${i}">${esc(g.name)}${g.unit ? ' (' + esc(g.unit) + ')' : ''}</option>`; }).join('')}</optgroup>` : ''}<optgroup label="Mời ngoài &amp; Khác"><option value="__CUSTOM_GUEST__">✏️ + Tự nhập Giảng viên mời ngoài...</option><option value="Phòng QLĐT&NCKH">Phòng QLĐT&amp;NCKH</option><option value="Ban coi thi">Ban coi thi</option><option value="Tự nghiên cứu">Tự nghiên cứu</option></optgroup></select></div>
-                </div>
-                <div id="as-guest-box" class="form-grid" style="display:none; background:#EFF6FF; border:1px solid #BFDBFE; border-radius:8px; padding:10px; margin-bottom:12px;">
-                    <div class="field field-full"><label>Họ tên &amp; Chức danh GV mời ngoài</label><input type="text" class="input" id="as-g-name"></div>
-                    <div class="field"><label>Đơn vị</label><input type="text" class="input" id="as-g-unit"></div>
-                    <div class="field"><label>SĐT</label><input type="tel" class="input" id="as-g-phone"></div>
-                </div>
-                <button type="button" class="btn btn-primary" style="width:100%;" onclick="saveAddSession()">Thêm vào lịch</button>
-            `);
+        function updateUndoBtnUI() {
+            const btn = document.getElementById('lg-btn-undo');
+            if (btn) btn.disabled = undoHistory.length === 0;
         }
 
-        function saveAddSessionExt() {
+        function lgUndoLastAction() {
+            if (!undoHistory.length) {
+                showToast('Chưa có thao tác nào để hoàn tác (Undo).');
+                return;
+            }
+            const snap = undoHistory.pop();
+            const st = getState();
+            const sc = (st && Array.isArray(st.schedules)) ? st.schedules.find(function (x) { return x && x.id === snap.schedId; }) : null;
+            if (!sc) { updateUndoBtnUI(); return; }
+            sc.sessions = snap.sessions;
+            sc.fromDate = snap.fromDate;
+            sc.toDate = snap.toDate;
+            saveState();
+            renderActiveScheduleEditorExt();
+            renderScheduleA4Ext();
+            notifyCrossViews();
+            updateUndoBtnUI();
+            showToast('↩️ Đã hoàn tác (Undo) thao tác trước đó!');
+        }
+
+        function lgToggleSessionQuick(idx) {
             const sc = getActiveSchedule();
-            if (!sc) return;
-            let curDate = (document.getElementById('as-date') || {}).value || formatDateLocalISO(new Date());
-            let curSess = (document.getElementById('as-sess') || {}).value || 'S';
-            const content = ((document.getElementById('as-content') || {}).value || '').trim();
-            if (!content) { showToast('Vui lòng nhập nội dung buổi giảng!'); return; }
-            const totalHrs = Math.max(0, parseVNNumber((document.getElementById('as-hours') || {}).value));
-            const gvVal = (document.getElementById('as-gv') || {}).value || '';
-            const tpl = { lecturer: gvVal, lecturerUnit: '', lecturerPhone: '', isGuest: false };
-            if (gvVal === '__CUSTOM_GUEST__') {
-                const gName = ((document.getElementById('as-g-name') || {}).value || '').trim();
-                const gUnit = ((document.getElementById('as-g-unit') || {}).value || '').trim();
-                const gPhone = ((document.getElementById('as-g-phone') || {}).value || '').trim();
-                if (!gName) { showToast('Vui lòng nhập họ tên giảng viên mời ngoài!'); return; }
-                tpl.lecturer = gName; tpl.lecturerUnit = gUnit; tpl.lecturerPhone = gPhone; tpl.isGuest = true;
-                const list = ensureGuestStore();
-                if (!list.some(function (g) { return isSameLecturerName(g.name, gName); })) list.push({ name: gName, unit: gUnit, phone: gPhone });
-            } else if (gvVal.startsWith('__GUEST__')) {
-                const g = ensureGuestStore()[Number(gvVal.replace('__GUEST__', ''))];
-                if (g) { tpl.lecturer = g.name; tpl.lecturerUnit = g.unit || ''; tpl.lecturerPhone = g.phone || ''; tpl.isGuest = true; }
-            }
-            if (!Array.isArray(sc.sessions)) sc.sessions = [];
-            if (totalHrs <= 4) sc.sessions.push(Object.assign({ date: curDate, session: curSess, content: content, hours: totalHrs }, tpl));
-            else {
-                let remain = totalHrs, isFirst = true;
-                while (remain > 0) {
-                    const h = Math.min(4, remain);
-                    sc.sessions.push(Object.assign({ date: curDate, session: curSess, content: isFirst ? content : 'Tiếp theo', hours: h }, tpl));
-                    remain -= h; isFirst = false;
-                    const next = getNextSessionSlot(curDate, curSess, true); curDate = next.date; curSess = next.session;
-                }
-            }
-            const dates = sc.sessions.map(function (x) { return x.date; }).filter(Boolean).sort();
-            if (dates.length) { sc.fromDate = dates[0]; sc.toDate = dates[dates.length - 1]; }
-            saveState(); closeModal(); syncCore13AllViews();
-            showToast(totalHrs > 4 ? `Đã tự động rã cụm ${totalHrs} tiết vào lịch!` : 'Đã thêm buổi giảng mới!');
+            if (!sc || !sc.sessions[idx]) return;
+            pushUndoSnapshot(sc);
+            sc.sessions[idx].session = sc.sessions[idx].session === 'C' ? 'S' : 'C';
+            saveState();
+            renderActiveScheduleEditorExt();
+            renderScheduleA4Ext();
+            notifyCrossViews();
         }
 
         // ---------------------------------------------------------------------
@@ -1804,6 +1798,24 @@
             updateExtPdfButtonVisibility();
             patchScheduleStaticLabelsExt();
             applySplitLayout();
+
+            // Gắn nút Undo (↩️) ngay liền trước chữ "Sửa" trên tiêu đề bảng
+            const tbodyEl = document.getElementById('sched-items-body');
+            const theadTr = tbodyEl && tbodyEl.closest('table') ? tbodyEl.closest('table').querySelector('thead tr') : null;
+            if (theadTr && theadTr.lastElementChild) {
+                const lastTh = theadTr.lastElementChild;
+                if (!document.getElementById('lg-btn-undo')) {
+                    const undoBtn = document.createElement('button');
+                    undoBtn.type = 'button';
+                    undoBtn.id = 'lg-btn-undo';
+                    undoBtn.className = 'lg-undo-btn';
+                    undoBtn.title = 'Hoàn tác thao tác trước đó (Undo)';
+                    undoBtn.innerHTML = '↩️';
+                    undoBtn.onclick = function (e) { e.stopPropagation(); lgUndoLastAction(); };
+                    lastTh.insertBefore(undoBtn, lastTh.firstChild);
+                }
+                updateUndoBtnUI();
+            }
 
             const u = getCurrentUser(), isHead = isAdminOrTechSupport(u), canOldPdf = canUseOldProgramPdf(u), sc = getActiveSchedule();
             const dragOpts = document.getElementById('sched-drag-opts'), thSel = document.getElementById('sched-th-select');
@@ -1904,7 +1916,8 @@
                 const guestInfoHTML = (s.isGuest || effUnit || effPhone) && !internalGv ? `<div class="guest-tag"><span>🏛️ ${esc(effUnit || 'Giảng viên mời ngoài')}${effPhone ? ' • SĐT: ' + esc(formatPhoneDots(effPhone)) : ''}</span>${editable ? `<button type="button" class="btn-icon" style="padding:1px 5px; font-size:10.5px;" onclick="openGuestLecturerModal([${idx}])">✏️ Sửa</button>` : ''}</div>` : '';
                 const isSel = selectedSessionIdxs.has(idx);
                 const dragAttrs = editable ? `ondragstart="onSessionDragStart(event, ${idx})" ondragover="onSessionDragOver(event)" ondragleave="onSessionDragLeave(event)" ondrop="onSessionDrop(event, ${idx})" ondragend="onSessionDragEnd()"` : '';
-                return `<tr data-sidx="${idx}" class="${dayBandCls} ${dayStartCls} ${isSel ? 'sched-row-selected' : ''}" ${dragAttrs}>${editable ? `<td class="drag-cell"><span class="drag-handle" onpointerdown="enableRowDrag(${idx})" onpointerup="disableRowDrag(${idx})">⠿</span><input type="checkbox" class="sess-row-chk" ${isSel ? 'checked' : ''} onclick="toggleSelectSession(${idx}, event)"></td>` : ''}<td style="white-space:nowrap; width:122px;">${editable ? `<div style="font-size:10.5px; font-weight:800; color:#1E40AF; margin-bottom:2px;">${esc(fmtDayWordVN(s.date))}</div><input type="date" class="input" style="padding:3px 5px; font-size:11.5px; margin-bottom:3px;" value="${esc(s.date)}" onchange="updateSessionField(${idx}, 'date', this.value)"><select class="select" style="padding:2px 5px; font-size:11.5px;" onchange="updateSessionField(${idx}, 'session', this.value)"><option value="S" ${s.session === 'S' ? 'selected' : ''}>Sáng (S)</option><option value="C" ${s.session === 'C' ? 'selected' : ''}>Chiều (C)</option></select>` : `<strong>${esc(fmtDayWordVN(s.date))} ${esc(fmtShortDateVN(s.date))}</strong><br><span class="badge badge-blue">${s.session === 'C' ? 'Chiều' : 'Sáng'} (${s.hours || 0}t)</span>`}</td><td>${editable ? `<input type="text" class="input" style="padding:4px 6px; font-size:12.5px; font-weight:600;" value="${esc(s.content)}" onchange="updateSessionField(${idx}, 'content', this.value)">` : `<div><strong>${esc(s.content)}</strong></div>`}${gvSelectHTML}${guestInfoHTML}${conflictHTML}</td><td style="text-align:right; white-space:nowrap;">${editable ? `<button type="button" class="btn-icon" onclick="selectLessonCluster(${idx})">🧩</button><button type="button" class="btn-icon" onclick="moveSingleSessionExt(${idx}, -1)">▲</button><button type="button" class="btn-icon" onclick="moveSingleSessionExt(${idx}, 1)">▼</button><button type="button" class="btn-icon" onclick="deleteSession(${idx})">🗑️</button>` : `${s.hours || 0}t`}</td></tr>`;
+                const sessLabelTxt = (s.session === 'C' ? 'Chiều' : 'Sáng') + ' - ' + fmtDayWordVN(s.date);
+                return `<tr data-sidx="${idx}" class="${dayBandCls} ${dayStartCls} ${isSel ? 'sched-row-selected' : ''}" ${dragAttrs}>${editable ? `<td class="drag-cell"><span class="drag-handle" onpointerdown="enableRowDrag(${idx})" onpointerup="disableRowDrag(${idx})">⠿</span><input type="checkbox" class="sess-row-chk" ${isSel ? 'checked' : ''} onclick="toggleSelectSession(${idx}, event)"></td>` : ''}<td style="white-space:nowrap; width:126px;">${editable ? `<div class="lg-sess-day-lbl" title="Bấm để đổi nhanh Sáng / Chiều" onclick="lgToggleSessionQuick(${idx})">${esc(sessLabelTxt)}</div><input type="date" class="input" style="padding:3px 5px; font-size:11.5px; width:100%;" value="${esc(s.date)}" onchange="updateSessionField(${idx}, 'date', this.value)">` : `<strong>${esc(sessLabelTxt)} ${esc(fmtShortDateVN(s.date))}</strong><br><span class="badge badge-blue">${s.hours || 0}t</span>`}</td><td>${editable ? `<input type="text" class="input" style="padding:4px 6px; font-size:12.5px; font-weight:600;" value="${esc(s.content)}" onchange="updateSessionField(${idx}, 'content', this.value)">` : `<div><strong>${esc(s.content)}</strong></div>`}${gvSelectHTML}${guestInfoHTML}${conflictHTML}</td><td style="text-align:right; white-space:nowrap;">${editable ? `<div class="lg-action-cluster"><button type="button" class="btn-icon" title="Chọn nguyên cụm bài" onclick="selectLessonCluster(${idx})">🧩</button><span class="lg-tri-stack"><button type="button" class="btn-icon" title="Đưa lên" onclick="moveSingleSessionExt(${idx}, -1)">▲</button><button type="button" class="btn-icon" title="Đưa xuống" onclick="moveSingleSessionExt(${idx}, 1)">▼</button></span><button type="button" class="btn-icon" title="Xóa buổi" onclick="deleteSession(${idx})">🗑️</button></div>` : `${s.hours || 0}t`}</td></tr>`;
             }).join('');
             updateBulkSelectionUI();
         }
@@ -2278,6 +2291,8 @@
 
         Object.assign(window, {
             lgGetVersion: function () { return VERSION_TAG; },
+            lgUndoLastAction: lgUndoLastAction,
+            lgToggleSessionQuick: lgToggleSessionQuick,
             setMoveOptions: setMoveOptions,
             toggleSelectSession: toggleSelectSession,
             selectLessonCluster: selectLessonCluster,
