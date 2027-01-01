@@ -68,6 +68,27 @@
     function ensureStyles() {
         if (!document.head) return;
         let style = document.getElementById(STYLE_ID);
+        if (!style) {
+            style = document.createElement('style');
+            style.id = STYLE_ID;
+            document.head.appendChild(style);
+        }
+        style.textContent = `
+            /* 1. Đưa nút "📄 Mở PDF gốc" xuống góc dưới bên phải, cùng hàng với "✓ Không trùng lịch" */
+            .sched-card {
+                position: relative !important;
+                padding-bottom: 12px !important;
+            }
+            .ext-pdf-card-link.is-top-right {
+                position: static !important;
+                display: inline-flex !important;
+                align-items: center !important;
+                float: right !important;
+                margin-top: 2px !important;
+                padding: 3px 9px !important;
+                font-size: 11px !important;
+            }
+
             /* 2. Cột Ngày / Buổi gọn đẹp, nền xanh nhạt nổi bật, co giãn linh hoạt & tách riêng 2 ô Sáng / Chiều */
             #sched-items-body td.lg-ui-date-td {
                 display: table-cell !important;
