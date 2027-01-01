@@ -26,7 +26,7 @@
 (function () {
     'use strict';
 
-    const VERSION_TAG = '4.6';
+    const VERSION_TAG = '4.7';
     const ADJUNCT_IDS = new Set(['GV14', 'GV15', 'GV16']);
 
     // Hệ màu hành chính trung tính & trang trọng (Executive Minimalist)
@@ -222,80 +222,118 @@
             .dx-kpi-strip {
                 display: grid;
                 grid-template-columns: repeat(4, minmax(0, 1fr));
-                background: #FFFFFF;
-                border: 1px solid #E2E8F0;
-                border-radius: 10px;
-                box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-                overflow: hidden;
+                gap: 12px;
+                background: transparent;
+                border: none;
+                box-shadow: none;
+                overflow: visible;
             }
             .dx-kpi-cell {
-                padding: 15px 18px 13px;
-                border-right: 1px solid #E2E8F0;
+                position: relative;
+                padding: 15px 15px 14px;
+                background: #FFFFFF;
+                border: 1px solid #E9ECEF;
+                border-radius: 18px;
+                box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
                 display: flex;
                 flex-direction: column;
                 justify-content: space-between;
                 min-width: 0;
                 cursor: pointer;
-                transition: background 0.14s ease;
+                overflow: hidden;
+                transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
             }
-            .dx-kpi-cell:last-child { border-right: none; }
-            .dx-kpi-cell:hover { background: #F8FAFC; }
+            .dx-kpi-cell:last-child { border-right: 1px solid #E9ECEF; }
+            .dx-kpi-cell:hover {
+                background: #FFFFFF;
+                border-color: #CBD5E1;
+                transform: translateY(-2px);
+                box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+            }
+            .dx-kpi-ring {
+                position: absolute;
+                right: -20px;
+                bottom: -24px;
+                width: 82px;
+                height: 82px;
+                border-radius: 50%;
+                border: 10px solid rgba(15, 23, 42, 0.025);
+                pointer-events: none;
+            }
             .dx-kpi-top {
                 display: flex;
                 align-items: center;
                 justify-content: space-between;
                 gap: 8px;
-                margin-bottom: 9px;
+                margin-bottom: 12px;
+            }
+            .dx-kpi-ico-circle {
+                width: 36px;
+                height: 36px;
+                border-radius: 50%;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                flex-shrink: 0;
+            }
+            .dx-kpi-ico-circle svg {
+                width: 18px;
+                height: 18px;
             }
             .dx-kpi-label {
-                font-size: 12px;
-                font-weight: 600;
+                font-size: 12.5px;
+                font-weight: 700;
                 color: #475569;
+                margin-bottom: 4px;
                 white-space: nowrap;
                 overflow: hidden;
                 text-overflow: ellipsis;
             }
             .dx-kpi-pct {
-                font-size: 11.5px;
+                font-size: 11px;
                 font-weight: 700;
                 color: #334155;
                 background: #F1F5F9;
-                padding: 1.5px 7px;
+                padding: 2px 8px;
                 border-radius: 999px;
                 white-space: nowrap;
                 flex-shrink: 0;
             }
             .dx-kpi-pct.is-primary { color: #7F1D1D; background: #FEF2F2; }
-            .dx-kpi-pct.is-done { color: #166534; background: #F0FDF4; }
+            .dx-kpi-pct.is-done { color: #166534; background: #ECFDF5; }
             .dx-kpi-value-row {
                 display: flex;
                 align-items: baseline;
+                justify-content: space-between;
                 gap: 6px;
-                margin-bottom: 8px;
+                margin-bottom: 6px;
+                min-width: 0;
+            }
+            .dx-kpi-value-main {
+                display: flex;
+                align-items: baseline;
+                gap: 5px;
                 min-width: 0;
             }
             .dx-kpi-value {
-                font-size: 26px;
-                font-weight: 700;
+                font-size: 25px;
+                font-weight: 800;
                 color: #0F172A;
                 line-height: 1.1;
                 letter-spacing: -0.5px;
                 white-space: nowrap;
             }
-            .dx-kpi-quota { font-size: 12.5px; font-weight: 500; color: #64748B; white-space: nowrap; }
-            .dx-kpi-bar {
-                width: 100%;
-                height: 3.5px;
-                border-radius: 999px;
-                background: #E2E8F0;
-                overflow: hidden;
-                margin-bottom: 8px;
+            .dx-kpi-quota { font-size: 12px; font-weight: 600; color: #64748B; white-space: nowrap; }
+            .dx-kpi-arrow {
+                font-size: 14px;
+                font-weight: 700;
+                line-height: 1;
+                flex-shrink: 0;
             }
-            .dx-kpi-bar > div { height: 100%; border-radius: 999px; transition: width 0.5s ease; }
             .dx-kpi-sub {
-                font-size: 11.5px;
+                font-size: 11.3px;
                 color: #64748B;
-                line-height: 1.35;
+                line-height: 1.38;
                 white-space: nowrap;
                 overflow: hidden;
                 text-overflow: ellipsis;
@@ -689,13 +727,13 @@
             @media (max-width: 768px) {
                 #tab-overview .section-title { font-size: 18px; }
                 #tab-overview .section-head .toolbar .btn-primary { padding: 7px 11px !important; font-size: 12px !important; }
-                .dx-kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-                .dx-kpi-cell { padding: 13px 14px 12px; border-bottom: 1px solid #E2E8F0; }
-                .dx-kpi-cell:nth-child(2n) { border-right: none; }
-                .dx-kpi-cell:nth-last-child(-n+2) { border-bottom: none; }
-                .dx-kpi-value { font-size: 22px; }
-                .dx-kpi-quota { font-size: 11.5px; }
-                .dx-kpi-sub { font-size: 10.8px; }
+                .dx-kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+                .dx-kpi-cell { padding: 13px 12px 12px; border-radius: 16px; border: 1px solid #E9ECEF; }
+                .dx-kpi-ico-circle { width: 32px; height: 32px; }
+                .dx-kpi-ico-circle svg { width: 16px; height: 16px; }
+                .dx-kpi-value { font-size: 20px; }
+                .dx-kpi-quota { font-size: 11px; }
+                .dx-kpi-sub { font-size: 10.5px; }
                 .dx-wk-desktop { display: none !important; }
                 .dx-wk-mobile { display: block !important; }
                 .dx-wm-hint { display: inline !important; }
@@ -1375,9 +1413,12 @@
                 value: `${fmtNum(totalTeaching, 1)}h`,
                 quota: `/ ${fmtNum(m.directQuota, 1)}h`,
                 pct: pct(totalTeaching, m.directQuota),
-                barColor: THEME.brand,
+                icoBg: '#FEE2E2',
+                icoColor: '#B91C1C',
+                arrowColor: '#B91C1C',
                 primary: true,
-                sub: `Đứng lớp: <strong>${fmtNum(m.directHours, 1)}h</strong> · Quy đổi: <strong>${fmtNum(m.convertHours, 1)}h</strong>`,
+                svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>',
+                sub: `ĐL: <strong>${fmtNum(m.directHours, 1)}h</strong> · QĐ: <strong>${fmtNum(m.convertHours, 1)}h</strong>`,
                 tip: `<strong>Giờ chuẩn Giảng dạy (Đã duyệt)</strong><br>Đứng lớp: ${fmtNum(m.directHours, 1)}h (${m.directSessions} buổi)<br>Quy đổi (11 hạng mục QC 2026): ${fmtNum(m.convertHours, 1)}h<br>Định mức đúng từ bảng Nhân sự: ${fmtNum(m.directQuota, 1)}h<br>Bấm để mở biểu mẫu Giờ giảng`,
                 click: `switchTab('forms'); if(typeof selectForm==='function') selectForm('giogiang');`
             },
@@ -1386,8 +1427,11 @@
                 value: `${fmtNum(m.nckhHours, 1)}h`,
                 quota: `/ ${fmtNum(m.nckhQuota, 1)}h`,
                 pct: pct(m.nckhHours, m.nckhQuota),
-                barColor: THEME.slateDark,
+                icoBg: '#DCFCE7',
+                icoColor: '#15803D',
+                arrowColor: '#15803D',
                 primary: false,
+                svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>',
                 sub: `${m.nckhCount} đề tài, bài viết đã ghi nhận`,
                 tip: `<strong>Nghiên cứu khoa học (QĐ 988)</strong><br>Thực hiện: ${fmtNum(m.nckhHours, 1)}h / ${fmtNum(m.nckhQuota, 1)}h<br>Bấm để mở biểu mẫu NCKH`,
                 click: `switchTab('forms'); if(typeof selectForm==='function') selectForm('nckh');`
@@ -1395,10 +1439,13 @@
             {
                 label: 'Nghiên cứu thực tế',
                 value: `${fmtNum(m.ncttDays, 0)} ngày`,
-                quota: `/ ${fmtNum(m.ncttQuota, 0)} ngày`,
+                quota: `/ ${fmtNum(m.ncttQuota, 0)}`,
                 pct: pct(m.ncttDays, m.ncttQuota),
-                barColor: THEME.teal,
+                icoBg: '#FEF3C7',
+                icoColor: '#B45309',
+                arrowColor: '#B45309',
                 primary: false,
+                svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>',
                 sub: `${m.ncttTrips} đợt thực tế cơ sở`,
                 tip: `<strong>Nghiên cứu thực tế (NCTT)</strong><br>Thực hiện: ${fmtNum(m.ncttDays, 0)} / ${fmtNum(m.ncttQuota, 0)} ngày<br>Bấm để mở biểu mẫu NCTT`,
                 click: `switchTab('forms'); if(typeof selectForm==='function') selectForm('nctt');`
@@ -1408,8 +1455,11 @@
                 value: `${fmtNum(m.dgtgCount, 0)}`,
                 quota: `/ ${fmtNum(m.dgtgQuota, 0)} lần`,
                 pct: pct(m.dgtgCount, m.dgtgQuota),
-                barColor: THEME.slate,
+                icoBg: '#E0F2FE',
+                icoColor: '#0369A1',
+                arrowColor: '#0369A1',
                 primary: false,
+                svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>',
                 sub: `Dự giờ: <strong>${m.dgCount}</strong> · Thao giảng: <strong>${m.tgCount}</strong>`,
                 tip: `<strong>Dự giờ &amp; Thao giảng</strong><br>Dự giờ: ${m.dgCount} lần · Thao giảng: ${m.tgCount} lần<br>Bấm để mở biểu mẫu DG/TG`,
                 click: `switchTab('forms'); if(typeof selectForm==='function') selectForm('thaogiang');`
@@ -1419,20 +1469,21 @@
         return `
             <div class="dx-kpi-strip">
                 ${items.map(function (it) {
-                    const barW = Math.max(0, Math.min(100, it.pct));
                     const pctCls = it.pct >= 100 ? 'dx-kpi-pct is-done' : (it.primary ? 'dx-kpi-pct is-primary' : 'dx-kpi-pct');
                     return `
                         <div class="dx-kpi-cell" data-tip="${esc(it.tip)}" onclick="${it.click}">
+                            <span class="dx-kpi-ring" aria-hidden="true"></span>
                             <div class="dx-kpi-top">
-                                <span class="dx-kpi-label">${esc(it.label)}</span>
+                                <span class="dx-kpi-ico-circle" style="background:${it.icoBg}; color:${it.icoColor};" aria-hidden="true">${it.svg}</span>
                                 <span class="${pctCls}">${fmtNum(it.pct, 1)}%</span>
                             </div>
+                            <div class="dx-kpi-label">${esc(it.label)}</div>
                             <div class="dx-kpi-value-row">
-                                <span class="dx-kpi-value">${esc(it.value)}</span>
-                                <span class="dx-kpi-quota">${esc(it.quota)}</span>
-                            </div>
-                            <div class="dx-kpi-bar">
-                                <div style="width:${barW.toFixed(1)}%; background:${it.pct >= 100 ? '#15803D' : it.barColor};"></div>
+                                <div class="dx-kpi-value-main">
+                                    <span class="dx-kpi-value">${esc(it.value)}</span>
+                                    <span class="dx-kpi-quota">${esc(it.quota)}</span>
+                                </div>
+                                <span class="dx-kpi-arrow" style="color:${it.arrowColor};" aria-hidden="true">↗</span>
                             </div>
                             <div class="dx-kpi-sub">${it.sub}</div>
                         </div>
