@@ -16,7 +16,7 @@
 (function () {
     'use strict';
 
-    const VERSION_TAG = '1.5';
+    const VERSION_TAG = '1.7';
     const STYLE_ID = 'addon-lichgiang-ui-css';
     const MAX_UNDO_STEPS = 25;
 
@@ -302,6 +302,41 @@
             wrapped.__lgUiUndoWrapped = true;
             window[name] = wrapped;
         });
+
+        // Nâng cấp thêm buổi: tự động chèn (sắp xếp) đúng vị trí ngày/buổi đã chọn thay vì đưa về cuối
+        const origSaveAdd = window.saveAddSession;
+        if (typeof origSaveAdd === 'function' && !origSaveAdd.__lgUiSortWrapped) {
+            const wrappedAdd = function () {
+                pushUndoSnapshot();
+                const res = origSaveAdd.apply(this, arguments);
+                const sc = getActiveSchedule();
+                if (sc && Array.isArray(sc.sessions) && sc.sessions.length > 1) {
+                    sc.sessions.sort(function (a, b) {
+                        const da = String(a.date || '');
+                        const db = String(b.date || '');
+                        if (da !== db) return da.localeCompare(db);
+                        const sa = a.session === 'C' ? 1 : 0;
+                        const sb = b.session === 'C' ? 1 : 0;
+                        return sa - sb;
+                    });
+                    const dates = sc.sessions.map(function (x) { return x.date; }).filter(Boolean).sort();
+                    if (dates.length) {
+                        sc.fromDate = dates[0];
+                        sc.toDate = dates[dates.length - 1];
+                    }
+                    const APP = getApp();
+                    if (APP && typeof APP.saveState === 'function') APP.saveState();
+                    if (typeof window.renderActiveScheduleEditorExt === 'function') window.renderActiveScheduleEditorExt();
+                    if (typeof window.renderScheduleA4 === 'function') window.renderScheduleA4();
+                    if (typeof window.renderDashboard === 'function') window.renderDashboard();
+                }
+                schedulePatch(35);
+                return res;
+            };
+            wrappedAdd.__lgUiSortWrapped = true;
+            wrappedAdd.__lgUiUndoWrapped = true;
+            window.saveAddSession = wrappedAdd;
+        }
     }
 
     // =========================================================================
@@ -315,6 +350,16 @@
             const sc = getActiveSchedule();
             const tbody = document.getElementById('sched-items-body');
             if (!tbody) return;
+
+            // Đảm bảo khung Dàn lịch tự động luôn hiển thị với lịch nội bộ có quyền sửa
+            const autoPanel = document.getElementById('auto-sched-panel');
+            if (autoPanel && sc && !sc.isExternalSchedule && sc.hp !== 'CT_CU') {
+                const u = APP && typeof APP.getCurrentUser === 'function' ? APP.getCurrentUser() : null;
+                const canEdit = APP && typeof APP.canEditSchedule === 'function' ? APP.canEditSchedule(sc) : true;
+                if (u && canEdit) {
+                    autoPanel.style.display = 'block';
+                }
+            }
 
             // (1) Gắn nút Undo (↩️) ngay liền trước chữ "Sửa" trên tiêu đề bảng
             const table = tbody.closest('table');
