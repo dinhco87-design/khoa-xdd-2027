@@ -1742,6 +1742,15 @@
             if (document.getElementById('meta-custom-hp')) sc.customHpTitle = document.getElementById('meta-custom-hp').value.trim();
             if (document.getElementById('meta-custom-hp-code')) sc.customHpCode = document.getElementById('meta-custom-hp-code').value.trim();
             if (document.getElementById('meta-pdf-url')) sc.sourcePdfUrl = document.getElementById('meta-pdf-url').value.trim();
+            saveState();
+            closeModal();
+            renderActiveScheduleEditorExt();
+            renderScheduleA4Ext();
+            if (typeof window.renderScheduleList === 'function') window.renderScheduleList();
+            notifyCrossViews();
+            showToast('Đã lưu thông tin phiếu lịch giảng!');
+        }
+
         function pushUndoSnapshot(sc) {
             if (!sc || !Array.isArray(sc.sessions)) return;
             undoHistory.push({
