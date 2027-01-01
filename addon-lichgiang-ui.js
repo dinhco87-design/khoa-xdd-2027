@@ -16,7 +16,7 @@
 (function () {
     'use strict';
 
-    const VERSION_TAG = '1.4';
+    const VERSION_TAG = '1.5';
     const STYLE_ID = 'addon-lichgiang-ui-css';
     const MAX_UNDO_STEPS = 25;
 
@@ -68,34 +68,13 @@
     function ensureStyles() {
         if (!document.head) return;
         let style = document.getElementById(STYLE_ID);
-        if (!style) {
-            style = document.createElement('style');
-            style.id = STYLE_ID;
-            document.head.appendChild(style);
-        }
-        style.textContent = `
-            /* 1. Đưa nút "📄 Mở PDF gốc" xuống góc dưới bên phải (cùng hàng với "✓ Không trùng lịch") để nhường góc trên phải cho nút 🗑️ */
-            .sched-card {
-                position: relative !important;
-            }
-            .sched-card .ext-pdf-card-link {
-                position: absolute !important;
-                top: auto !important;
-                bottom: 9px !important;
-                right: 9px !important;
-                margin: 0 !important;
-                padding: 3px 8px !important;
-                font-size: 10.8px !important;
-                z-index: 3 !important;
-            }
-
-            /* 2. Cột Ngày / Buổi gọn đẹp, nền xanh nhạt nổi bật, co giãn linh hoạt & gộp Sáng-Chiều */
+            /* 2. Cột Ngày / Buổi gọn đẹp, nền xanh nhạt nổi bật, co giãn linh hoạt & tách riêng 2 ô Sáng / Chiều */
             #sched-items-body td.lg-ui-date-td {
                 display: table-cell !important;
                 vertical-align: middle !important;
-                width: clamp(114px, 18%, 146px) !important;
+                width: clamp(114px, 16%, 140px) !important;
                 min-width: 114px !important;
-                max-width: 146px !important;
+                max-width: 140px !important;
                 padding: 6px 8px !important;
                 white-space: normal !important;
                 box-sizing: border-box !important;
@@ -104,6 +83,27 @@
                 background-color: #F8FAFC !important;
                 vertical-align: middle !important;
                 border-right: 1px solid #E2E8F0 !important;
+            }
+            #sched-items-body td.lg-ui-sess-td {
+                display: table-cell !important;
+                vertical-align: middle !important;
+                text-align: center !important;
+                width: 62px !important;
+                min-width: 58px !important;
+                max-width: 72px !important;
+                padding: 6px 6px !important;
+                font-size: 12px !important;
+                font-weight: 800 !important;
+                color: #1E3A8A !important;
+                background-color: #FFFFFF !important;
+                border-right: 1px solid #E2E8F0 !important;
+                cursor: pointer;
+                user-select: none;
+                white-space: nowrap !important;
+            }
+            #sched-items-body td.lg-ui-sess-td:hover {
+                background-color: #EFF6FF !important;
+                color: #8B1A1A !important;
             }
             .lg-ui-date-wrap {
                 display: flex;
@@ -311,9 +311,18 @@
                     lastTh.insertBefore(undoBtn, lastTh.firstChild);
                 }
                 updateUndoBtnState();
+
+                // Gộp tiêu đề "Ngày / Buổi" thành colspan="2" để phủ đều cả 2 cột Ngày & Buổi độc lập
+                const thDate = Array.from(theadTr.children).find(function (th) {
+                    return /ngày\s*\/?\s*buổi/i.test((th.textContent || '').trim());
+                });
+                if (thDate && thDate.getAttribute('colspan') !== '2') {
+                    thDate.setAttribute('colspan', '2');
+                    thDate.style.textAlign = 'center';
+                }
             }
 
-            // (2) & (3) Duyệt từng dòng buổi giảng trong bảng & GỘP Ô NGÀY CHO SÁNG/CHIỀU CÙNG NGÀY
+            // (2) & (3) Duyệt từng dòng buổi giảng: tách riêng cột Ngày (rowspan) và cột Buổi (Sáng / Chiều độc lập)
             const rows = Array.from(tbody.querySelectorAll('tr[data-sidx]'));
             rows.forEach(function (tr) {
                 const td = tr.querySelector('td.lg-ui-date-td');
@@ -336,7 +345,7 @@
                     const sessSelect = dateTd.querySelector('select');
                     if (sessSelect) sessSelect.classList.add('lg-ui-hide-sess');
 
-                    const targetLabel = (sess.session === 'C' ? 'Chiều' : 'Sáng') + ' - ' + fmtDayWordVN(sess.date);
+                    const dayWordLabel = fmtDayWordVN(sess.date);
                     let wrap = dateTd.querySelector('.lg-ui-date-wrap');
                     if (!wrap) {
                         wrap = document.createElement('div');
@@ -354,16 +363,28 @@
                             lbl = document.createElement('div');
                             lbl.className = 'lg-ui-day-lbl';
                         }
-                        lbl.title = 'Bấm để đổi nhanh Sáng / Chiều';
-                        lbl.onclick = function () {
-                            if (typeof window.updateSessionField === 'function') {
-                                window.updateSessionField(idx, 'session', sess.session === 'C' ? 'S' : 'C');
-                            }
-                        };
                     }
-                    if (lbl.textContent !== targetLabel) lbl.textContent = targetLabel;
+                    if (lbl.textContent !== dayWordLabel) lbl.textContent = dayWordLabel;
+                    lbl.title = '';
+                    lbl.onclick = null;
                     if (lbl.parentNode !== wrap) wrap.appendChild(lbl);
                     if (dateInp.parentNode !== wrap) wrap.appendChild(dateInp);
+
+                    // Tạo hoặc cập nhật cột Buổi (Sáng / Chiều) độc lập ngay bên cạnh cột Ngày
+                    let sessTd = tr.querySelector('td.lg-ui-sess-td');
+                    if (!sessTd) {
+                        sessTd = document.createElement('td');
+                        sessTd.className = 'lg-ui-sess-td';
+                        sessTd.title = 'Bấm để đổi nhanh Sáng / Chiều';
+                        dateTd.parentNode.insertBefore(sessTd, dateTd.nextSibling);
+                    }
+                    const sessTxt = sess.session === 'C' ? 'Chiều' : 'Sáng';
+                    if (sessTd.textContent !== sessTxt) sessTd.textContent = sessTxt;
+                    sessTd.onclick = function () {
+                        if (typeof window.updateSessionField === 'function') {
+                            window.updateSessionField(idx, 'session', sess.session === 'C' ? 'S' : 'C');
+                        }
+                    };
 
                     // Gộp ô ngày (rowspan) nếu các dòng liền sau cùng ngày
                     const prevIdx = rPos > 0 ? Number(rows[rPos - 1].getAttribute('data-sidx')) : -1;
@@ -386,7 +407,6 @@
                         if (spanCount > 1) {
                             dateTd.setAttribute('rowspan', String(spanCount));
                             dateTd.classList.add('is-merged');
-                            lbl.textContent = 'Sáng & Chiều - ' + fmtDayWordVN(sess.date);
                             dateInp.onchange = function () {
                                 const newDate = dateInp.value;
                                 if (!newDate) return;
