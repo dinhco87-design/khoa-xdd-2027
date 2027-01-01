@@ -108,13 +108,20 @@
                 vertical-align: middle !important;
                 border-right: 1px solid #E2E8F0 !important;
             }
+            /* Bắt buộc ẩn hẳn ô ngày bị gộp rowspan (ưu tiên cao hơn mọi rule display: table-cell) */
+            #sched-items-body td.lg-ui-date-td.is-merged-hidden {
+                display: none !important;
+                width: 0 !important;
+                padding: 0 !important;
+                border: none !important;
+            }
             #sched-items-body td.lg-ui-sess-td {
-                display: table-cell !important;
+                display: table-cell;
                 vertical-align: middle !important;
                 text-align: center !important;
-                width: 62px !important;
-                min-width: 58px !important;
-                max-width: 72px !important;
+                width: 64px;
+                min-width: 56px;
+                max-width: 76px;
                 padding: 6px 6px !important;
                 font-size: 12px !important;
                 font-weight: 800 !important;
@@ -124,6 +131,19 @@
                 cursor: pointer;
                 user-select: none;
                 white-space: nowrap !important;
+            }
+            #sched-items-body td.lg-ui-sess-td:hover {
+                background-color: #EFF6FF !important;
+                color: #8B1A1A !important;
+            }
+            /* Giữ cố định độ rộng cột thao tác cuối để không phình/lệch khi ẩn 3 nút */
+            #sched-items-body td.lg-ui-action-td {
+                width: 48px !important;
+                min-width: 48px !important;
+                max-width: 54px !important;
+                text-align: center !important;
+                vertical-align: middle !important;
+                padding: 6px 4px !important;
             }
             #sched-items-body td.lg-ui-sess-td:hover {
                 background-color: #EFF6FF !important;
@@ -225,6 +245,40 @@
             .lg-ui-undo-btn:disabled {
                 opacity: 0.4;
                 cursor: default;
+            }
+
+            /* Responsive điện thoại: thu gọn cột Ngày / Buổi / Nội dung / Xóa, không vỡ hàng */
+            @media (max-width: 768px) {
+                #sched-items-body td.lg-ui-date-td {
+                    width: 96px !important;
+                    min-width: 92px !important;
+                    max-width: 112px !important;
+                    padding: 5px 4px !important;
+                }
+                .lg-ui-day-lbl {
+                    font-size: 10.5px !important;
+                }
+                #sched-items-body td.lg-ui-date-td input[type="date"] {
+                    font-size: 10.5px !important;
+                    padding: 3px 3px !important;
+                }
+                #sched-items-body td.lg-ui-sess-td {
+                    width: 48px !important;
+                    min-width: 44px !important;
+                    max-width: 54px !important;
+                    padding: 5px 3px !important;
+                    font-size: 11px !important;
+                }
+                #sched-items-body td.lg-ui-action-td {
+                    width: 40px !important;
+                    min-width: 40px !important;
+                    max-width: 44px !important;
+                    padding: 4px 2px !important;
+                }
+                #sched-items-body td:not(.drag-cell):not(.lg-ui-date-td):not(.lg-ui-sess-td):not(.lg-ui-action-td) .select {
+                    min-width: 0 !important;
+                    font-size: 11.5px !important;
+                }
             }
         `;
     }
@@ -400,6 +454,11 @@
                     td.removeAttribute('rowspan');
                     td.classList.remove('is-merged', 'is-merged-hidden');
                 }
+                // Dọn các ô buổi thừa nếu có render lại từ DOM cũ
+                const extraSessTds = Array.from(tr.querySelectorAll('td.lg-ui-sess-td'));
+                if (extraSessTds.length > 1) {
+                    extraSessTds.slice(1).forEach(function (n) { n.remove(); });
+                }
             });
 
             rows.forEach(function (tr, rPos) {
@@ -493,10 +552,10 @@
                     }
                 }
 
-                // (3) Gom 2 hình tam giác ▲ ▼ xếp dọc trong cụm thao tác cột cuối
                 // (3) Ẩn 3 nút 🧩, ▲, ▼ — chỉ giữ lại nút thùng rác 🗑️ cho thoáng bảng
                 const actionTd = tr.lastElementChild;
                 if (actionTd) {
+                    actionTd.classList.add('lg-ui-action-td');
                     const btns = Array.from(actionTd.querySelectorAll('button'));
                     btns.forEach(function (b) {
                         const txt = (b.textContent || '').trim();
@@ -511,7 +570,7 @@
                         actionTd.appendChild(cluster);
                     }
                     actionTd.style.textAlign = 'center';
-                    actionTd.style.width = '44px';
+                    actionTd.style.width = '';
                 }
             });
         } catch (err) {
