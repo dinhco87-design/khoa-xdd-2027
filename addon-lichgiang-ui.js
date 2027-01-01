@@ -16,7 +16,7 @@
 (function () {
     'use strict';
 
-    const VERSION_TAG = '1.7';
+    const VERSION_TAG = '1.8';
     const STYLE_ID = 'addon-lichgiang-ui-css';
     const MAX_UNDO_STEPS = 25;
 
@@ -89,18 +89,18 @@
                 font-size: 11px !important;
             }
 
-            /* 2. Cột Ngày / Buổi gọn đẹp, nền xanh nhạt nổi bật, co giãn linh hoạt & tách riêng 2 ô Sáng / Chiều */
-            #sched-items-body td.lg-ui-date-td {
-                display: table-cell;
-                vertical-align: middle !important;
-                width: clamp(114px, 16%, 140px) !important;
-                min-width: 114px !important;
-                max-width: 140px !important;
-                padding: 6px 8px !important;
-                white-space: normal !important;
-                box-sizing: border-box !important;
+            /* 3. Cột thao tác cuối: gọn gàng chỉ giữ lại nút thùng rác 🗑️ */
+            .lg-ui-action-cluster {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                gap: 4px;
+                vertical-align: middle;
             }
-            #sched-items-body td.lg-ui-date-td.is-merged-hidden {
+            .lg-ui-hide-btn {
+                display: none !important;
+            }
+            .lg-ui-tri-stack {
                 display: none !important;
             }
             #sched-items-body td.lg-ui-date-td.is-merged {
@@ -494,24 +494,24 @@
                 }
 
                 // (3) Gom 2 hình tam giác ▲ ▼ xếp dọc trong cụm thao tác cột cuối
+                // (3) Ẩn 3 nút 🧩, ▲, ▼ — chỉ giữ lại nút thùng rác 🗑️ cho thoáng bảng
                 const actionTd = tr.lastElementChild;
-                if (actionTd && !actionTd.querySelector('.lg-ui-tri-stack')) {
+                if (actionTd) {
                     const btns = Array.from(actionTd.querySelectorAll('button'));
-                    const upBtn = btns.find(function (b) { return (b.textContent || '').trim() === '▲'; });
-                    const downBtn = btns.find(function (b) { return (b.textContent || '').trim() === '▼'; });
-                    if (upBtn && downBtn) {
-                        const stack = document.createElement('span');
-                        stack.className = 'lg-ui-tri-stack';
-                        upBtn.parentNode.insertBefore(stack, upBtn);
-                        stack.appendChild(upBtn);
-                        stack.appendChild(downBtn);
-                    }
+                    btns.forEach(function (b) {
+                        const txt = (b.textContent || '').trim();
+                        if (txt === '🧩' || txt === '▲' || txt === '▼') {
+                            b.classList.add('lg-ui-hide-btn');
+                        }
+                    });
                     if (!actionTd.querySelector('.lg-ui-action-cluster')) {
                         const cluster = document.createElement('div');
                         cluster.className = 'lg-ui-action-cluster';
                         while (actionTd.firstChild) cluster.appendChild(actionTd.firstChild);
                         actionTd.appendChild(cluster);
                     }
+                    actionTd.style.textAlign = 'center';
+                    actionTd.style.width = '44px';
                 }
             });
         } catch (err) {
