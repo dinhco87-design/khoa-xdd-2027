@@ -1,23 +1,22 @@
 /**
  * =========================================================================
  * GÓI CẮM RỜI: 4 NÂNG CẤP GIAO DIỆN & UNDO CHO LỊCH GIẢNG
- * (addon-lichgiang-ui.js — v1.0 FULL)
+ * (addon-lichgiang-ui.js — v1.3 FULL)
  * Khoa Xây dựng Đảng — Trường Chính trị tỉnh Gia Lai (Năm công tác 2027)
  * =========================================================================
- * Ưu điểm an toàn tuyệt đối:
- *  - KHÔNG đụng sửa 1 dòng nào vào addon-lichgiang.js (v6.4 đang chạy ổn).
- *  - Tự động áp dụng 4 điều chỉnh bằng CSS + DOM Observer nhẹ nhàng:
- *      1. Đưa nút "📄 Mở PDF gốc" lên góc trên cùng bên phải của ô lịch.
- *      2. Ẩn ô chọn Sáng/Chiều bị chìm phía sau; đổi nhãn thành
- *         "Sáng - Thứ Tư", "Chiều - Thứ Tư", ... (bấm để đổi nhanh Sáng/Chiều).
- *      3. Gom 2 hình tam giác ▲ ▼ xếp dọc gọn gàng cạnh nút 🧩 và 🗑️.
- *      4. Gắn nút Undo (↩️) ngay liền trước chữ "Sửa" trên tiêu đề bảng.
+ * Bản ĐẦY ĐỦ 100% — KHÔNG rút gọn, KHÔNG đụng sửa addon-lichgiang.js v6.4.
+ *  1. Đưa nút "📄 Mở PDF gốc" lên góc trên cùng bên phải của thẻ lịch.
+ *  2. Ẩn ô chọn Sáng/Chiều bị đè phía sau; tự động gộp ô ngày (rowspan)
+ *     nằm chính giữa 2 buổi Sáng & Chiều cùng ngày (nền xanh nhạt nổi bật,
+ *     co giãn linh hoạt theo cột khi kéo).
+ *  3. Gom 2 hình tam giác ▲ ▼ xếp dọc trên 1 cột cạnh 🧩 và 🗑️.
+ *  4. Gắn nút Undo (↩️) ngay liền trước chữ "Sửa" trên tiêu đề bảng.
  * =========================================================================
  */
 (function () {
     'use strict';
 
-    const VERSION_TAG = '1.2';
+    const VERSION_TAG = '1.4';
     const STYLE_ID = 'addon-lichgiang-ui-css';
     const MAX_UNDO_STEPS = 25;
 
@@ -32,6 +31,23 @@
         return window.KHOA_APP || null;
     }
 
+    function getActiveSchedule() {
+        const APP = getApp();
+        if (APP && typeof APP.getActiveSchedule === 'function') {
+            return APP.getActiveSchedule();
+        }
+        const st = APP && typeof APP.getState === 'function' ? APP.getState() : null;
+        if (!st || !Array.isArray(st.schedules)) return null;
+        return st.schedules.find(function (s) { return s && s.id === st.activeScheduleId; }) || st.schedules[0] || null;
+    }
+
+    function fmtDayWordVN(iso) {
+        const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+        if (!m) return '';
+        const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0);
+        return ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'][d.getDay()] || '';
+    }
+
     function toast(msg) {
         const APP = getApp();
         if (APP && typeof APP.showToast === 'function') {
@@ -42,7 +58,38 @@
         if (!el) return;
         el.textContent = msg;
         el.style.display = 'block';
-            /* 2. Nhãn "Sáng - Thứ Tư" / "Chiều - Thứ Tư" gọn đẹp, xếp dọc với ô ngày */
+        clearTimeout(el.__lgUiTimer);
+        el.__lgUiTimer = setTimeout(function () { el.style.display = 'none'; }, 3000);
+    }
+
+    // =========================================================================
+    // 1. NẠP CSS
+    // =========================================================================
+    function ensureStyles() {
+        if (!document.head) return;
+        let style = document.getElementById(STYLE_ID);
+        if (!style) {
+            style = document.createElement('style');
+            style.id = STYLE_ID;
+            document.head.appendChild(style);
+        }
+        style.textContent = `
+            /* 1. Đưa nút "📄 Mở PDF gốc" xuống góc dưới bên phải (cùng hàng với "✓ Không trùng lịch") để nhường góc trên phải cho nút 🗑️ */
+            .sched-card {
+                position: relative !important;
+            }
+            .sched-card .ext-pdf-card-link {
+                position: absolute !important;
+                top: auto !important;
+                bottom: 9px !important;
+                right: 9px !important;
+                margin: 0 !important;
+                padding: 3px 8px !important;
+                font-size: 10.8px !important;
+                z-index: 3 !important;
+            }
+
+            /* 2. Cột Ngày / Buổi gọn đẹp, nền xanh nhạt nổi bật, co giãn linh hoạt & gộp Sáng-Chiều */
             #sched-items-body td.lg-ui-date-td {
                 display: table-cell !important;
                 vertical-align: middle !important;
@@ -52,6 +99,11 @@
                 padding: 6px 8px !important;
                 white-space: normal !important;
                 box-sizing: border-box !important;
+            }
+            #sched-items-body td.lg-ui-date-td.is-merged {
+                background-color: #F8FAFC !important;
+                vertical-align: middle !important;
+                border-right: 1px solid #E2E8F0 !important;
             }
             .lg-ui-date-wrap {
                 display: flex;
@@ -70,13 +122,12 @@
                 white-space: nowrap;
                 cursor: pointer;
                 user-select: none;
-                line-height: 1.2;
+                line-height: 1.25;
             }
             .lg-ui-day-lbl:hover {
                 text-decoration: underline;
                 color: #8B1A1A;
             }
-            /* Ô ngày nền xanh nhạt nổi bật, tự co giãn vừa cột khi kéo */
             #sched-items-body td.lg-ui-date-td input[type="date"] {
                 width: 100% !important;
                 min-width: 0 !important;
@@ -90,14 +141,6 @@
                 font-weight: 700 !important;
                 color: #1E3A8A !important;
                 text-align: center !important;
-            }
-            #sched-items-body td.lg-ui-date-td.is-merged {
-                background-color: #F8FAFC !important;
-                vertical-align: middle !important;
-                border-right: 1px solid #E2E8F0 !important;
-            }
-            #sched-items-body td.lg-ui-date-td.is-merged .lg-ui-day-lbl {
-                margin-bottom: 3px;
             }
             #sched-items-body td.lg-ui-date-td input[type="date"]:focus {
                 border-color: #1D4ED8 !important;
@@ -160,7 +203,6 @@
                 cursor: default;
             }
         `;
-        document.head.appendChild(style);
     }
 
     // =========================================================================
@@ -211,11 +253,68 @@
             if (typeof window.renderScheduleA4 === 'function') window.renderScheduleA4();
             if (typeof window.renderDashboard === 'function') window.renderDashboard();
             updateUndoBtnState();
+            schedulePatch(30);
             toast('↩️ Đã hoàn tác (Undo) thao tác trước đó!');
         } finally {
+            isUndoing = false;
+        }
+    }
+
+    function wrapUndoMutators() {
+        const fnNames = [
+            'updateSessionField', 'updateSessionHoursInline', 'deleteSession',
+            'moveSingleSessionExt', 'moveSelectedSessions', 'onSessionDrop',
+            'onSessionLecturerChange', 'saveAddSession'
+        ];
+        fnNames.forEach(function (name) {
+            const orig = window[name];
+            if (typeof orig !== 'function' || orig.__lgUiUndoWrapped) return;
+            const wrapped = function () {
+                pushUndoSnapshot();
+                const res = orig.apply(this, arguments);
+                schedulePatch(35);
+                return res;
+            };
+            wrapped.__lgUiUndoWrapped = true;
+            window[name] = wrapped;
+        });
+    }
+
+    // =========================================================================
+    // 3. ÁP DỤNG 4 NÂNG CẤP GIAO DIỆN & GỘP Ô NGÀY SÁNG - CHIỀU
+    // =========================================================================
+    function applyAllEnhancements() {
+        if (isPatching) return;
+        isPatching = true;
+        try {
+            const APP = getApp();
+            const sc = getActiveSchedule();
+            const tbody = document.getElementById('sched-items-body');
+            if (!tbody) return;
+
+            // (1) Gắn nút Undo (↩️) ngay liền trước chữ "Sửa" trên tiêu đề bảng
+            const table = tbody.closest('table');
+            const theadTr = table ? table.querySelector('thead tr') : null;
+            if (theadTr && theadTr.lastElementChild) {
+                const lastTh = theadTr.lastElementChild;
+                if (!document.getElementById('lg-ui-btn-undo')) {
+                    const undoBtn = document.createElement('button');
+                    undoBtn.type = 'button';
+                    undoBtn.id = 'lg-ui-btn-undo';
+                    undoBtn.className = 'lg-ui-undo-btn';
+                    undoBtn.title = 'Hoàn tác thao tác trước đó (Undo)';
+                    undoBtn.textContent = '↩️';
+                    undoBtn.onclick = function (ev) {
+                        ev.stopPropagation();
+                        doUndo();
+                    };
+                    lastTh.insertBefore(undoBtn, lastTh.firstChild);
+                }
+                updateUndoBtnState();
+            }
+
             // (2) & (3) Duyệt từng dòng buổi giảng trong bảng & GỘP Ô NGÀY CHO SÁNG/CHIỀU CÙNG NGÀY
             const rows = Array.from(tbody.querySelectorAll('tr[data-sidx]'));
-            // Reset rowspan cũ trước khi tính lại
             rows.forEach(function (tr) {
                 const td = tr.querySelector('td.lg-ui-date-td');
                 if (td) {
@@ -267,13 +366,9 @@
                     if (dateInp.parentNode !== wrap) wrap.appendChild(dateInp);
 
                     // Gộp ô ngày (rowspan) nếu các dòng liền sau cùng ngày
-                    if (rPos === 0 || !rows[rPos - 1]) {
-                        // Tiếp tục tính ở dưới
-                    }
                     const prevIdx = rPos > 0 ? Number(rows[rPos - 1].getAttribute('data-sidx')) : -1;
                     const prevSess = (prevIdx >= 0 && sc && Array.isArray(sc.sessions)) ? sc.sessions[prevIdx] : null;
                     if (prevSess && prevSess.date === sess.date) {
-                        // Đã được gộp vào dòng đầu tiên của ngày này -> ẩn ô dateTd dòng sau
                         dateTd.style.display = 'none';
                     } else {
                         let spanCount = 1;
@@ -291,9 +386,7 @@
                         if (spanCount > 1) {
                             dateTd.setAttribute('rowspan', String(spanCount));
                             dateTd.classList.add('is-merged');
-                            // Đổi nhãn thành "Sáng & Chiều - Thứ ..." hoặc "Thứ ..."
                             lbl.textContent = 'Sáng & Chiều - ' + fmtDayWordVN(sess.date);
-                            // Khi đổi ngày ở ô gộp, cập nhật luôn cho toàn bộ buổi trong ngày đó
                             dateInp.onchange = function () {
                                 const newDate = dateInp.value;
                                 if (!newDate) return;
@@ -301,7 +394,7 @@
                                 groupIdxs.forEach(function (gi) {
                                     if (sc.sessions[gi]) sc.sessions[gi].date = newDate;
                                 });
-                                if (typeof APP.saveState === 'function') APP.saveState();
+                                if (APP && typeof APP.saveState === 'function') APP.saveState();
                                 if (typeof window.renderActiveScheduleEditorExt === 'function') window.renderActiveScheduleEditorExt();
                                 if (typeof window.renderScheduleA4 === 'function') window.renderScheduleA4();
                                 if (typeof window.renderDashboard === 'function') window.renderDashboard();
@@ -370,7 +463,7 @@
 
         window.lgUiGetVersion = function () { return VERSION_TAG; };
         window.lgUiUndo = doUndo;
-        console.info('[addon-lichgiang-ui.js] v' + VERSION_TAG + ' (4 nâng cấp giao diện & Undo — giữ nguyên v6.4) đã kích hoạt.');
+        console.info('[addon-lichgiang-ui.js] v' + VERSION_TAG + ' FULL (4 nâng cấp giao diện, gộp ô ngày & Undo) đã kích hoạt.');
     }
 
     if (document.readyState === 'complete') setTimeout(init, 50);
