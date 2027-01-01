@@ -91,7 +91,7 @@
 
             /* 2. Cột Ngày / Buổi gọn đẹp, nền xanh nhạt nổi bật, co giãn linh hoạt & tách riêng 2 ô Sáng / Chiều */
             #sched-items-body td.lg-ui-date-td {
-                display: table-cell !important;
+                display: table-cell;
                 vertical-align: middle !important;
                 width: clamp(114px, 16%, 140px) !important;
                 min-width: 114px !important;
@@ -99,6 +99,9 @@
                 padding: 6px 8px !important;
                 white-space: normal !important;
                 box-sizing: border-box !important;
+            }
+            #sched-items-body td.lg-ui-date-td.is-merged-hidden {
+                display: none !important;
             }
             #sched-items-body td.lg-ui-date-td.is-merged {
                 background-color: #F8FAFC !important;
@@ -350,7 +353,7 @@
                 if (td) {
                     td.style.display = '';
                     td.removeAttribute('rowspan');
-                    td.classList.remove('is-merged');
+                    td.classList.remove('is-merged', 'is-merged-hidden');
                 }
             });
 
@@ -411,7 +414,7 @@
                     const prevIdx = rPos > 0 ? Number(rows[rPos - 1].getAttribute('data-sidx')) : -1;
                     const prevSess = (prevIdx >= 0 && sc && Array.isArray(sc.sessions)) ? sc.sessions[prevIdx] : null;
                     if (prevSess && prevSess.date === sess.date) {
-                        dateTd.style.display = 'none';
+                        dateTd.classList.add('is-merged-hidden');
                     } else {
                         let spanCount = 1;
                         const groupIdxs = [idx];
